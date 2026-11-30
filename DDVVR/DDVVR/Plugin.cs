@@ -72,6 +72,8 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> FrameLayout;
 
+	internal static ConfigEntry<bool> FrameSwapXBFirstPerson;
+
 	internal static ConfigEntry<string> SteamPadMode;
 
 	internal static ConfigEntry<string> SteamPadButtons;
@@ -368,7 +370,7 @@ public class Plugin : BasePlugin
 	{
 		LeftHanded = Config.Bind("General", "LeftHanded", defaultValue: false, "Aim with the left hand, movement on the right stick.");
 		MirrorToDesktop = Config.Bind("General", "MirrorToDesktop", defaultValue: true, "Show the left-eye view in the desktop window.");
-		SnapTurn = Config.Bind("General", "SnapTurn", defaultValue: true, "First person view: snap turn with the right stick (false = smooth turn). Only when RightStickInGameplay = false and AimWithHand is on.");
+		SnapTurn = Config.Bind("General", "SnapTurn", defaultValue: false, "First person view: snap turn with the right stick (false = smooth turn). Only when RightStickInGameplay = false and AimWithHand is on.");
 		SnapTurnAngle = Config.Bind("General", "SnapTurnAngle", 30f, "Degrees per snap turn.");
 		SmoothTurnSpeed = Config.Bind("General", "SmoothTurnSpeed", 120f, "Degrees per second for smooth turn.");
 		MovementDirection = Config.Bind("General", "MovementDirection", "Head", new ConfigDescription("First person view: which way 'forward' on the move stick goes: Head (where you look), OffHand (where the left controller points) or Aim (where the right controller points).", new AcceptableValueList<string>("Head", "OffHand", "Aim")));
@@ -383,6 +385,7 @@ public class Plugin : BasePlugin
 		BuildModeTilt = Config.Bind("View", "BuildModeTilt", 1f, "Build mode (furniture / decorating): how much the view tilts with the game's camera. 1 = exactly like the game (looking down at the grid), 0.5 = half, 0 = level.");
 		FrameBindings = Config.Bind("OpenXR", "FrameBindings", true, "Add the Steam Frame controller layout (d-pad, bumpers, View, Menu, X/Y on the right controller) and extra button actions to the OpenXR session. The extra actions can also be rebound in SteamVR's controller binding screen for the game. Restart the game after changing.");
 		FrameLayout = Config.Bind("OpenXR", "FrameLayout", true, "Detected automatically: with Steam Frame controllers the d-pad, bumpers, Menu and View come from the Frame's real buttons (1:1 like a gamepad) and the grips are left for VR interaction (no LB/RB, no grip shortcuts). With Quest/Index controllers the original controls in [Controls] are used unchanged. false = always use the original controls.");
+		FrameSwapXBFirstPerson = Config.Bind("OpenXR", "FrameSwapXBFirstPerson", false, "Steam Frame controllers: swap X and B in first person (like [Controls] SwapXBFirstPerson, which is for Quest-style controllers). Off by default because X and B sit in their normal gamepad places on the Frame.");
 		SteamPadMode = Config.Bind("SteamPad", "Mode", "Auto", "Extra buttons from Steam Input (Steam Frame: d-pad, bumpers, View, Menu, X/Y on the right controller), read as an XInput gamepad. Auto = use them unless the game already reads that gamepad itself. Always = always add them. Off = only the VR (OpenXR) buttons. Not used while the ViGEm virtual pad is on.");
 		SteamPadButtons = Config.Bind("SteamPad", "Buttons", "DpadUp,DpadDown,DpadLeft,DpadRight,LeftShoulder,RightShoulder,Start,Select,ButtonWest,ButtonNorth", "Gamepad buttons taken from the Steam pad (the rest come from the VR controllers with the mod's own handling). Names: DpadUp DpadDown DpadLeft DpadRight ButtonNorth(Y) ButtonEast(B) ButtonSouth(A) ButtonWest(X) LeftStickButton RightStickButton LeftShoulder RightShoulder Start(Menu) Select(View) LeftTrigger RightTrigger.");
 		SteamPadSticks = Config.Bind("SteamPad", "Sticks", false, "Also take the thumbsticks from the Steam pad (normally they come from the VR controllers, which keeps hand-relative walking and turning).");
@@ -391,7 +394,7 @@ public class Plugin : BasePlugin
 		LooseToolReach = Config.Bind("Hands", "LooseToolReach", 1.2f, "Tools that are not on the hand bone (the fishing rod is on its own bone) follow your hand when the game's animation has them within this distance of the hand (metres). 0 = off.");
 		BuildModeGamepad = Config.Bind("Controls", "BuildModeGamepad", defaultValue: true, "Build mode: the VR controllers are a plain gamepad (left stick moves the cursor smoothly, right stick turns / tilts / zooms the camera) instead of the menu controls.");
 		EyeFromHeadBone = Config.Bind("View", "EyeFromHeadBone", defaultValue: true, "First person: eye height follows the character's head (crouching etc.). false = fixed EyeHeight.");
-		EyeHeight = Config.Bind("View", "EyeHeight", 1.65f, "First person: eye height above the character's feet when the head is not used (metres).");
+		EyeHeight = Config.Bind("View", "EyeHeight", 0.8f, "First person: eye height above the character's feet when the head is not used (metres).");
 		EyeHeightSmoothing = Config.Bind("View", "EyeHeightSmoothing", 4f, "First person: how quickly your eye height follows the character's head (0 = no smoothing).");
 		HideBodyInFirstPerson = Config.Bind("View", "HideBodyInFirstPerson", defaultValue: true, "First person: hide the character's body (so you don't look out of its head).");
 		DisabledRenderFeatures = Config.Bind("Camera", "DisabledRenderFeatures", "DepthOfField,MotionBlur,AmbientOcclusion", "Game render effects switched off in VR (post-processing effect names like DepthOfField, MotionBlur, Bloom, Vignette, Grain, ChromaticAberration, AmbientOcclusion, ColorGrading, and Fog; comma separated). The log lists the effects the game uses.");
@@ -400,7 +403,7 @@ public class Plugin : BasePlugin
 		AnchorSmoothing = Config.Bind("Camera", "AnchorSmoothing", 0f, "Smooths out bumps of the view position (e.g. 15). 0 = off.");
 		NearClip = Config.Bind("Camera", "NearClip", 0.03f, "Near clip plane of the VR eyes (metres).");
 		MinFarClip = Config.Bind("Camera", "MinFarClip", 300f, "Minimum draw distance for the VR eyes.");
-		FlatCameraMode = Config.Bind("Camera", "FlatCameraMode", "Lite", new ConfigDescription("The game's own (flat) camera: Off = does not draw (fastest, but the fish bubbles in the water are missing), Lite = draws only water / effects so the game updates its fish bubbles (cheap), Full = draws everything like the flat game (slowest).", new AcceptableValueList<string>("Off", "Lite", "Full")));
+		FlatCameraMode = Config.Bind("Camera", "FlatCameraMode", "Full", new ConfigDescription("The game's own (flat) camera: Off = does not draw (fastest, but the fish bubbles in the water are missing), Lite = draws only water / effects so the game updates its fish bubbles (cheap), Full = draws everything like the flat game (slowest).", new AcceptableValueList<string>("Off", "Lite", "Full")));
 		DisableFlatCameraRendering = Config.Bind("Camera", "DisableFlatCameraRendering", defaultValue: true, "Stop the flat-screen game camera drawing the scene (big frame-rate win).");
 		MoveAudioListenerToHead = Config.Bind("Camera", "MoveAudioListenerToHead", defaultValue: false, "Hear the game from your headset position (false = from the game's own listener).");
 		PostProcessing = Config.Bind("Camera", "PostProcessing", defaultValue: true, "Render the game's post-processing (colour grading, bloom...) in the headset.");
@@ -411,8 +414,8 @@ public class Plugin : BasePlugin
 		LaserSight = Config.Bind("Aiming", "LaserSight", "Off", new ConfigDescription("First person: when to draw a laser from your right hand.", new AcceptableValueList<string>("Always", "Aiming", "Off")));
 		LaserButton = Config.Bind("Aiming", "LaserButton", "MainGrip", "VR control(s) that show the laser when LaserSight = Aiming. Default: right grip (= aim).");
 		WeaponInHand = Config.Bind("Hands", "HeldItemInHand", defaultValue: true, "First person: the character's right hand - and the tool / item it holds - follows your right controller.");
-		WeaponPositionOffset = Config.Bind("Hands", "HeldItemPosition", "0,0,-0.06", "Where the character's hand sits on your controller (metres: x right, y up, z forward).");
-		WeaponRotationOffset = Config.Bind("Hands", "HeldItemRotation", "0,-90,0", "How the character's hand is turned on your controller (degrees x,y,z). Change in the VR settings menu.");
+		WeaponPositionOffset = Config.Bind("Hands", "HeldItemPosition", "0,-0.1,0.02", "Where the character's hand sits on your controller (metres: x right, y up, z forward).");
+		WeaponRotationOffset = Config.Bind("Hands", "HeldItemRotation", "-15,150,-15", "How the character's hand is turned on your controller (degrees x,y,z). Change in the VR settings menu.");
 		PointerInteract = Config.Bind("Controls", "PointerInteract", defaultValue: true, "Right grip + A switches the pointer on / off. While on, a beam comes from the right controller and A interacts with what it points at (the character walks there and does it); pointing at the ground walks there.");
 		PointerTapMode = Config.Bind("Controls", "PointerTapMode", defaultValue: false, "Pointer interactions are sent like a tap on the mobile version (true) or like walking up and pressing A (false).");
 		RewardsInHand = Config.Bind("Hands", "RewardsInHand", defaultValue: true, "First person: what the character holds up to show (a caught fish, rewards, recipe books, food) floats above your right controller.");
@@ -421,7 +424,7 @@ public class Plugin : BasePlugin
 		RewardRotation = Config.Bind("Hands", "RewardRotation", "0,0,0", "Extra turn of the fish / reward in your hand (degrees x,y,z).");
 		RewardScale = Config.Bind("Hands", "RewardScale", 0.5f, "Size of a caught fish / reward shown above the right controller (1 = the game's size).");
 		ItemAnimDetach = Config.Bind("Hands", "ItemAnimDetach", defaultValue: true, "While the character uses the item (watering, digging, mining...) it leaves your controller and plays the game's animation, then comes back to your hand.");
-		HeldItemOffsets = Config.Bind("Hands", "HeldItemOffsets", "", "Each held item's own placement (set in the VR settings menu while holding it): name=px,py,pz,rx,ry,rz;...");
+		HeldItemOffsets = Config.Bind("Hands", "HeldItemOffsets", "acc_wateringcan=0,0.08,0.04,-30,180,120;acc_gardeningShovel=-0.02,-0.36,-0.1,-90,120,-15;acc_pickaxe=-0.14,-0.08,-0.1,30,-165,15;acc_phone=-0.04,-0.1,0.04,0,165,-60", "Each held item's own placement (set in the VR settings menu while holding it): name=px,py,pz,rx,ry,rz;...");
 		ToolCloudScale = Config.Bind("UI", "ToolCloudScale2", 0.6f, "Size of the purple tool cloud inside the tool wheel.");
 		SwapXBFirstPerson = Config.Bind("Controls", "SwapXBFirstPerson", defaultValue: true, "First person: X and B swap places (B = use tool, X = the B actions). Menus are not affected.");
 		MatchEyeShadows = Config.Bind("Camera", "MatchEyeShadows", defaultValue: true, "Steadier shadows that look the same in both eyes (sharper shadow map, stable shadow fitting).");
@@ -438,22 +441,22 @@ public class Plugin : BasePlugin
 		SpeechBubbleSize = Config.Bind("UI", "SpeechBubbleSize", 2.5f, "Speech bubbles and 'empty' / 'locked' messages in the world: this many times the size of the other prompts.");
 		HandHud = Config.Bind("UI", "HandHud", defaultValue: true, "Health, stamina and objective float by your left hand, the weapon / ammo / quick slot icons to the right of your weapon (instead of on the VR screen).");
 		HandWheels = Config.Bind("UI", "HandWheels", defaultValue: true, "The tool wheel (and the equipped-tool cloud) float by the right hand, the emote wheel by the left hand.");
-		HandWheelScale = Config.Bind("UI", "HandWheelScale", 0.0003f, "Size of the tool / emote wheels (metres per HUD pixel).");
+		HandWheelScale = Config.Bind("UI", "HandWheelScale", 0.00015f, "Size of the tool / emote wheels (metres per HUD pixel).");
 		HandWheelSize = Config.Bind("UI", "HandWheelSize", 0.35f, "Width of the tool / emote wheel by the hand (metres).");
 		HandWheelOffset = Config.Bind("UI", "HandWheelOffset", "0,0.15,0.05", "Where the wheels sit from the controller (metres: y up, z towards you).");
 		HandHudRightOffset = Config.Bind("UI", "HandHudRightOffset", "0,0.07,0", "Where the right-hand icons (emote / tool / backpack, tool action) sit from the right controller (metres: x right, y up, z forward).");
 		HandHudRightScale = Config.Bind("UI", "HandHudRightScale", 1f, "Size of the right-hand icons (x the left-hand HUD size).");
-		HandHudScale = Config.Bind("UI", "HandHudScale", 0.0004f, "Size of the hand HUD (metres per HUD pixel).");
+		HandHudScale = Config.Bind("UI", "HandHudScale", 0.0003f, "Size of the hand HUD (metres per HUD pixel).");
 		HandHudLeftOffset = Config.Bind("UI", "HandHudLeftOffset", "0,0.07,0", "Where the left-hand HUD sits from the left controller (metres: x right, y up, z forward).");
-		HandHudGunOffset = Config.Bind("UI", "HandHudGunOffset", "0.07,0.02,0", "Where the weapon HUD sits from the weapon (metres: x = to the right, y = up, z = towards you).");
+		HandHudGunOffset = Config.Bind("UI", "HandHudGunOffset", "1,0.02,0", "Where the weapon HUD sits from the weapon (metres: x = to the right, y = up, z = towards you).");
 		WorldPrompts = Config.Bind("UI", "WorldPrompts", defaultValue: true, "The game's floating prompts (interact button, progress circle, locked, speech bubbles) hang in the world at what they belong to, instead of on the flat screen.");
 		ScreenOnlyPrompts = Config.Bind("UI", "ScreenOnlyPrompts", "ItemSelector,GardeningTaskInfo,ItemAmount,HudLimit,AddressablesHud,FishingReel,StallShelf,HourglassMaterialization", "Game pop-ups (by type name, comma separated) that stay on the VR screen instead of floating in the world: item pickers (seeds...), item gained / given pop-ups.");
 		PickerDistance = Config.Bind("UI", "PickerDistance", 0.7f, "Seed / item picker screen: distance in front of you (metres).");
 		PickerHeight = Config.Bind("UI", "PickerHeight", -0.25f, "Seed / item picker screen: height from your eyes (metres).");
 		PickerSize = Config.Bind("UI", "PickerWidth", 1f, "Seed / item picker screen: width (metres).");
-		WorldPromptItemHeight = Config.Bind("UI", "WorldPromptItemHeight", 0.5f, "Prompts over objects (not people) float this much higher (metres).");
-		WorldPromptSize = Config.Bind("UI", "WorldPromptSize", 0.0006f, "Size of those prompts (grows with distance, so they always look the same size).");
-		WorldPromptHeight = Config.Bind("UI", "WorldPromptHeight", 0.15f, "Raise the prompts above the top of their target (metres).");
+		WorldPromptItemHeight = Config.Bind("UI", "WorldPromptItemHeight", 0.6f, "Prompts over objects (not people) float this much higher (metres).");
+		WorldPromptSize = Config.Bind("UI", "WorldPromptSize", 0.0008f, "Size of those prompts (grows with distance, so they always look the same size).");
+		WorldPromptHeight = Config.Bind("UI", "WorldPromptHeight", 0.3f, "Raise the prompts above the top of their target (metres).");
 		XboxButtonIcons = Config.Bind("UI", "XboxButtonIcons", defaultValue: true, "The game's button prompts show Xbox pictures (with no real gamepad plugged in it shows keyboard keys).");
 		VirtualGamepad = Config.Bind("Input", "VirtualGamepad", defaultValue: false, "Plug in a virtual Xbox 360 pad driven by the VR controllers (needs the free ViGEmBus driver). The game then treats them exactly like a real pad. Restart the game after changing.");
 		ForceGamepadMode = Config.Bind("Input", "ForceGamepadMode", defaultValue: true, "Keep the game in gamepad mode (aiming with the stick, not the mouse cursor).");
@@ -468,15 +471,15 @@ public class Plugin : BasePlugin
 		UIResolutionY = Config.Bind("UI", "ResolutionY", 1080, "UI render height (restart).");
 		HudOnScreen = Config.Bind("UI", "HudOnScreen", defaultValue: true, "Show the game's HUD and menus on the floating VR screen.");
 		NoDepthOfField = Config.Bind("Camera", "NoDepthOfField", defaultValue: true, "Switch off the game's depth-of-field blur (and motion blur) - blurry backgrounds feel wrong in VR.");
-		NoFog = Config.Bind("Camera", "NoFog", defaultValue: false, "Switch off the scene fog / distance haze.");
+		NoFog = Config.Bind("Camera", "NoFog", defaultValue: true, "Switch off the scene fog / distance haze.");
 		UIPlainRender = Config.Bind("UI", "UIPlainRender", defaultValue: true, "Skip the game's picture effects (painterly / film look, weather) when drawing the VR screen, so it stays see-through.");
-		HandModel = Config.Bind("Hands", "HandModel", "Hand", new ConfigDescription("VR hands: Hand = built-in hand, Custom = your own .obj mesh (CustomHandFile), Box = small blocks, None = invisible. The right hand hides while it holds the weapon (first person).", new AcceptableValueList<string>("Hand", "Custom", "Box", "None")));
+		HandModel = Config.Bind("Hands", "HandModel", "Custom", new ConfigDescription("VR hands: Hand = built-in hand, Custom = your own .obj mesh (CustomHandFile), Box = small blocks, None = invisible. The right hand hides while it holds the weapon (first person).", new AcceptableValueList<string>("Hand", "Custom", "Box", "None")));
 		CustomHandFile = Config.Bind("Hands", "CustomHandFile", "hand_left.obj", "Custom = a LEFT hand .obj file in BepInEx\\plugins\\DDVVR (the right hand is its mirror image).");
 		CustomHandObject = Config.Bind("Hands", "CustomHandObject", "", "If the .obj holds more than one hand: empty = the first one, 2 = the second..., or part of its name. All = everything.");
 		CustomHandTexture = Config.Bind("Hands", "CustomHandTexture", "", "Optional .png texture for the custom hand (same folder).");
 		CustomHandSize = Config.Bind("Hands", "CustomHandSize", 0.19f, "Custom hand: its length in metres - the mesh is centred on the controller, turned fingers-forward and sized to this (files are often in centimetres). 0 = use the file as it is.");
 		HandShader = Config.Bind("Hands", "HandShader", "Game", new ConfigDescription("How the VR hands are drawn: Game = with your character's own skin material (always drawn by the game), Lit = standard lit shader, Unlit = flat colour.", new AcceptableValueList<string>("Game", "Lit", "Unlit")));
-		SwapHandShape = Config.Bind("Hands", "SwapHandShape", defaultValue: false, "The left hand looks like a right hand and the other way round? Set true.");
+		SwapHandShape = Config.Bind("Hands", "SwapHandShape", defaultValue: true, "The left hand looks like a right hand and the other way round? Set true.");
 		FlipHandFaces = Config.Bind("Hands", "FlipHandFaces", defaultValue: false, "Custom hand looks hollow / inside-out: set true.");
 		HandDoubleSided = Config.Bind("Hands", "HandDoubleSided", defaultValue: true, "Draw both sides of the hand surfaces.");
 		HandColor = Config.Bind("Hands", "HandColor", "0.86,0.67,0.55", "Hand colour r,g,b (0-1).");

@@ -454,7 +454,7 @@ internal static class VRInput
 		{
 			PadButtons |= 64u;
 		}
-		if (!menuContext && Game.FirstPerson && Plugin.SwapXBFirstPerson.Value)
+		if (!menuContext && Game.FirstPerson && (OpenXRExtra.FrameActive ? Plugin.FrameSwapXBFirstPerson.Value : Plugin.SwapXBFirstPerson.Value))
 		{
 			uint num = 128u;
 			uint num2 = 32u;
