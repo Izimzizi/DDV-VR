@@ -455,7 +455,7 @@ public class Plugin : BasePlugin
 		WorldPromptSize = Config.Bind("UI", "WorldPromptSize", 0.0006f, "Size of those prompts (grows with distance, so they always look the same size).");
 		WorldPromptHeight = Config.Bind("UI", "WorldPromptHeight", 0.15f, "Raise the prompts above the top of their target (metres).");
 		XboxButtonIcons = Config.Bind("UI", "XboxButtonIcons", defaultValue: true, "The game's button prompts show Xbox pictures (with no real gamepad plugged in it shows keyboard keys).");
-		VirtualGamepad = Config.Bind("Input", "VirtualGamepad", defaultValue: true, "Plug in a virtual Xbox 360 pad driven by the VR controllers (needs the free ViGEmBus driver). The game then treats them exactly like a real pad. Restart the game after changing.");
+		VirtualGamepad = Config.Bind("Input", "VirtualGamepad", defaultValue: false, "Plug in a virtual Xbox 360 pad driven by the VR controllers (needs the free ViGEmBus driver). The game then treats them exactly like a real pad. Restart the game after changing.");
 		ForceGamepadMode = Config.Bind("Input", "ForceGamepadMode", defaultValue: true, "Keep the game in gamepad mode (aiming with the stick, not the mouse cursor).");
 		UIFollowMode = Config.Bind("UI", "FollowMode", "Lazy", new ConfigDescription("Where the HUD / menu screen lives.", new AcceptableValueList<string>("Lazy", "Head", "GunHand", "OffHand")));
 		UIDistance = Config.Bind("UI", "Distance", 1.6f, "Screen distance (metres).");

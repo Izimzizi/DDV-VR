@@ -10,3 +10,5 @@ reference/releases/*/files/
 *.dll
 *.pdb
 *.zip
+
+dist/

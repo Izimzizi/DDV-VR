@@ -1,0 +1,24 @@
+Disney Dreamlight Valley VR - fork by Izimzizi (based on King-EJ's mod)
+https://github.com/Izimzizi/DDV-VR
+
+INSTALL
+1. Copy everything in this zip into the game folder, the one that contains "Disney Dreamlight Valley.exe".
+   Steam: right-click the game > Manage > Browse local files.
+2. Start SteamVR (or another OpenXR runtime) and put the headset on.
+3. Start the game from Steam. The first start takes a few minutes: BepInEx downloads Unity's base
+   libraries and builds its files (a console window shows the progress). Later starts are quick.
+
+Nothing else is needed: no ViGEm, no extra drivers.
+Steam Frame controllers get their own layout (real d-pad, bumpers, Menu, View); Quest/Index-style
+controllers use the original controls. See FRAME_LAYOUT.md on the GitHub page.
+
+VR settings menu: hold View + Menu (Steam Frame) or Y + left stick click (any controller).
+Settings file (created on the first start): BepInEx\config\ddv.vr.cfg
+Log for bug reports: BepInEx\LogOutput.log
+
+UNINSTALL
+Delete winhttp.dll, doorstop_config.ini, .doorstop_version and the BepInEx and dotnet folders.
+
+LICENCES
+Free, non-commercial. See "LICENSES README.txt" (the VR mod and OpenXR.dll by King-EJ / Astien) and the
+licenses folder (BepInEx and UnityDoorstop: LGPL 2.1; the .NET runtime: MIT).

@@ -20,6 +20,13 @@ See `FRAME_LAYOUT.md` for the controller layout (Steam Frame and Quest-style con
 | `reference/releases/` | Decompiled source of the 3 upstream releases + `COMPARISON.md` (the release binaries are not included). |
 | `Directory.Build.props` | `GameDir`: the game install path, used for the references. |
 
+## Release package
+
+`powershell -File tools/package.ps1` builds the mod and makes `dist/DDV-VR-v<version>.zip`, ready to copy into a fresh
+game folder. It contains BepInEx 6 be.788 (IL2CPP) with its .NET runtime, `DDVVR.dll`, `OpenXR.dll`, `hand_left.obj`,
+the licences and `INSTALL.txt`. BepInEx and `OpenXR.dll` are taken from a working game install (`GameDir`). Unity's base
+libraries are not included; BepInEx downloads them on the first start. No `ddv.vr.cfg` is shipped (the defaults are used).
+
 ## Build & install
 
 ```
