@@ -858,7 +858,9 @@ internal static class HeldItem
 			Quaternion quaternion = mainHand.rotation * Quaternion.Euler(array[3], array[4], array[5]);
 			Vector3 vector = new Vector3(array[0], array[1], array[2]);
 			Vector3 vector2 = mainHand.position + mainHand.rotation * vector;
-			float num = ((Plugin.ItemAnimDetach.Value && Using()) ? 0f : 1f);
+			// While fishing the rod stays on the controller ([Hands] RodInHand): the game's fishing animation
+			// would otherwise hold the hand (and the rod) for the whole cast / wait / catch.
+			float num = ((Plugin.ItemAnimDetach.Value && Using() && !(Plugin.RodInHand.Value && usingTool != null && usingTool.TryCast<FishingRod>() != null)) ? 0f : 1f);
 			// Local fix: some tools (fishing rod = avatarFull/root_rod) are not under the hand bone but on their
 			// own animated bone next to the skeleton. Remember where they sit relative to the hand (as animated)...
 			int carried = CaptureLooseTools();
@@ -893,11 +895,72 @@ internal static class HeldItem
 
 	private static readonly HashSet<string> looseLogged = new HashSet<string>();
 
+	// Children of a carried tool that the game places in the world (the fishing rod's cast circle, and the
+	// hook / bobber once it is thrown): they keep their world pose when the tool is moved to the hand.
+	private static readonly List<Transform> pinT = new List<Transform>();
+
+	private static readonly List<Vector3> pinP = new List<Vector3>();
+
+	private static readonly List<Quaternion> pinR = new List<Quaternion>();
+
+	private static FishingLine carriedLine;
+
+	// The point that sits in the character's hand: the tool's visual root when it is inside the tool
+	// (fishing rod: avatarFull/root_rod/bn_rod_01, the grip), else the tool itself. root_rod's own origin is
+	// at the avatar root, 1.6 m from the hand.
+	private static Transform Grip(Tool tool, Transform t)
+	{
+		try
+		{
+			GameObject v = tool._visualGameObject;
+			if (v != null && v.transform.IsChildOf(t))
+			{
+				return v.transform;
+			}
+		}
+		catch
+		{
+		}
+		return t;
+	}
+
+	private static void Pin(Transform t)
+	{
+		if (t != null && !t.WasCollected && t.gameObject.activeInHierarchy)
+		{
+			pinT.Add(t);
+			pinP.Add(t.position);
+			pinR.Add(t.rotation);
+		}
+	}
+
+	private static void PinFishing(FishingRod rod)
+	{
+		try
+		{
+			Component target = rod._target;
+			Pin(target != null ? target.transform : null);
+			FishingRod.BobberState s = rod.bobberState;
+			if (s == FishingRod.BobberState.Throw || s == FishingRod.BobberState.WaitingForBite)
+			{
+				Pin(rod.HookRoot);
+			}
+			carriedLine = rod.fishingLine;
+		}
+		catch
+		{
+		}
+	}
+
 	private static int CaptureLooseTools()
 	{
 		looseT.Clear();
 		looseP.Clear();
 		looseR.Clear();
+		pinT.Clear();
+		pinP.Clear();
+		pinR.Clear();
+		carriedLine = null;
 		if (tools == null || Time.unscaledTime > nextTools)
 		{
 			nextTools = Time.unscaledTime + 1f;
@@ -937,14 +1000,20 @@ internal static class HeldItem
 						break;
 					}
 				}
-				// only tools the animation has put in (or near) the hand, not ones stowed elsewhere
-				if (!shown || Vector3.Distance(t.position, hand.position) > Plugin.LooseToolReach.Value)
+				// only tools the animation has put in (or near) the hand, not ones stowed elsewhere; measured at
+				// the grip, not at the tool's origin
+				if (!shown || Vector3.Distance(Grip(tool, t).position, hand.position) > Plugin.LooseToolReach.Value)
 				{
 					continue;
 				}
 				looseT.Add(t);
 				looseP.Add(inv * (t.position - hand.position));
 				looseR.Add(inv * t.rotation);
+				FishingRod rod = tool.TryCast<FishingRod>();
+				if (rod != null)
+				{
+					PinFishing(rod);
+				}
 				string n = tool.GetIl2CppType().Name;
 				if (looseLogged.Add(n))
 				{
@@ -974,7 +1043,34 @@ internal static class HeldItem
 			{
 			}
 		}
+		for (int i = 0; i < pinT.Count; i++)
+		{
+			try
+			{
+				if (pinT[i] != null && !pinT[i].WasCollected)
+				{
+					pinT[i].SetPositionAndRotation(pinP[i], pinR[i]);
+				}
+			}
+			catch
+			{
+			}
+		}
+		// the line was drawn in LateUpdate from where the rod was; draw it again from the rod tip in the hand
+		try
+		{
+			if (carriedLine != null && !carriedLine.WasCollected && carriedLine.isActiveAndEnabled)
+			{
+				carriedLine.UpdatePoints();
+			}
+		}
+		catch
+		{
+		}
 	}
+
+	// the tool the character is using right now (set by ToolInUse)
+	private static Tool usingTool;
 
 	private static bool ToolInUse()
 	{
@@ -990,6 +1086,7 @@ internal static class HeldItem
 				tools = null;
 			}
 		}
+		usingTool = null;
 		if (tools == null)
 		{
 			return false;
@@ -1003,6 +1100,7 @@ internal static class HeldItem
 				{
 					continue;
 				}
+				usingTool = tool;
 				if (!toolLogged)
 				{
 					toolLogged = true;

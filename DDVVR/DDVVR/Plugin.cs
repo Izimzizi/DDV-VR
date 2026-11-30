@@ -72,6 +72,8 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<float> LooseToolReach;
 
+	internal static ConfigEntry<bool> RodInHand;
+
 	internal static ConfigEntry<bool> FrameBindings;
 
 	internal static ConfigEntry<bool> FrameLayout;
@@ -397,7 +399,8 @@ public class Plugin : BasePlugin
 		SteamPadSticks = Config.Bind("SteamPad", "Sticks", false, "Also take the thumbsticks from the Steam pad (normally they come from the VR controllers, which keeps hand-relative walking and turning).");
 		SteamPadSettingsCombo = Config.Bind("SteamPad", "SettingsCombo", "Select+Start", "Pad buttons held together to open/close the VR settings menu (default View + Menu). Empty = off. The old Y + left stick click hold still works.");
 		SteamPadComboHold = Config.Bind("SteamPad", "SettingsComboHold", 0.6f, "Seconds the settings combo must be held.");
-		LooseToolReach = Config.Bind("Hands", "LooseToolReach", 1.2f, "Tools that are not on the hand bone (the fishing rod is on its own bone) follow your hand when the game's animation has them within this distance of the hand (metres). 0 = off.");
+		LooseToolReach = Config.Bind("Hands", "LooseToolReach", 1.2f, "Tools that are not on the hand bone (the fishing rod is on its own bone) follow your hand when the game's animation has them within this distance of the hand (metres, measured at the tool's grip). 0 = off.");
+		RodInHand = Config.Bind("Hands", "RodInHand", defaultValue: true, "The fishing rod stays in your hand while fishing (cast, wait, catch). Off = it follows the game's fishing animation like the other tools (ItemAnimDetach).");
 		BuildModeGamepad = Config.Bind("Controls", "BuildModeGamepad", defaultValue: true, "Build mode: the VR controllers are a plain gamepad (left stick moves the cursor smoothly, right stick turns / tilts / zooms the camera) instead of the menu controls.");
 		EyeFromHeadBone = Config.Bind("View", "EyeFromHeadBone", defaultValue: true, "First person: eye height follows the character's head (crouching etc.). false = fixed EyeHeight.");
 		EyeHeight = Config.Bind("View", "EyeHeight", 0.8f, "First person: eye height above the character's feet when the head is not used (metres).");
