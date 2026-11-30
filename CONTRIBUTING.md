@@ -2,7 +2,7 @@
 
 Thanks for helping! DDV-VR is a fork of King-EJ's
 [Disney Dreamlight Valley VR mod](https://github.com/King-EJ/Disney-Dreamlight-Valley-VR), rebuilt from the
-decompiled v0.1.26 plus our own fixes. Open work is listed in [`TODO.md`](TODO.md).
+decompiled v0.1.26 plus our own fixes. Open work is tracked in [GitHub issues](https://github.com/Izimzizi/DDV-VR/issues).
 
 ## Licence
 
@@ -67,7 +67,7 @@ pwsh -File tools/check.ps1 -Base origin/main
   that changes it.
 - Keep the decompiled code style of the surrounding file. Don't reformat files you aren't changing, because it
   makes diffs against `reference/` useless.
-- Update `README.md`, `FRAME_LAYOUT.md` or `TODO.md` when your change affects them.
+- Update `README.md` or `FRAME_LAYOUT.md` when your change affects them.
 
 ## Where things are
 
@@ -123,7 +123,7 @@ maintainer builds and tests every change locally before merging.
 Releases are made by hand, from the maintainer's PC (the zip needs BepInEx and `OpenXR.dll` from a game
 install):
 
-1. Set `Version` in `Plugin.cs`, update `README.md` / `TODO.md`, commit.
+1. Set `Version` in `Plugin.cs`, update `README.md`, commit.
 2. Build the zip: `powershell -File tools/package.ps1` → `dist\DDV-VR-v<version>.zip`.
 3. Test **that zip** on a fresh game folder (don't rebuild after testing; the release must be the tested zip).
 4. Push, then create a draft release with the tested zip:

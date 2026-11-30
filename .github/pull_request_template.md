@@ -1,6 +1,6 @@
 ## What and why
 
-<!-- What does this change, and which problem does it fix (link the issue / TODO.md item)? -->
+<!-- What does this change, and which problem does it fix (link the issue)? -->
 
 ## Tested in game
 
@@ -17,4 +17,4 @@
 - [ ] Original behaviour kept (Quest/Index controls unchanged, or the change is behind a config option)
 - [ ] Nothing under `reference/` changed, no binaries added
 - [ ] New config entries have a sensible default and a description
-- [ ] `README.md` / `FRAME_LAYOUT.md` / `TODO.md` updated if needed
+- [ ] `README.md` / `FRAME_LAYOUT.md` updated if needed
