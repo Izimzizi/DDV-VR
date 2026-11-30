@@ -15,7 +15,6 @@ See `FRAME_LAYOUT.md` for the controller layout (Steam Frame and Quest-style con
 | Folder | What |
 |---|---|
 | `DDVVR/` | The VR mod (decompiled + local fixes). Builds `DDVVR.dll`. |
-| `DDVPadFix/` | Old helper plugin (not needed any more): keeps only non-Steam pads on Rewired player 0 and logs pad presses. |
 | `reference/original_decompiled/` | Untouched decompiled source of upstream v0.1.26, for diffing. |
 | `reference/releases/` | Decompiled source of the 3 upstream releases + `COMPARISON.md` (the release binaries are not included). |
 | `Directory.Build.props` | `GameDir`: the game install path, used for the references. |
@@ -31,11 +30,8 @@ libraries are not included; BepInEx downloads them on the first start. No `ddv.v
 
 ```
 cd DDVVR      && dotnet build -c Release -o build
-cd DDVPadFix  && dotnet build -c Release -o build
 ```
 
-Copy `DDVVR/build/DDVVR.dll` to `<game>\BepInEx\plugins\DDVVR\` and `DDVPadFix/build/DDVPadFix.dll`
-to `<game>\BepInEx\plugins\DDVPadFix\`. The upstream DLL is kept in the game as
 `BepInEx\plugins\DDVVR\DDVVR.dll.original` (copy it back to undo).
 
 ## Local changes (0.1.26.1)
