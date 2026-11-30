@@ -13,12 +13,14 @@ using UnityEngine;
 
 namespace DDVVR;
 
-[BepInPlugin("ddv.vr", "Disney Dreamlight Valley VR", "0.1.26")]
+[BepInPlugin(Guid, "Disney Dreamlight Valley VR", Version)]
 public class Plugin : BasePlugin
 {
 	public const string Guid = "ddv.vr";
 
-	public const string Version = "0.1.26.1";
+	// The mod's version (major.minor.patch), the only place it is set. 0.2.0 = first release of this fork,
+	// based on King-EJ's upstream 0.1.26.
+	public const string Version = "0.2.0";
 
 	internal static ManualLogSource L;
 
@@ -319,7 +321,7 @@ public class Plugin : BasePlugin
 		Harmony = new Harmony("ddv.vr");
 		Patches.Install(Harmony);
 		SpawnHost();
-		L.LogInfo("Disney Dreamlight Valley VR 0.1.26.1 (local fix) loaded (Unity " + Application.unityVersion + ", " + SystemInfo.graphicsDeviceType.ToString() + ")");
+		L.LogInfo("Disney Dreamlight Valley VR " + Version + " (DDV-VR fork) loaded (Unity " + Application.unityVersion + ", " + SystemInfo.graphicsDeviceType.ToString() + ")");
 		try
 		{
 			L.LogInfo("Settings: View " + ViewMode.Value + ", Zoom " + NormalViewZoom.Value + ", AimWithHand " + AimWithHand.Value);

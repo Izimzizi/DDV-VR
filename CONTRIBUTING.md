@@ -7,7 +7,7 @@ decompiled v0.1.26 plus our own fixes. Open work is listed in [`TODO.md`](TODO.m
 ## Licence
 
 The mod is **free and non-commercial**. By contributing you agree your changes are released under the same terms
-(see [`LICENSES README.txt`](LICENSES README.txt)), which must ship with every redistribution.
+(see [`LICENSES README.txt`](<LICENSES README.txt>)), which must ship with every redistribution.
 
 Never commit binaries: no game, Unity, BepInEx, interop or `OpenXR.dll` files, and no release zips. `.gitignore`
 blocks most of them and CI checks it.
@@ -91,41 +91,36 @@ you use.
 1. Branch from `main` (`fix/fishing-rod`, `feat/haptics`...).
 2. Keep a PR to one topic. Short imperative commit subjects ("Carry the fishing rod with the hand").
 3. Fill in the PR template, including what you tested in game.
-4. CI must pass. The maintainer builds and tests on the game runner before merging.
+4. CI must pass. The maintainer builds and tests in game before merging.
+
+## Versioning
+
+DDV-VR has its own version numbers, `major.minor.patch`, starting at **0.2.0** (upstream ended at 0.1.26).
+The version is set in one place, `Version` in `DDVVR/DDVVR/Plugin.cs`; the BepInEx attribute and the log use it.
+
+- Bug fixes only: bump the patch (0.2.0 → 0.2.1).
+- New features or changed controls: bump the minor (0.2.x → 0.3.0).
+- 1.0.0 when the mod is considered complete.
 
 ## Maintainers
 
 ### CI
 
-`.github/workflows/ci.yml` has two jobs:
+`.github/workflows/ci.yml` runs `tools/check.ps1` on every push and PR: no binaries tracked, licence and package
+files present, `Plugin.Version` is `major.minor.patch` and used by the BepInEx attribute, PowerShell scripts clean;
+on PRs also `reference/` untouched and no whitespace errors in the diff.
 
-- **Repository checks** (GitHub-hosted, every push and PR): `tools/check.ps1`. No binaries tracked, licence and
-  package files present, `Plugin.Version` consistent, PowerShell scripts clean; on PRs also `reference/`
-  untouched and no whitespace errors in the diff.
-- **Build** (self-hosted): compiles `DDVVR.dll` against the game's interop assemblies and uploads it as an
-  artifact. It only runs when the repository variable `DDV_GAME_RUNNER` is `true`, and never for PRs from
-  forks.
-
-### Setting up the game runner
-
-1. On the PC with the game: *Settings → Actions → Runners → New self-hosted runner* (Windows x64). Add the
-   label **`ddv-game`** when configuring it.
-2. If the game isn't at the default path, set the environment variable `DDV_GAME_DIR` for the runner (in the
-   runner's `.env` file, `DDV_GAME_DIR=D:\...\Disney Dreamlight Valley`).
-3. Make sure `dotnet`, `pwsh` and `gh` are on the runner's `PATH`. The runner must be version 2.327.1 or newer
-   (the workflow actions run on Node 24); new installs are, and runners update themselves.
-4. *Settings → Secrets and variables → Actions → Variables*: add `DDV_GAME_RUNNER` = `true`.
-5. *Settings → Actions → General*: keep "Require approval for all outside collaborators" on. This is a public
-   repo, and a self-hosted runner must not run code from strangers.
+CI can't compile the mod: that needs the game's interop assemblies, which can't be redistributed. The
+maintainer builds and tests every change locally before merging.
 
 ### Releasing
 
-1. Bump `Version` in `DDVVR/DDVVR/Plugin.cs` (and the version in its "loaded" log line; `check.ps1` compares
-   them). Update `README.md`, then merge to `main`.
-2. Tag and push: `git tag v0.1.26.2` then `git push origin v0.1.26.2`.
-3. `.github/workflows/release.yml` runs on the game runner. It checks that the tag matches `Plugin.Version`,
-   builds the zip with `tools/package.ps1` and attaches it to a **draft** release.
-4. Test the zip on a fresh game folder, edit the notes, then publish the draft.
+Releases are made by hand, from the maintainer's PC (the zip needs BepInEx and `OpenXR.dll` from a game
+install):
 
-Without the runner, build the zip by hand (`powershell -File tools/package.ps1`) and upload it with
-`gh release create v<version> dist\DDV-VR-v<version>.zip --draft --generate-notes`.
+1. Set `Version` in `Plugin.cs`, update `README.md` / `TODO.md`, commit.
+2. Build the zip: `powershell -File tools/package.ps1` → `dist\DDV-VR-v<version>.zip`.
+3. Test **that zip** on a fresh game folder (don't rebuild after testing; the release must be the tested zip).
+4. Push, then create a draft release with the tested zip:
+   `gh release create v<version> dist\DDV-VR-v<version>.zip --draft --generate-notes --title "DDV-VR v<version>"`
+5. Edit the notes on GitHub, then publish the draft.

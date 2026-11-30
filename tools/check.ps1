@@ -25,12 +25,12 @@ try {
     if ($missing) { Fail "required files missing: $($missing -join ', ')" }
     else { Pass 'licence and package files present' }
 
-    # 3. the plugin version is written in two places in Plugin.cs; they must agree
+    # 3. Plugin.Version is the only place the version is set; it must be major.minor.patch (BepInEx semver)
     $plugin = Get-Content -Raw 'DDVVR/DDVVR/Plugin.cs'
     $ver = [regex]::Match($plugin, 'const string Version = "([^"]+)"').Groups[1].Value
-    $logVer = [regex]::Match($plugin, 'Disney Dreamlight Valley VR ([0-9][0-9.]*)').Groups[1].Value
     if (-not $ver) { Fail 'Plugin.Version not found in Plugin.cs' }
-    elseif ($logVer -and $logVer -ne $ver) { Fail "Plugin.Version is $ver but the load log line says $logVer" }
+    elseif ($ver -notmatch '^\d+\.\d+\.\d+$') { Fail "Plugin.Version '$ver' is not major.minor.patch" }
+    elseif ($plugin -notmatch 'BepInPlugin\([^)]*\bVersion\)') { Fail 'BepInPlugin attribute must use Plugin.Version' }
     else { Pass "plugin version $ver" }
 
     # 4. PowerShell scripts parse (and pass PSScriptAnalyzer's error rules, when it is installed)
