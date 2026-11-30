@@ -12,3 +12,6 @@ reference/releases/*/files/
 *.zip
 
 dist/
+
+# personal task list, kept locally only
+TODO.md

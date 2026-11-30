@@ -1,7 +1,7 @@
 # DDV-VR: working notes
 
 Fork of King-EJ's Disney Dreamlight Valley VR mod (decompiled 0.1.26 + our fixes). Licence: free and
-non-commercial; `LICENSES README.txt` must ship with any redistribution. **Open tasks are in `TODO.md`.**
+non-commercial; `LICENSES README.txt` must ship with any redistribution. **Open tasks are in `TODO.md`** (local only, git-ignored; never commit it).
 
 ## Setup
 
