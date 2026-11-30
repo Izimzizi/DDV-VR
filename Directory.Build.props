@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <!-- Change this if the game is installed somewhere else -->
+    <GameDir Condition="'$(GameDir)' == ''">E:\SteamLibrary\steamapps\common\Disney Dreamlight Valley</GameDir>
+    <PluginDir>$(GameDir)\BepInEx\plugins</PluginDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <Reference><Private>false</Private></Reference>
+  </ItemDefinitionGroup>
+</Project>

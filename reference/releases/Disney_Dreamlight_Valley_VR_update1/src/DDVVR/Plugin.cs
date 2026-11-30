@@ -1,0 +1,603 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Runtime.InteropServices;
+using BepInEx;
+using BepInEx.Configuration;
+using BepInEx.Logging;
+using BepInEx.Unity.IL2CPP;
+using HarmonyLib;
+using Il2CppInterop.Runtime.Injection;
+using UnityEngine;
+
+namespace DDVVR;
+
+[BepInPlugin("ddv.vr", "Disney Dreamlight Valley VR", "0.1.25")]
+public class Plugin : BasePlugin
+{
+	public const string Guid = "ddv.vr";
+
+	public const string Version = "0.1.25";
+
+	internal static ManualLogSource L;
+
+	internal static Plugin Instance;
+
+	internal static Harmony Harmony;
+
+	private static DateTime cfgStamp;
+
+	private static float nextCfgCheck;
+
+	internal static ConfigEntry<bool> LeftHanded;
+
+	internal static ConfigEntry<bool> MirrorToDesktop;
+
+	internal static ConfigEntry<bool> SnapTurn;
+
+	internal static ConfigEntry<bool> VerboseLogging;
+
+	internal static ConfigEntry<bool> Haptics;
+
+	internal static ConfigEntry<string> MovementDirection;
+
+	internal static ConfigEntry<float> SnapTurnAngle;
+
+	internal static ConfigEntry<float> SmoothTurnSpeed;
+
+	internal static ConfigEntry<float> StickDeadzone;
+
+	internal static ConfigEntry<string> ViewMode;
+
+	internal static ConfigEntry<string> ViewToggleButton;
+
+	internal static ConfigEntry<float> NormalViewZoom;
+
+	internal static ConfigEntry<float> NormalViewHeightOffset;
+
+	internal static ConfigEntry<float> NormalViewPitch;
+
+	internal static ConfigEntry<float> EyeHeight;
+
+	internal static ConfigEntry<float> EyeHeightSmoothing;
+
+	internal static ConfigEntry<bool> EyeFromHeadBone;
+
+	internal static ConfigEntry<bool> HideBodyInFirstPerson;
+
+	internal static ConfigEntry<string> DisabledRenderFeatures;
+
+	internal static ConfigEntry<float> WorldScale;
+
+	internal static ConfigEntry<float> EyeHeightOffset;
+
+	internal static ConfigEntry<float> AnchorSmoothing;
+
+	internal static ConfigEntry<float> MinFarClip;
+
+	internal static ConfigEntry<float> NearClip;
+
+	internal static ConfigEntry<bool> DisableFlatCameraRendering;
+
+	internal static ConfigEntry<bool> MoveAudioListenerToHead;
+
+	internal static ConfigEntry<bool> PostProcessing;
+
+	internal static ConfigEntry<bool> SameImageBothEyes;
+
+	internal static ConfigEntry<string> AimRotationOffset;
+
+	internal static ConfigEntry<string> LaserSight;
+
+	internal static ConfigEntry<string> LaserButton;
+
+	internal static ConfigEntry<string> AimStickWhen;
+
+	internal static ConfigEntry<bool> MenuStickSteps;
+
+	internal static ConfigEntry<bool> HideReticle;
+
+	internal static ConfigEntry<bool> NoAimCrouch;
+
+	internal static ConfigEntry<bool> HandHud;
+
+	internal static ConfigEntry<bool> FirstPersonKeepWalls;
+
+	internal static ConfigEntry<bool> WorldPrompts;
+
+	internal static ConfigEntry<bool> XboxButtonIcons;
+
+	internal static ConfigEntry<bool> AimWithHand;
+
+	internal static ConfigEntry<bool> RightStickInGameplay;
+
+	internal static ConfigEntry<bool> ForceGamepadMode;
+
+	internal static ConfigEntry<bool> WeaponInHand;
+
+	internal static ConfigEntry<bool> FlashlightInLeftHand;
+
+	internal static ConfigEntry<string> WeaponPositionOffset;
+
+	internal static ConfigEntry<string> WeaponRotationOffset;
+
+	internal static ConfigEntry<string> FlashlightPositionOffset;
+
+	internal static ConfigEntry<string> EyeFix;
+
+	internal static ConfigEntry<string> UIFollowMode;
+
+	internal static ConfigEntry<string> UIHandOffset;
+
+	internal static ConfigEntry<float> UIDistance;
+
+	internal static ConfigEntry<float> UIWidth;
+
+	internal static ConfigEntry<float> UIHeightOffset;
+
+	internal static ConfigEntry<float> UIFollowAngle;
+
+	internal static ConfigEntry<float> UIHandWidth;
+
+	internal static ConfigEntry<int> UIResolutionX;
+
+	internal static ConfigEntry<int> UIResolutionY;
+
+	internal static ConfigEntry<bool> HudOnScreen;
+
+	internal static ConfigEntry<bool> RewardFollowHand;
+
+	internal static ConfigEntry<bool> ItemAnimDetach;
+
+	internal static ConfigEntry<bool> PointerInteract;
+
+	internal static ConfigEntry<bool> PointerTapMode;
+
+	internal static ConfigEntry<bool> RewardsInHand;
+
+	internal static ConfigEntry<bool> UIPlainRender;
+
+	internal static ConfigEntry<bool> NoDepthOfField;
+
+	internal static ConfigEntry<bool> NoFog;
+
+	internal static ConfigEntry<bool> VirtualGamepad;
+
+	internal static ConfigEntry<bool> SwapXBFirstPerson;
+
+	internal static ConfigEntry<bool> MatchEyeShadows;
+
+	internal static ConfigEntry<bool> HandWheels;
+
+	internal static ConfigEntry<float> HandWheelScale;
+
+	internal static ConfigEntry<float> HandWheelSize;
+
+	internal static ConfigEntry<float> ViewToggleHold;
+
+	internal static ConfigEntry<float> ToolCloudScale;
+
+	internal static ConfigEntry<string> HeldItemOffsets;
+
+	internal static ConfigEntry<string> HandHudRightOffset;
+
+	internal static ConfigEntry<string> FlatCameraMode;
+
+	internal static ConfigEntry<string> ScreenOnlyPrompts;
+
+	internal static ConfigEntry<float> HandHudRightScale;
+
+	internal static ConfigEntry<float> PickerDistance;
+
+	internal static ConfigEntry<float> PickerHeight;
+
+	internal static ConfigEntry<float> PickerSize;
+
+	internal static ConfigEntry<float> WorldPromptItemHeight;
+
+	internal static ConfigEntry<float> RewardHeight;
+
+	internal static ConfigEntry<float> RewardScale;
+
+	internal static ConfigEntry<float> CustomHandSize;
+
+	internal static ConfigEntry<string> HandWheelOffset;
+
+	internal static ConfigEntry<string> HandShader;
+
+	internal static ConfigEntry<string> RewardRotation;
+
+	internal static ConfigEntry<string> HandModel;
+
+	internal static ConfigEntry<string> CustomHandFile;
+
+	internal static ConfigEntry<string> CustomHandObject;
+
+	internal static ConfigEntry<string> CustomHandTexture;
+
+	internal static ConfigEntry<string> HandColor;
+
+	internal static ConfigEntry<string> LeftHandPosition;
+
+	internal static ConfigEntry<string> LeftHandRotation;
+
+	internal static ConfigEntry<string> RightHandPosition;
+
+	internal static ConfigEntry<string> RightHandRotation;
+
+	internal static ConfigEntry<string> HandHudLeftOffset;
+
+	internal static ConfigEntry<string> HandHudGunOffset;
+
+	internal static ConfigEntry<float> MenuRepeatDelay;
+
+	internal static ConfigEntry<float> MenuRepeatRate;
+
+	internal static ConfigEntry<float> SpeechBubbleSize;
+
+	internal static ConfigEntry<float> HandHudScale;
+
+	internal static ConfigEntry<float> LeftHandScale;
+
+	internal static ConfigEntry<float> RightHandScale;
+
+	internal static ConfigEntry<float> AdjustHoldTime;
+
+	internal static ConfigEntry<float> WorldPromptSize;
+
+	internal static ConfigEntry<float> WorldPromptHeight;
+
+	internal static ConfigEntry<bool> SwapHandShape;
+
+	internal static ConfigEntry<bool> FlipHandFaces;
+
+	internal static ConfigEntry<bool> HandDoubleSided;
+
+	internal static ConfigEntry<bool> MirrorRightFromLeft;
+
+	internal static ConfigEntry<bool> AdjustWeapon;
+
+	internal static ConfigEntry<bool> ShotsAlongLaser;
+
+	internal static ConfigEntry<bool> NoAutoAim;
+
+	internal static ConfigEntry<string> ActionOverrides;
+
+	internal static ConfigEntry<int> RewiredPlayer;
+
+	internal static ConfigEntry<int> ControlsVersion;
+
+	internal static readonly Dictionary<PadControl, ConfigEntry<string>> PadMap = new Dictionary<PadControl, ConfigEntry<string>>();
+
+	private static string helpText;
+
+	private static readonly Dictionary<string, Vector3> vecCache = new Dictionary<string, Vector3>();
+
+	public override void Load()
+	{
+		L = Log;
+		Instance = this;
+		BindConfig();
+		if (!LoadNativeBridge())
+		{
+			L.LogError("OpenXR.dll could not be loaded - VR disabled.");
+			return;
+		}
+		try
+		{
+			ClassInjector.RegisterTypeInIl2Cpp<VRBehaviour>();
+		}
+		catch (Exception ex)
+		{
+			L.LogError("Could not register the VR behaviour: " + ex);
+			return;
+		}
+		Harmony = new Harmony("ddv.vr");
+		Patches.Install(Harmony);
+		SpawnHost();
+		L.LogInfo("Disney Dreamlight Valley VR 0.1.25 loaded (Unity " + Application.unityVersion + ", " + SystemInfo.graphicsDeviceType.ToString() + ")");
+		try
+		{
+			L.LogInfo("Settings: View " + ViewMode.Value + ", Zoom " + NormalViewZoom.Value + ", AimWithHand " + AimWithHand.Value);
+		}
+		catch
+		{
+		}
+	}
+
+	internal static void SpawnHost()
+	{
+		try
+		{
+			GameObject gameObject = new GameObject("DDVVR");
+			UnityEngine.Object.DontDestroyOnLoad(gameObject);
+			gameObject.hideFlags = HideFlags.HideAndDontSave;
+			gameObject.AddComponent<VRBehaviour>();
+		}
+		catch (Exception ex)
+		{
+			L.LogError("Could not create the VR behaviour: " + ex.Message);
+		}
+	}
+
+	private static bool LoadNativeBridge()
+	{
+		string[] array = new string[2]
+		{
+			Path.Combine(Paths.PluginPath, "DDVVR", "OpenXR.dll"),
+			Path.Combine(Paths.PluginPath, "OpenXR.dll")
+		};
+		foreach (string text in array)
+		{
+			if (File.Exists(text))
+			{
+				if (Native.LoadLibrary(text) != IntPtr.Zero)
+				{
+					L.LogInfo("Loaded native OpenXR bridge: " + text);
+					return true;
+				}
+				L.LogError("LoadLibrary failed for " + text + " (Win32 error " + Marshal.GetLastWin32Error() + ")");
+			}
+		}
+		return false;
+	}
+
+	private void BindConfig()
+	{
+		LeftHanded = Config.Bind("General", "LeftHanded", defaultValue: false, "Aim with the left hand, movement on the right stick.");
+		MirrorToDesktop = Config.Bind("General", "MirrorToDesktop", defaultValue: true, "Show the left-eye view in the desktop window.");
+		SnapTurn = Config.Bind("General", "SnapTurn", defaultValue: true, "First person view: snap turn with the right stick (false = smooth turn). Only when RightStickInGameplay = false and AimWithHand is on.");
+		SnapTurnAngle = Config.Bind("General", "SnapTurnAngle", 30f, "Degrees per snap turn.");
+		SmoothTurnSpeed = Config.Bind("General", "SmoothTurnSpeed", 120f, "Degrees per second for smooth turn.");
+		MovementDirection = Config.Bind("General", "MovementDirection", "Head", new ConfigDescription("First person view: which way 'forward' on the move stick goes: Head (where you look), OffHand (where the left controller points) or Aim (where the right controller points).", new AcceptableValueList<string>("Head", "OffHand", "Aim")));
+		VerboseLogging = Config.Bind("General", "VerboseLogging", defaultValue: false, "Extra diagnostics in the log.");
+		Haptics = Config.Bind("General", "Haptics", defaultValue: true, "Controller vibration.");
+		ViewMode = Config.Bind("View", "ViewMode", "Normal", new ConfigDescription("Normal = you look down on the game from where its own camera is (like the flat game, but in 3D). FirstPerson = you are the character (view at its head, aim with your hand). ViewToggleButton switches.", new AcceptableValueList<string>("Normal", "FirstPerson")));
+		ViewToggleButton = Config.Bind("View", "ViewToggleCombo", "MainGrip+MainStickClick", "VR controls held together to switch Normal <-> FirstPerson view (empty = off). Default: right grip + right stick click.");
+		ViewToggleHold = Config.Bind("View", "ViewToggleHold", 1.7f, "How long (seconds) the view-toggle combo must be held.");
+		NormalViewZoom = Config.Bind("View", "NormalViewZoom", 1f, "Normal view: 1 = exactly where the game's camera is, smaller = closer to the player (along the same line), e.g. 0.4.");
+		NormalViewHeightOffset = Config.Bind("View", "NormalViewHeightOffset", 0f, "Normal view: metres up (+) or down (-).");
+		NormalViewPitch = Config.Bind("View", "NormalViewPitch", 0f, "Normal view: tilts the whole world towards you (degrees) so you don't have to look so far down. 0 = off (natural), e.g. 25.");
+		EyeFromHeadBone = Config.Bind("View", "EyeFromHeadBone", defaultValue: true, "First person: eye height follows the character's head (crouching etc.). false = fixed EyeHeight.");
+		EyeHeight = Config.Bind("View", "EyeHeight", 1.65f, "First person: eye height above the character's feet when the head is not used (metres).");
+		EyeHeightSmoothing = Config.Bind("View", "EyeHeightSmoothing", 4f, "First person: how quickly your eye height follows the character's head (0 = no smoothing).");
+		HideBodyInFirstPerson = Config.Bind("View", "HideBodyInFirstPerson", defaultValue: true, "First person: hide the character's body (so you don't look out of its head).");
+		DisabledRenderFeatures = Config.Bind("Camera", "DisabledRenderFeatures", "DepthOfField,MotionBlur,AmbientOcclusion", "Game render effects switched off in VR (post-processing effect names like DepthOfField, MotionBlur, Bloom, Vignette, Grain, ChromaticAberration, AmbientOcclusion, ColorGrading, and Fog; comma separated). The log lists the effects the game uses.");
+		WorldScale = Config.Bind("Camera", "WorldScale", 1f, "Scales your real movement / eye distance. >1 = you feel bigger (the world looks like a model / diorama), <1 = smaller.");
+		EyeHeightOffset = Config.Bind("Camera", "FirstPersonEyeOffset", 0f, "First person: metres added to the eye height (up +, down -).");
+		AnchorSmoothing = Config.Bind("Camera", "AnchorSmoothing", 0f, "Smooths out bumps of the view position (e.g. 15). 0 = off.");
+		NearClip = Config.Bind("Camera", "NearClip", 0.03f, "Near clip plane of the VR eyes (metres).");
+		MinFarClip = Config.Bind("Camera", "MinFarClip", 300f, "Minimum draw distance for the VR eyes.");
+		FlatCameraMode = Config.Bind("Camera", "FlatCameraMode", "Lite", new ConfigDescription("The game's own (flat) camera: Off = does not draw (fastest, but the fish bubbles in the water are missing), Lite = draws only water / effects so the game updates its fish bubbles (cheap), Full = draws everything like the flat game (slowest).", new AcceptableValueList<string>("Off", "Lite", "Full")));
+		DisableFlatCameraRendering = Config.Bind("Camera", "DisableFlatCameraRendering", defaultValue: true, "Stop the flat-screen game camera drawing the scene (big frame-rate win).");
+		MoveAudioListenerToHead = Config.Bind("Camera", "MoveAudioListenerToHead", defaultValue: false, "Hear the game from your headset position (false = from the game's own listener).");
+		PostProcessing = Config.Bind("Camera", "PostProcessing", defaultValue: true, "Render the game's post-processing (colour grading, bloom...) in the headset.");
+		SameImageBothEyes = Config.Bind("Camera", "SameImageBothEyes", defaultValue: false, "Both eyes get the left eye's picture (no 3D depth, but faster). Use it if one eye looks different.");
+		AimWithHand = Config.Bind("Aiming", "AimWithHand", defaultValue: false, "First person view: the character aims where your right controller points (sent to the game as its right stick).");
+		AimStickWhen = Config.Bind("Aiming", "AimStickWhen", "Always", new ConfigDescription("First person: when the pointing direction goes to the game. Aiming = while LT (aim) or the right trigger is held, Always = all the time.", new AcceptableValueList<string>("Aiming", "Always")));
+		AimRotationOffset = Config.Bind("Aiming", "AimRotationOffset", "70,0,0", "Euler offset from the raw controller pose to the pointing direction (x = tilt up/down).");
+		LaserSight = Config.Bind("Aiming", "LaserSight", "Off", new ConfigDescription("First person: when to draw a laser from your right hand.", new AcceptableValueList<string>("Always", "Aiming", "Off")));
+		LaserButton = Config.Bind("Aiming", "LaserButton", "MainGrip", "VR control(s) that show the laser when LaserSight = Aiming. Default: right grip (= aim).");
+		WeaponInHand = Config.Bind("Hands", "HeldItemInHand", defaultValue: true, "First person: the character's right hand - and the tool / item it holds - follows your right controller.");
+		WeaponPositionOffset = Config.Bind("Hands", "HeldItemPosition", "0,0,-0.06", "Where the character's hand sits on your controller (metres: x right, y up, z forward).");
+		WeaponRotationOffset = Config.Bind("Hands", "HeldItemRotation", "0,-90,0", "How the character's hand is turned on your controller (degrees x,y,z). Change in the VR settings menu.");
+		PointerInteract = Config.Bind("Controls", "PointerInteract", defaultValue: true, "Right grip + A switches the pointer on / off. While on, a beam comes from the right controller and A interacts with what it points at (the character walks there and does it); pointing at the ground walks there.");
+		PointerTapMode = Config.Bind("Controls", "PointerTapMode", defaultValue: false, "Pointer interactions are sent like a tap on the mobile version (true) or like walking up and pressing A (false).");
+		RewardsInHand = Config.Bind("Hands", "RewardsInHand", defaultValue: true, "First person: what the character holds up to show (a caught fish, rewards, recipe books, food) floats above your right controller.");
+		RewardHeight = Config.Bind("Hands", "RewardHeight", 0.15f, "How high above the right controller those float (metres).");
+		RewardFollowHand = Config.Bind("Hands", "RewardFollowHand", defaultValue: true, "The caught fish / reward turns with your right controller (twist your hand to look at it from every side).");
+		RewardRotation = Config.Bind("Hands", "RewardRotation", "0,0,0", "Extra turn of the fish / reward in your hand (degrees x,y,z).");
+		RewardScale = Config.Bind("Hands", "RewardScale", 0.5f, "Size of a caught fish / reward shown above the right controller (1 = the game's size).");
+		ItemAnimDetach = Config.Bind("Hands", "ItemAnimDetach", defaultValue: true, "While the character uses the item (watering, digging, mining...) it leaves your controller and plays the game's animation, then comes back to your hand.");
+		HeldItemOffsets = Config.Bind("Hands", "HeldItemOffsets", "", "Each held item's own placement (set in the VR settings menu while holding it): name=px,py,pz,rx,ry,rz;...");
+		ToolCloudScale = Config.Bind("UI", "ToolCloudScale2", 0.6f, "Size of the purple tool cloud inside the tool wheel.");
+		SwapXBFirstPerson = Config.Bind("Controls", "SwapXBFirstPerson", defaultValue: true, "First person: X and B swap places (B = use tool, X = the B actions). Menus are not affected.");
+		MatchEyeShadows = Config.Bind("Camera", "MatchEyeShadows", defaultValue: true, "Steadier shadows that look the same in both eyes (sharper shadow map, stable shadow fitting).");
+		FlashlightInLeftHand = Config.Bind("Aiming", "FlashlightInLeftHand", defaultValue: true, "First person: the character's flashlight shines from your left controller (point it where you want light).");
+		FlashlightPositionOffset = Config.Bind("Aiming", "FlashlightPositionOffset", "0,0,0.05", "Moves the flashlight in your left hand (metres: x right, y up, z forward).");
+		EyeFix = Config.Bind("Camera", "EyeFix", "DummyFirst", "DummyFirst = an extra small camera draws before the eyes (made both eyes match in other games with this render setup). Empty = off. The automatic eye test may change it.");
+		RightStickInGameplay = Config.Bind("Aiming", "RightStickInGameplay", defaultValue: false, "First person: send the right stick to the game as its right stick (instead of hand aiming + turning). Normal view always does this.");
+		FirstPersonKeepWalls = Config.Bind("View", "FirstPersonKeepWalls", defaultValue: true, "First person: walls and roofs stay (the game cuts them away for its overhead camera). Normal view keeps the game's cut-away.");
+		NoAimCrouch = Config.Bind("View", "NoAimCrouch", defaultValue: true, "First person: your view does not dip when the character goes into its aim pose (aiming / shooting).");
+		MenuStickSteps = Config.Bind("Input", "MenuStickSteps", defaultValue: true, "Menus: the left stick moves one item at a time (then repeats slowly while held) instead of racing through lists.");
+		MenuRepeatDelay = Config.Bind("Input", "MenuRepeatDelay", 0.45f, "Menus: seconds before a held stick starts repeating.");
+		MenuRepeatRate = Config.Bind("Input", "MenuRepeatRate", 0.18f, "Menus: seconds between repeats while the stick is held.");
+		HideReticle = Config.Bind("View", "HideReticle", defaultValue: true, "First person: the game's aim dot (reticle) is hidden - you aim with the laser.");
+		SpeechBubbleSize = Config.Bind("UI", "SpeechBubbleSize", 2.5f, "Speech bubbles and 'empty' / 'locked' messages in the world: this many times the size of the other prompts.");
+		HandHud = Config.Bind("UI", "HandHud", defaultValue: true, "Health, stamina and objective float by your left hand, the weapon / ammo / quick slot icons to the right of your weapon (instead of on the VR screen).");
+		HandWheels = Config.Bind("UI", "HandWheels", defaultValue: true, "The tool wheel (and the equipped-tool cloud) float by the right hand, the emote wheel by the left hand.");
+		HandWheelScale = Config.Bind("UI", "HandWheelScale", 0.0003f, "Size of the tool / emote wheels (metres per HUD pixel).");
+		HandWheelSize = Config.Bind("UI", "HandWheelSize", 0.35f, "Width of the tool / emote wheel by the hand (metres).");
+		HandWheelOffset = Config.Bind("UI", "HandWheelOffset", "0,0.15,0.05", "Where the wheels sit from the controller (metres: y up, z towards you).");
+		HandHudRightOffset = Config.Bind("UI", "HandHudRightOffset", "0,0.07,0", "Where the right-hand icons (emote / tool / backpack, tool action) sit from the right controller (metres: x right, y up, z forward).");
+		HandHudRightScale = Config.Bind("UI", "HandHudRightScale", 1f, "Size of the right-hand icons (x the left-hand HUD size).");
+		HandHudScale = Config.Bind("UI", "HandHudScale", 0.0004f, "Size of the hand HUD (metres per HUD pixel).");
+		HandHudLeftOffset = Config.Bind("UI", "HandHudLeftOffset", "0,0.07,0", "Where the left-hand HUD sits from the left controller (metres: x right, y up, z forward).");
+		HandHudGunOffset = Config.Bind("UI", "HandHudGunOffset", "0.07,0.02,0", "Where the weapon HUD sits from the weapon (metres: x = to the right, y = up, z = towards you).");
+		WorldPrompts = Config.Bind("UI", "WorldPrompts", defaultValue: true, "The game's floating prompts (interact button, progress circle, locked, speech bubbles) hang in the world at what they belong to, instead of on the flat screen.");
+		ScreenOnlyPrompts = Config.Bind("UI", "ScreenOnlyPrompts", "ItemSelector,GardeningTaskInfo,ItemAmount,HudLimit,AddressablesHud,FishingReel,StallShelf,HourglassMaterialization", "Game pop-ups (by type name, comma separated) that stay on the VR screen instead of floating in the world: item pickers (seeds...), item gained / given pop-ups.");
+		PickerDistance = Config.Bind("UI", "PickerDistance", 0.7f, "Seed / item picker screen: distance in front of you (metres).");
+		PickerHeight = Config.Bind("UI", "PickerHeight", -0.25f, "Seed / item picker screen: height from your eyes (metres).");
+		PickerSize = Config.Bind("UI", "PickerWidth", 1f, "Seed / item picker screen: width (metres).");
+		WorldPromptItemHeight = Config.Bind("UI", "WorldPromptItemHeight", 0.5f, "Prompts over objects (not people) float this much higher (metres).");
+		WorldPromptSize = Config.Bind("UI", "WorldPromptSize", 0.0006f, "Size of those prompts (grows with distance, so they always look the same size).");
+		WorldPromptHeight = Config.Bind("UI", "WorldPromptHeight", 0.15f, "Raise the prompts above the top of their target (metres).");
+		XboxButtonIcons = Config.Bind("UI", "XboxButtonIcons", defaultValue: true, "The game's button prompts show Xbox pictures (with no real gamepad plugged in it shows keyboard keys).");
+		VirtualGamepad = Config.Bind("Input", "VirtualGamepad", defaultValue: true, "Plug in a virtual Xbox 360 pad driven by the VR controllers (needs the free ViGEmBus driver). The game then treats them exactly like a real pad. Restart the game after changing.");
+		ForceGamepadMode = Config.Bind("Input", "ForceGamepadMode", defaultValue: true, "Keep the game in gamepad mode (aiming with the stick, not the mouse cursor).");
+		UIFollowMode = Config.Bind("UI", "FollowMode", "Lazy", new ConfigDescription("Where the HUD / menu screen lives.", new AcceptableValueList<string>("Lazy", "Head", "GunHand", "OffHand")));
+		UIDistance = Config.Bind("UI", "Distance", 1.6f, "Screen distance (metres).");
+		UIWidth = Config.Bind("UI", "Width", 1.6f, "Screen width (metres).");
+		UIHeightOffset = Config.Bind("UI", "HeightOffset", -0.1f, "Screen height relative to your eyes.");
+		UIFollowAngle = Config.Bind("UI", "FollowAngle", 40f, "Lazy mode: re-centre after looking this far away (degrees).");
+		UIHandWidth = Config.Bind("UI", "HandWidth", 0.45f, "Screen width when held on a controller.");
+		UIHandOffset = Config.Bind("UI", "HandOffset", "0,0.15,0.05", "Screen position relative to the controller when held.");
+		UIResolutionX = Config.Bind("UI", "ResolutionX", 1920, "UI render width (restart).");
+		UIResolutionY = Config.Bind("UI", "ResolutionY", 1080, "UI render height (restart).");
+		HudOnScreen = Config.Bind("UI", "HudOnScreen", defaultValue: true, "Show the game's HUD and menus on the floating VR screen.");
+		NoDepthOfField = Config.Bind("Camera", "NoDepthOfField", defaultValue: true, "Switch off the game's depth-of-field blur (and motion blur) - blurry backgrounds feel wrong in VR.");
+		NoFog = Config.Bind("Camera", "NoFog", defaultValue: false, "Switch off the scene fog / distance haze.");
+		UIPlainRender = Config.Bind("UI", "UIPlainRender", defaultValue: true, "Skip the game's picture effects (painterly / film look, weather) when drawing the VR screen, so it stays see-through.");
+		HandModel = Config.Bind("Hands", "HandModel", "Hand", new ConfigDescription("VR hands: Hand = built-in hand, Custom = your own .obj mesh (CustomHandFile), Box = small blocks, None = invisible. The right hand hides while it holds the weapon (first person).", new AcceptableValueList<string>("Hand", "Custom", "Box", "None")));
+		CustomHandFile = Config.Bind("Hands", "CustomHandFile", "hand_left.obj", "Custom = a LEFT hand .obj file in BepInEx\\plugins\\DDVVR (the right hand is its mirror image).");
+		CustomHandObject = Config.Bind("Hands", "CustomHandObject", "", "If the .obj holds more than one hand: empty = the first one, 2 = the second..., or part of its name. All = everything.");
+		CustomHandTexture = Config.Bind("Hands", "CustomHandTexture", "", "Optional .png texture for the custom hand (same folder).");
+		CustomHandSize = Config.Bind("Hands", "CustomHandSize", 0.19f, "Custom hand: its length in metres - the mesh is centred on the controller, turned fingers-forward and sized to this (files are often in centimetres). 0 = use the file as it is.");
+		HandShader = Config.Bind("Hands", "HandShader", "Game", new ConfigDescription("How the VR hands are drawn: Game = with your character's own skin material (always drawn by the game), Lit = standard lit shader, Unlit = flat colour.", new AcceptableValueList<string>("Game", "Lit", "Unlit")));
+		SwapHandShape = Config.Bind("Hands", "SwapHandShape", defaultValue: false, "The left hand looks like a right hand and the other way round? Set true.");
+		FlipHandFaces = Config.Bind("Hands", "FlipHandFaces", defaultValue: false, "Custom hand looks hollow / inside-out: set true.");
+		HandDoubleSided = Config.Bind("Hands", "HandDoubleSided", defaultValue: true, "Draw both sides of the hand surfaces.");
+		HandColor = Config.Bind("Hands", "HandColor", "0.86,0.67,0.55", "Hand colour r,g,b (0-1).");
+		LeftHandPosition = Config.Bind("Hands", "LeftHandPosition", "0,0,0", "Moves the left hand (metres: x right, y up, z forward).");
+		LeftHandRotation = Config.Bind("Hands", "LeftHandRotation", "0,0,0", "Turns the left hand (degrees x,y,z).");
+		LeftHandScale = Config.Bind("Hands", "LeftHandScale", 1f, "Size of the left hand.");
+		MirrorRightFromLeft = Config.Bind("Hands", "MirrorRightFromLeft", defaultValue: true, "true = the right hand uses the left hand's settings mirrored.");
+		RightHandPosition = Config.Bind("Hands", "RightHandPosition", "0,0,0", "Moves the right hand (only when MirrorRightFromLeft = false).");
+		RightHandRotation = Config.Bind("Hands", "RightHandRotation", "0,0,0", "Turns the right hand (only when MirrorRightFromLeft = false).");
+		RightHandScale = Config.Bind("Hands", "RightHandScale", 1f, "Size of the right hand (only when MirrorRightFromLeft = false).");
+		AdjustHoldTime = Config.Bind("Aiming", "AdjustHoldTime", 1.7f, "Seconds to hold both stick clicks (weapon adjust) or both grips (laser adjust), first person with a weapon in hand. 0 = off.");
+		AdjustWeapon = Config.Bind("Aiming", "AdjustWeapon", defaultValue: false, "Internal - weapon adjust mode is on.");
+		ShotsAlongLaser = Config.Bind("Aiming", "ShotsAlongLaser", defaultValue: true, "First person: the game aims at where your laser points (your shots fly to the laser dot).");
+		NoAutoAim = Config.Bind("Aiming", "NoAutoAim", defaultValue: true, "First person: the game's aim assist does not pull your aim off the laser.");
+		StickDeadzone = Config.Bind("Input", "StickDeadzone", 0.15f, "Thumbstick dead zone.");
+		helpText = " VR controls: MainTrigger, MainGrip, MainPrimary (A), MainSecondary (B), MainStickClick, MainStickUp/Down/Left/Right, and the same with Off (other hand: X / Y). Add :tap or :hold (e.g. MainPrimary:hold). A+B = both pressed together. Comma separated = any of them. Empty = unused.";
+		BindPad(PadControl.ButtonSouth, "MainPrimary", "Gamepad A. Default: A.");
+		BindPad(PadControl.ButtonEast, "MainSecondary", "Gamepad B. Default: B.");
+		BindPad(PadControl.ButtonWest, "OffPrimary", "Gamepad X. Default: X.");
+		BindPad(PadControl.ButtonNorth, "OffSecondary", "Gamepad Y. Default: Y.");
+		BindPad(PadControl.LeftShoulder, "OffGrip", "Gamepad LB. Default: left grip.");
+		BindPad(PadControl.RightShoulder, "MainGrip", "Gamepad RB. Default: right grip.");
+		BindPad(PadControl.LeftTrigger, "OffTrigger", "Gamepad LT. Default: left trigger.");
+		BindPad(PadControl.RightTrigger, "MainTrigger", "Gamepad RT. Default: right trigger.");
+		BindPad(PadControl.LeftStickButton, "OffStickClick", "Gamepad L3. Default: left stick click.");
+		BindPad(PadControl.RightStickButton, "MainStickClick", "Gamepad R3. Default: right stick click.");
+		BindPad(PadControl.Start, "OffGrip+OffSecondary", "Gamepad Start / Menu (pause). Default: hold the left grip + press Y.");
+		BindPad(PadControl.Select, "OffGrip+OffPrimary", "Gamepad Back / View (hub: inventory, map...). Default: hold the left grip + press X.");
+		BindPad(PadControl.DpadUp, "OffGrip+MainStickUp", "D-pad up. Default: hold the left grip + right stick up (in menus: right stick up).");
+		BindPad(PadControl.DpadDown, "OffGrip+MainStickDown", "D-pad down. Default: hold the left grip + right stick down.");
+		BindPad(PadControl.DpadLeft, "OffGrip+MainStickLeft", "D-pad left. Default: hold the left grip + right stick left.");
+		BindPad(PadControl.DpadRight, "OffGrip+MainStickRight", "D-pad right. Default: hold the left grip + right stick right.");
+		ActionOverrides = Config.Bind("Input", "ActionOverrides", "", "Normally each game action (Rewired) gets the gamepad button the game itself uses for it. Override here: Action=Button pairs, ';' separated, e.g. 'Dodge=B;Reload=X'. Buttons: A B X Y LB RB LT RT L3 R3 Start Back DpadUp DpadDown DpadLeft DpadRight LeftStickX LeftStickY RightStickX RightStickY (axes: add - to invert). The log lists all actions.");
+		RewiredPlayer = Config.Bind("Input", "GamePlayer", 0, "Which game player (Rewired player id) the VR controllers drive. 0 = player 1.");
+		ControlsVersion = Config.Bind("Input", "ControlsVersion", 1, "Internal - do not change.");
+	}
+
+	private void BindPad(PadControl c, string def, string desc)
+	{
+		PadMap[c] = Config.Bind("Controls", c.ToString(), def, desc + helpText);
+	}
+
+	internal static uint StickMappedButtons()
+	{
+		uint num = 0u;
+		foreach (KeyValuePair<PadControl, ConfigEntry<string>> item in PadMap)
+		{
+			if (item.Value.Value != null && item.Value.Value.Contains("MainStick") && !item.Value.Value.Contains("MainStickClick"))
+			{
+				num |= (uint)(1 << (int)item.Key);
+			}
+		}
+		return num;
+	}
+
+	internal static Vector3 ParseVector(string s, Vector3 fallback)
+	{
+		try
+		{
+			string[] array = s.Split(',');
+			if (array.Length != 3)
+			{
+				return fallback;
+			}
+			return new Vector3(float.Parse(array[0].Trim(), CultureInfo.InvariantCulture), float.Parse(array[1].Trim(), CultureInfo.InvariantCulture), float.Parse(array[2].Trim(), CultureInfo.InvariantCulture));
+		}
+		catch
+		{
+			return fallback;
+		}
+	}
+
+	internal static Vector3 Vec(string s)
+	{
+		if (s == null)
+		{
+			return Vector3.zero;
+		}
+		if (!vecCache.TryGetValue(s, out var value))
+		{
+			value = ParseVector(s, Vector3.zero);
+			vecCache[s] = value;
+		}
+		return value;
+	}
+
+	internal static void CheckConfigReload()
+	{
+		if (Instance != null && !(Time.unscaledTime < nextCfgCheck))
+		{
+			nextCfgCheck = Time.unscaledTime + 1f;
+			ReloadIfChanged();
+		}
+	}
+
+	internal static void NoteOwnSave()
+	{
+		try
+		{
+			cfgStamp = File.GetLastWriteTimeUtc(Instance.Config.ConfigFilePath);
+		}
+		catch
+		{
+		}
+	}
+
+	internal static void ReloadIfChanged()
+	{
+		if (Instance == null)
+		{
+			return;
+		}
+		try
+		{
+			string configFilePath = Instance.Config.ConfigFilePath;
+			if (!File.Exists(configFilePath))
+			{
+				return;
+			}
+			DateTime lastWriteTimeUtc = File.GetLastWriteTimeUtc(configFilePath);
+			if (cfgStamp == default(DateTime))
+			{
+				cfgStamp = lastWriteTimeUtc;
+			}
+			else if (!(lastWriteTimeUtc == cfgStamp))
+			{
+				bool saveOnConfigSet = Instance.Config.SaveOnConfigSet;
+				Instance.Config.SaveOnConfigSet = false;
+				try
+				{
+					Instance.Config.Reload();
+				}
+				finally
+				{
+					Instance.Config.SaveOnConfigSet = saveOnConfigSet;
+				}
+				cfgStamp = File.GetLastWriteTimeUtc(configFilePath);
+				VRInput.LoadMapping();
+				L.LogInfo("Config reloaded (live).");
+			}
+		}
+		catch (Exception ex)
+		{
+			L.LogWarning("Config reload failed: " + ex.Message);
+		}
+	}
+
+	internal static void Verbose(string msg)
+	{
+		if (VerboseLogging != null && VerboseLogging.Value)
+		{
+			L.LogInfo(msg);
+		}
+	}
+}

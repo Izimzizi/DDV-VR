@@ -1,0 +1,12 @@
+bin/
+obj/
+build/
+*.user
+.vs/
+
+# upstream release downloads: binaries (BepInEx, Unity DLLs, OpenXR.dll) are not redistributed here
+reference/releases/*/zip/
+reference/releases/*/files/
+*.dll
+*.pdb
+*.zip
