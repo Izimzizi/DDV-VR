@@ -40,6 +40,8 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> VerboseLogging;
 
+	internal static ConfigEntry<bool> ToolDiag;
+
 	internal static ConfigEntry<bool> Haptics;
 
 	internal static ConfigEntry<string> MovementDirection;
@@ -320,6 +322,7 @@ public class Plugin : BasePlugin
 		}
 		Harmony = new Harmony("ddv.vr");
 		Patches.Install(Harmony);
+		global::DDVVR.ToolDiag.Install(Harmony);
 		SpawnHost();
 		L.LogInfo("Disney Dreamlight Valley VR " + Version + " (DDV-VR fork) loaded (Unity " + Application.unityVersion + ", " + SystemInfo.graphicsDeviceType.ToString() + ")");
 		try
@@ -377,6 +380,7 @@ public class Plugin : BasePlugin
 		SmoothTurnSpeed = Config.Bind("General", "SmoothTurnSpeed", 120f, "Degrees per second for smooth turn.");
 		MovementDirection = Config.Bind("General", "MovementDirection", "Head", new ConfigDescription("First person view: which way 'forward' on the move stick goes: Head (where you look), OffHand (where the left controller points) or Aim (where the right controller points).", new AcceptableValueList<string>("Head", "OffHand", "Aim")));
 		VerboseLogging = Config.Bind("General", "VerboseLogging", defaultValue: false, "Extra diagnostics in the log.");
+		ToolDiag = Config.Bind("Diagnostics", "ToolDiag", defaultValue: false, "Logs tool use, fishing steps and where the fishing rod sits, and records controller motion around them to BepInEx\\ddvvr_tooldiag.csv (for developing physical tool use).");
 		Haptics = Config.Bind("General", "Haptics", defaultValue: true, "Controller vibration.");
 		ViewMode = Config.Bind("View", "ViewMode", "Normal", new ConfigDescription("Normal = you look down on the game from where its own camera is (like the flat game, but in 3D). FirstPerson = you are the character (view at its head, aim with your hand). ViewToggleButton switches.", new AcceptableValueList<string>("Normal", "FirstPerson")));
 		ViewToggleButton = Config.Bind("View", "ViewToggleCombo", "MainGrip+MainStickClick", "VR controls held together to switch Normal <-> FirstPerson view (empty = off). Default: right grip + right stick click.");

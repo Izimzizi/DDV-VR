@@ -200,6 +200,7 @@ internal static class Game
 		WorldIcons.Tick();
 		HandHud.Tick();
 		HeldItem.Tick();
+		ToolDiag.Tick();
 		if (!diagDone && PlayerT != null && VRRig.Ready)
 		{
 			if (diagAt < 0f)

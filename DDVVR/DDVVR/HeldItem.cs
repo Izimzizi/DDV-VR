@@ -19,6 +19,9 @@ internal static class HeldItem
 
 	private static Transform hand;
 
+	// the character's hand bone that holds the item (moved to the VR controller)
+	internal static Transform HandBone => hand;
+
 	private static Transform rHand;
 
 	private static Transform lHand;
