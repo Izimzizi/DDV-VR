@@ -905,6 +905,44 @@ internal static class HeldItem
 
 	private static FishingLine carriedLine;
 
+	// Local poses as the game left them, put back after the frame is drawn. Moving the rod (and putting the
+	// circle / hook back in the world) changes their local poses; if those stayed, the next frame's animation
+	// would carry the change along and the cast circle would drift further every frame.
+	private static readonly List<Transform> undoT = new List<Transform>();
+
+	private static readonly List<Vector3> undoP = new List<Vector3>();
+
+	private static readonly List<Quaternion> undoR = new List<Quaternion>();
+
+	private static void Remember(Transform t)
+	{
+		undoT.Add(t);
+		undoP.Add(t.localPosition);
+		undoR.Add(t.localRotation);
+	}
+
+	internal static void EndOfFrame()
+	{
+		for (int i = undoT.Count - 1; i >= 0; i--)
+		{
+			try
+			{
+				Transform t = undoT[i];
+				if (t != null && !t.WasCollected)
+				{
+					t.localPosition = undoP[i];
+					t.localRotation = undoR[i];
+				}
+			}
+			catch
+			{
+			}
+		}
+		undoT.Clear();
+		undoP.Clear();
+		undoR.Clear();
+	}
+
 	// The point that sits in the character's hand: the tool's visual root when it is inside the tool
 	// (fishing rod: avatarFull/root_rod/bn_rod_01, the grip), else the tool itself. root_rod's own origin is
 	// at the avatar root, 1.6 m from the hand.
@@ -1036,6 +1074,7 @@ internal static class HeldItem
 				Transform t = looseT[i];
 				if (t != null && !t.WasCollected)
 				{
+					Remember(t);
 					t.SetPositionAndRotation(hand.position + hand.rotation * looseP[i], hand.rotation * looseR[i]);
 				}
 			}
@@ -1049,6 +1088,7 @@ internal static class HeldItem
 			{
 				if (pinT[i] != null && !pinT[i].WasCollected)
 				{
+					Remember(pinT[i]);
 					pinT[i].SetPositionAndRotation(pinP[i], pinR[i]);
 				}
 			}
