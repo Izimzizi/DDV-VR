@@ -112,7 +112,8 @@ you use.
    label **`ddv-game`** when configuring it.
 2. If the game isn't at the default path, set the environment variable `DDV_GAME_DIR` for the runner (in the
    runner's `.env` file, `DDV_GAME_DIR=D:\...\Disney Dreamlight Valley`).
-3. Make sure `dotnet`, `pwsh` and `gh` are on the runner's `PATH`.
+3. Make sure `dotnet`, `pwsh` and `gh` are on the runner's `PATH`. The runner must be version 2.327.1 or newer
+   (the workflow actions run on Node 24); new installs are, and runners update themselves.
 4. *Settings → Secrets and variables → Actions → Variables*: add `DDV_GAME_RUNNER` = `true`.
 5. *Settings → Actions → General*: keep "Require approval for all outside collaborators" on. This is a public
    repo, and a self-hosted runner must not run code from strangers.

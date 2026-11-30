@@ -19,7 +19,7 @@ jobs:
   release:
     runs-on: [self-hosted, windows, ddv-game]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Checks
         shell: pwsh
