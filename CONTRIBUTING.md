@@ -88,7 +88,12 @@ you use.
 
 ## Pull requests
 
-1. Branch from `main` (`fix/fishing-rod`, `feat/haptics`...).
+We use [GitHub flow](https://docs.github.com/en/get-started/using-github/github-flow): `main` is always
+releasable and protected, nobody pushes to it directly, and every change lands through a pull request.
+
+1. Create a branch from the latest `main`, named after what it does: short, lowercase words joined by hyphens,
+   no prefixes (`fishing-rod-follows-hand`, `frame-haptics`, `inventory-cutoff-first-person`,
+   `version-0.2.1`). Keep it short-lived and delete it once merged.
 2. Keep a PR to one topic. Short imperative commit subjects ("Carry the fishing rod with the hand").
 3. Fill in the PR template, including what you tested in game.
 4. CI must pass. The maintainer builds and tests on the game runner before merging.
