@@ -1,0 +1,16 @@
+name: Feature request
+description: An idea for the VR mod
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like
+      description: What should happen in VR, and on which controllers?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: What is hard or missing today?

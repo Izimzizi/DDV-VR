@@ -19,6 +19,10 @@ See `FRAME_LAYOUT.md` for the controller layout (Steam Frame and Quest-style con
 | `reference/releases/` | Decompiled source of the 3 upstream releases + `COMPARISON.md` (the release binaries are not included). |
 | `Directory.Build.props` | `GameDir`: the game install path, used for the references. |
 
+## Contributing
+
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for building, testing, the rules for changes, CI and releases.
+
 ## Release package
 
 `powershell -File tools/package.ps1` builds the mod and makes `dist/DDV-VR-v<version>.zip`, ready to copy into a fresh

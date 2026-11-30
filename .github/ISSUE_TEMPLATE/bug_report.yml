@@ -1,0 +1,54 @@
+name: Bug report
+description: Something doesn't work in VR
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Mod version
+      description: From the first lines of BepInEx\LogOutput.log ("Disney Dreamlight Valley VR x.y.z loaded").
+      placeholder: 0.1.26.1
+    validations:
+      required: true
+  - type: input
+    id: headset
+    attributes:
+      label: Headset and connection
+      placeholder: Steam Frame over Steam Link / Quest 3 over Virtual Desktop / Index ...
+    validations:
+      required: true
+  - type: dropdown
+    id: runtime
+    attributes:
+      label: OpenXR runtime
+      options: [SteamVR, Meta (Oculus), Virtual Desktop (VDXR), Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: controllers
+    attributes:
+      label: Controllers
+      options: [Steam Frame, Quest Touch, Valve Index, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        Attach `<game>\BepInEx\LogOutput.log` (drag the file in). If the game itself misbehaves, also
+        `%USERPROFILE%\AppData\LocalLow\Gameloft\Disney Dreamlight Valley\Player.log`.
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: Changed settings
+      description: Anything you changed in `BepInEx\config\ddv.vr.cfg` or the VR settings menu.

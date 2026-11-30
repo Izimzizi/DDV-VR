@@ -1,0 +1,53 @@
+name: Release
+
+# Push a tag like v0.1.26.1 (it must match Plugin.Version) to build the release zip with tools/package.ps1
+# and attach it to a DRAFT GitHub release. Check the draft, then publish it by hand.
+# Runs on the self-hosted game runner: the zip needs BepInEx and OpenXR.dll from a game install.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: [self-hosted, windows, ddv-game]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Checks
+        shell: pwsh
+        run: ./tools/check.ps1
+
+      - name: Tag must match Plugin.Version
+        id: ver
+        shell: pwsh
+        run: |
+          $tag = '${{ github.ref_name }}'
+          $m = Select-String -Path DDVVR/DDVVR/Plugin.cs -Pattern 'const string Version = "([^"]+)"'
+          $ver = $m.Matches[0].Groups[1].Value
+          if ($tag -ne "v$ver") { Write-Error "tag $tag does not match Plugin.Version $ver"; exit 1 }
+          "version=$ver" >> $env:GITHUB_OUTPUT
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $pkgArgs = @{ Version = '${{ steps.ver.outputs.version }}' }
+          if ($env:DDV_GAME_DIR) { $pkgArgs.GameDir = $env:DDV_GAME_DIR }
+          ./tools/package.ps1 @pkgArgs
+
+      - name: Create draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ver = '${{ steps.ver.outputs.version }}'
+          gh release create '${{ github.ref_name }}' "dist/DDV-VR-v$ver.zip" `
+            --draft --verify-tag --generate-notes --title "DDV-VR v$ver"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

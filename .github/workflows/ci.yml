@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Repository checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install PSScriptAnalyzer
+        shell: pwsh
+        run: Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+
+      - name: Run tools/check.ps1
+        shell: pwsh
+        run: |
+          if ('${{ github.event_name }}' -eq 'pull_request') {
+            ./tools/check.ps1 -Base 'origin/${{ github.base_ref }}'
+          } else {
+            ./tools/check.ps1
+          }
+
+  # The mod compiles against the game's IL2CPP interop assemblies, which can't be redistributed, so the
+  # compile runs on a self-hosted Windows runner on a machine with the game installed (see CONTRIBUTING.md,
+  # "Maintainers"). It is skipped unless the repository variable DDV_GAME_RUNNER is 'true', and it never runs
+  # code from forks.
+  build:
+    name: Build DDVVR.dll (game runner)
+    needs: checks
+    if: >-
+      vars.DDV_GAME_RUNNER == 'true' &&
+      (github.event_name != 'pull_request' ||
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: [self-hosted, windows, ddv-game]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        shell: pwsh
+        working-directory: DDVVR
+        run: |
+          $buildArgs = @('build', '-c', 'Release', '-nologo', '-o', 'build')
+          if ($env:DDV_GAME_DIR) { $buildArgs += "-p:GameDir=$env:DDV_GAME_DIR" }
+          dotnet @buildArgs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DDVVR-${{ github.sha }}
+          path: DDVVR/build/DDVVR.dll
+          retention-days: 14

@@ -15,6 +15,7 @@ non-commercial; `LICENSES README.txt` must ship with any redistribution. **Open 
 - Logs: `<game>\BepInEx\LogOutput.log`; the game's own log is `%USERPROFILE%\AppData\LocalLow\Gameloft\Disney Dreamlight Valley\Player.log`.
 - Config: `<game>\BepInEx\config\ddv.vr.cfg`.
 - Release zip: `powershell -File tools/package.ps1` → `dist/`.
+- Repo checks (CI runs the same): `pwsh -File tools/check.ps1 [-Base origin/main]`. CI and the release workflow are in `.github/workflows/`; see `CONTRIBUTING.md`.
 
 ## Rules from the user
 
