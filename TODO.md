@@ -19,8 +19,9 @@
 
 ## Release
 
-- Test `dist/DDV-VR-v0.1.26.1.zip` on a fresh game folder (cartoon hands, tools in hand, Frame controls).
-- If it's good: create GitHub release **v0.1.26.1** with the zip (`tools/package.ps1` builds it).
+- Release **v0.2.0** (first release of this fork; was planned as 0.1.26.1): the user tests
+  `dist/DDV-VR-v0.2.0.zip` on a fresh game folder (cartoon hands, tools in hand, Frame controls), then says
+  "release". Process: CONTRIBUTING.md > Releasing. Releases are only made when the user says so.
 
 ## Phase 2: controls (see FRAME_LAYOUT.md)
 

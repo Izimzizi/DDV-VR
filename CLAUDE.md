@@ -24,6 +24,9 @@ non-commercial; `LICENSES README.txt` must ship with any redistribution. **Open 
 - In Frame mode the grips are reserved for VR interaction (grabbing).
 - No polling for things that don't change mid-game (e.g. controller type comes from an event).
 - When the user lists problems, collect the whole list before starting fixes.
+- Releases happen only when the user says so: build the zip, the user tests that exact zip, then a draft
+  GitHub release with it (CONTRIBUTING.md > Releasing). Versions are our own semver from 0.2.0, set only in
+  `Plugin.Version`.
 
 ## Key internals
 

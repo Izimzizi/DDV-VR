@@ -38,7 +38,7 @@ cd DDVVR      && dotnet build -c Release -o build
 
 `BepInEx\plugins\DDVVR\DDVVR.dll.original` (copy it back to undo).
 
-## Local changes (0.1.26.1)
+## Changes in 0.2.0 (over upstream 0.1.26)
 
 - `MenuFallback.cs` (new): on the start menu (`NewStartMenu`), A / d-pad up-down on the VR controllers
   select and click menu entries directly. It also logs a diagnostic line every 3 s (EventSystem, input

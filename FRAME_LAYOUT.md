@@ -4,7 +4,7 @@ The Frame has every button of a normal gamepad, so the layout follows the game's
 one-to-one. VR-only features use the buttons a gamepad doesn't have (the grips, and holding View + Menu).
 Game actions come from the game's Rewired map (logged as "Game actions (Rewired) -> gamepad").
 
-## Phase 1: done (0.1.26.1 + Frame hook)
+## Phase 1: done (0.2.0)
 
 | Frame control | Acts as | Walking around | Menus | Build mode | Other modes |
 |---|---|---|---|---|---|
