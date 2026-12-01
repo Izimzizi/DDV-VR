@@ -3,7 +3,6 @@ using System.Reflection;
 using HarmonyLib;
 using Mdl.Activities;
 using Mdl.Avatar;
-using Mdl.Utils;
 using UnityEngine.AI;
 using UnityEngine;
 
@@ -83,16 +82,6 @@ internal static class ToolSwing
 
 	private static bool injecting;
 
-	// Tools without their own hit wait (watering can): the animation event the game waits for after a physical
-	// use is given at once (the real one comes later with nothing waiting for it). Until when a wait counts, and
-	// the wait seen. (Patching the game's event sender itself broke equipping tools: don't.)
-	private static float earlyWaitUntil;
-
-	private static AnimationEventDispatcher waitDispatcher;
-
-	private static string waitEvent;
-
-	private static int eventLogs;
 
 	private static readonly RaycastHit[] groundHits = new RaycastHit[16];
 
@@ -147,7 +136,6 @@ internal static class ToolSwing
 		P(typeof(Pickaxe), "MoveAvatarIntoPosition", nameof(PickaxeMovePre), null);
 		P(typeof(Pickaxe), "OnAvatarAnimationEvent", nameof(AnimEventPre), null);
 		P(typeof(GardeningShovel), "OnAvatarAnimationEvent", nameof(AnimEventPre), null);
-		P(typeof(AnimationEventDispatcher), "WaitForEvent", nameof(WaitPre), null);
 	}
 
 	// The aim for a use happening now: the swing's contact point right after a swing, else where the tool points.
@@ -189,12 +177,7 @@ internal static class ToolSwing
 			// a physical hit has already happened: the game's hit comes as soon as the tool waits for it
 			if (Time.unscaledTime < swingAimUntil)
 			{
-				if (__instance.TryCast<WateringCan>() != null)
-				{
-					earlyWaitUntil = Time.unscaledTime + 1.5f;
-					waitDispatcher = null;
-				}
-				else
+				if (__instance.TryCast<WateringCan>() == null)
 				{
 					earlyTool = __instance;
 					earlyUntil = Time.unscaledTime + 1.5f;
@@ -374,82 +357,6 @@ internal static class ToolSwing
 		}
 	}
 
-	// Is this the local character's animation event dispatcher?
-	private static bool Mine(AnimationEventDispatcher dispatcher)
-	{
-		Transform hand = HeldItem.HandBone;
-		if (dispatcher == null || hand == null || hand.WasCollected)
-		{
-			return false;
-		}
-		if (hand.IsChildOf(dispatcher.transform))
-		{
-			return true;
-		}
-		// the character's own top object (just under the scene root, e.g. Avatar_prefab)
-		Transform top = hand;
-		while (top.parent != null && top.parent.parent != null)
-		{
-			top = top.parent;
-		}
-		return dispatcher.transform.IsChildOf(top);
-	}
-
-	// The game waits for an animation event (watering can): right after a physical use, remember it to give at once.
-	private static void WaitPre(AnimationEventDispatcher __instance, string eventName)
-	{
-		try
-		{
-			if (Time.unscaledTime >= earlyWaitUntil || !Mine(__instance))
-			{
-				return;
-			}
-			waitDispatcher = __instance;
-			waitEvent = eventName;
-			if (eventLogs++ < 40)
-			{
-				Plugin.L.LogInfo("Pour: the game waits for animation event '" + eventName + "'");
-			}
-		}
-		catch
-		{
-		}
-	}
-
-	// Give a waited-for animation event now (the frame after the wait started).
-	private static void EarlyEvent()
-	{
-		if (waitDispatcher == null)
-		{
-			return;
-		}
-		AnimationEventDispatcher disp = waitDispatcher;
-		string name = waitEvent;
-		waitDispatcher = null;
-		earlyWaitUntil = 0f;
-		if (disp.WasCollected || string.IsNullOrEmpty(name))
-		{
-			return;
-		}
-		injecting = true;
-		try
-		{
-			disp.DispatchAnimationEvent(name);
-		}
-		catch (Exception ex)
-		{
-			Plugin.L.LogWarning("Pour: early event: " + ex.Message);
-		}
-		finally
-		{
-			injecting = false;
-		}
-		if (eventLogs++ < 40)
-		{
-			Plugin.L.LogInfo("Pour: gave '" + name + "' to the game now");
-		}
-	}
-
 	// A physical use by another tool (watering can): press use now, aimed at this spot.
 	internal static void PhysicalUse(Vector3 at, Transform c)
 	{
@@ -506,12 +413,10 @@ internal static class ToolSwing
 		try
 		{
 			EarlyHit();
-			EarlyEvent();
 		}
 		catch
 		{
 			earlyTool = null;
-			waitDispatcher = null;
 		}
 		if (rig == null || !rig.TrackingValid || !HeldItem.Active || !Game.Driving || SettingsMenu.Open || ItemCalibration.Active || !SwingTool(out bool pickaxe) || Game.PlayerT == null)
 		{
