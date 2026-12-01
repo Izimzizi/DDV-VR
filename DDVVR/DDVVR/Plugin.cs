@@ -461,7 +461,7 @@ public class Plugin : BasePlugin
 		WeaponRotationOffset = Config.Bind("Hands", "HeldItemRotation", "-15,150,-15", "How the character's hand is turned on your controller (degrees x,y,z). Change in the VR settings menu.");
 		PointerInteract = Config.Bind("Controls", "PointerInteract", defaultValue: true, "Right grip + A switches the pointer on / off. While on, a beam comes from the right controller and A interacts with what it points at (the character walks there and does it); pointing at the ground walks there.");
 		PointerTapMode = Config.Bind("Controls", "PointerTapMode", defaultValue: false, "Pointer interactions are sent like a tap on the mobile version (true) or like walking up and pressing A (false).");
-		RewardsInHand = Config.Bind("Hands", "RewardsInHand", defaultValue: true, "First person: what the character holds up to show (a caught fish, rewards, recipe books, food) floats above your right controller.");
+		RewardsInHand = Config.Bind("Hands", "RewardsInHand", defaultValue: true, "First person: what the character holds up to show (a caught fish, rewards, recipe books, food) floats above your free controller (the one not holding a tool, e.g. the fishing rod).");
 		RewardHeight = Config.Bind("Hands", "RewardHeight", 0.15f, "How high above the right controller those float (metres).");
 		RewardFollowHand = Config.Bind("Hands", "RewardFollowHand", defaultValue: true, "The caught fish / reward turns with your right controller (twist your hand to look at it from every side).");
 		RewardRotation = Config.Bind("Hands", "RewardRotation", "0,0,0", "Extra turn of the fish / reward in your hand (degrees x,y,z).");

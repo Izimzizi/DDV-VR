@@ -654,6 +654,8 @@ internal static class HeldItem
 		{
 			return;
 		}
+		// keeps track of the hand holding a tool (every frame)
+		FreeAim(i);
 		if (Time.unscaledTime > nextShow || (showOff != null && showOff.WasCollected))
 		{
 			nextShow = Time.unscaledTime + 2f;
@@ -696,9 +698,9 @@ internal static class HeldItem
 			if (!showLogged)
 			{
 				showLogged = true;
-				Plugin.L.LogInfo("Shown item (" + showOff.GetChild(0).name + ") floats above your right controller");
+				Plugin.L.LogInfo("Shown item (" + showOff.GetChild(0).name + ") floats above your free controller");
 			}
-			Vector3 vector = i.MainAim.position + Vector3.up * Plugin.RewardHeight.Value;
+			Vector3 vector = FreeAim(i).position + Vector3.up * Plugin.RewardHeight.Value;
 			Vector3 vector2 = vector - i.Head.position;
 			vector2.y = 0f;
 			showOff.position = vector;
@@ -707,6 +709,44 @@ internal static class HeldItem
 				showOff.rotation = Quaternion.LookRotation(-vector2.normalized, Vector3.up);
 			}
 		}
+	}
+
+	// The controller not holding the tool (a caught fish lands in the hand without the rod); the main one when
+	// no tool is in a hand.
+	private static Transform lastToolC;
+
+	private static float lastToolAt = -100f;
+
+	private static Transform FreeAim(VRRig rig)
+	{
+		Transform c = null;
+		try
+		{
+			c = Active ? ToolController : null;
+		}
+		catch
+		{
+		}
+		// the rod may be put away while the fish is shown: the hand that last held a tool
+		float now = Time.unscaledTime;
+		if (c != null)
+		{
+			lastToolC = c;
+			lastToolAt = now;
+		}
+		else if (now - lastToolAt < 10f)
+		{
+			c = lastToolC;
+		}
+		if (c != null && c == rig.LeftHand && rig.RightAim != null)
+		{
+			return rig.RightAim;
+		}
+		if (c != null && c == rig.RightHand && rig.LeftAim != null)
+		{
+			return rig.LeftAim;
+		}
+		return rig.MainAim;
 	}
 
 	private static void CameraRewardToHand(VRRig rig)
@@ -778,9 +818,9 @@ internal static class HeldItem
 			}
 			if (camRewLogged.Add(text ?? "?"))
 			{
-				Plugin.L.LogInfo("Reward " + text + " (shown at " + Util.Path(transform) + ") floats above your right controller");
+				Plugin.L.LogInfo("Reward " + text + " (shown at " + Util.Path(transform) + ") floats above your free controller");
 			}
-			Transform mainAim = rig.MainAim;
+			Transform mainAim = FreeAim(rig);
 			Vector3 vector = mainAim.position + Vector3.up * (Plugin.RewardHeight.Value + 0.1f);
 			Vector3 vector2 = vector - rig.Head.position;
 			vector2.y = 0f;
