@@ -84,18 +84,13 @@ internal static class ToolSwing
 	private static bool injecting;
 
 	// Tools without their own hit wait (watering can): the animation event the game waits for after a physical
-	// use is given at once. Until when a wait counts, the wait seen, and the real event to skip later.
+	// use is given at once (the real one comes later with nothing waiting for it). Until when a wait counts, and
+	// the wait seen. (Patching the game's event sender itself broke equipping tools: don't.)
 	private static float earlyWaitUntil;
 
 	private static AnimationEventDispatcher waitDispatcher;
 
 	private static string waitEvent;
-
-	private static AnimationEventDispatcher skipDispatcher;
-
-	private static string skipEvent;
-
-	private static float skipEventUntil;
 
 	private static int eventLogs;
 
@@ -153,20 +148,6 @@ internal static class ToolSwing
 		P(typeof(Pickaxe), "OnAvatarAnimationEvent", nameof(AnimEventPre), null);
 		P(typeof(GardeningShovel), "OnAvatarAnimationEvent", nameof(AnimEventPre), null);
 		P(typeof(AnimationEventDispatcher), "WaitForEvent", nameof(WaitPre), null);
-		try
-		{
-			foreach (MethodInfo m in typeof(AnimationEventDispatcher).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
-			{
-				if (m.Name == "DispatchAnimationEvent")
-				{
-					h.Patch(m, new HarmonyMethod(typeof(ToolSwing), nameof(DispatchPre)));
-				}
-			}
-		}
-		catch (Exception ex)
-		{
-			Plugin.L.LogWarning("ToolSwing: patch DispatchAnimationEvent failed: " + ex.Message);
-		}
 	}
 
 	// The aim for a use happening now: the swing's contact point right after a swing, else where the tool points.
@@ -435,44 +416,6 @@ internal static class ToolSwing
 		}
 	}
 
-	// Animation events: the real one already given early is skipped; while a physical use waits, they are logged.
-	private static bool DispatchPre(AnimationEventDispatcher __instance, MethodBase __originalMethod, object[] __args)
-	{
-		try
-		{
-			if (injecting || (Time.unscaledTime >= skipEventUntil && Time.unscaledTime >= earlyWaitUntil))
-			{
-				return true;
-			}
-			string name = null;
-			ParameterInfo[] ps = __originalMethod.GetParameters();
-			for (int i = 0; i < ps.Length && i < __args.Length; i++)
-			{
-				if (ps[i].Name == "eventName")
-				{
-					name = __args[i] as string;
-				}
-			}
-			if (name == null || !Mine(__instance))
-			{
-				return true;
-			}
-			if (Time.unscaledTime < skipEventUntil && name == skipEvent && skipDispatcher != null && skipDispatcher.Pointer == __instance.Pointer)
-			{
-				skipEventUntil = 0f;
-				return false;
-			}
-			if (eventLogs++ < 40)
-			{
-				Plugin.L.LogInfo("Pour: animation event '" + name + "'");
-			}
-		}
-		catch
-		{
-		}
-		return true;
-	}
-
 	// Give a waited-for animation event now (the frame after the wait started).
 	private static void EarlyEvent()
 	{
@@ -501,9 +444,6 @@ internal static class ToolSwing
 		{
 			injecting = false;
 		}
-		skipDispatcher = disp;
-		skipEvent = name;
-		skipEventUntil = Time.unscaledTime + 2f;
 		if (eventLogs++ < 40)
 		{
 			Plugin.L.LogInfo("Pour: gave '" + name + "' to the game now");
