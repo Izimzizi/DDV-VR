@@ -98,9 +98,18 @@ internal static class StartupSkip
 
 	// The start menu's copyright / warning screen gets no delay, display or fade time. Its steps are async methods
 	// (CancellationToken in, Task out) and patching them crashed the game at times, so the start menu is not
-	// patched: Tick (every frame from VRBehaviour) looks for it until it is found, and sets its times before the
-	// step runs. The screen itself still runs, as it sets up the start menu.
+	// patched: Tick (every frame from VRBehaviour) finds the running start menu and keeps its copyright times near
+	// zero, and keeps the copyright panel hidden, until that screen is over. The screen itself still runs, as it
+	// sets up the start menu.
 	private static bool menuDone;
+
+	private static Mdl.Ui.NewStartMenu menu;
+
+	private static float menuFoundAt;
+
+	private static float panelUpAt = -1f;
+
+	private static int resets;
 
 	public static void Tick()
 	{
@@ -115,23 +124,79 @@ internal static class StartupSkip
 		}
 		try
 		{
-			Mdl.Ui.NewStartMenu menu = UnityEngine.Object.FindObjectOfType<Mdl.Ui.NewStartMenu>(true);
-			if (menu == null)
+			Mdl.Ui.NewStartMenu cur = FindStartMenu();
+			if (cur == null)
 			{
 				return;
 			}
-			menuDone = true;
-			Plugin.L.LogInfo("Intros: at " + Time.realtimeSinceStartup.ToString("0.0") + " s start menu found, copyright / warning screen (delay " + menu._copyrightDelay + " s, shown " + menu._copyrightShowDuration + " s, fades " + menu._copyrightFadeInDuration + " / " + menu._copyrightFadeOutDuration + " s) - no display time");
-			menu._copyrightDelay = 0f;
-			menu._copyrightShowDuration = 0.01f;
-			menu._copyrightFadeInDuration = 0.01f;
-			menu._copyrightFadeOutDuration = 0.01f;
+			if (menu == null || menu.Pointer != cur.Pointer)
+			{
+				menu = cur;
+				menuFoundAt = Time.realtimeSinceStartup;
+				Plugin.L.LogInfo("Intros: at " + menuFoundAt.ToString("0.0") + " s start menu found (" + cur.gameObject.name + ", active " + cur.isActiveAndEnabled + "), copyright / warning screen (delay " + cur._copyrightDelay + " s, shown " + cur._copyrightShowDuration + " s, fades " + cur._copyrightFadeInDuration + " / " + cur._copyrightFadeOutDuration + " s) - no display time");
+			}
+			if (menu._copyrightShowDuration > 0.01f || menu._copyrightDelay > 0f || menu._copyrightFadeInDuration > 0.01f || menu._copyrightFadeOutDuration > 0.01f)
+			{
+				if (resets++ > 0 && resets < 5)
+				{
+					Plugin.L.LogInfo("Intros: start menu copyright times were set again by the game - shortened again");
+				}
+				menu._copyrightDelay = 0f;
+				menu._copyrightShowDuration = 0.01f;
+				menu._copyrightFadeInDuration = 0.01f;
+				menu._copyrightFadeOutDuration = 0.01f;
+			}
+			CanvasGroup panel = menu._copyrightPanel;
+			float now = Time.realtimeSinceStartup;
+			if (panel != null)
+			{
+				bool up = panel.alpha > 0.001f && panel.gameObject.activeInHierarchy;
+				if (up && panelUpAt < 0f)
+				{
+					panelUpAt = now;
+					Plugin.L.LogInfo("Intros: at " + now.ToString("0.0") + " s copyright panel up (" + panel.gameObject.name + ") - kept hidden");
+				}
+				else if (!up && panelUpAt >= 0f && now - panelUpAt > 0.05f)
+				{
+					Plugin.L.LogInfo("Intros: at " + now.ToString("0.0") + " s copyright panel done after " + (now - panelUpAt).ToString("0.00") + " s");
+					menuDone = true;
+				}
+				if (up)
+				{
+					panel.alpha = 0f;
+				}
+			}
+			if (now - menuFoundAt > 20f)
+			{
+				Plugin.L.LogInfo("Intros: copyright panel " + (panelUpAt < 0f ? "never seen" : "still up") + " 20 s after the start menu was found - no longer watched");
+				menuDone = true;
+			}
 		}
 		catch (Exception ex)
 		{
 			menuDone = true;
 			Plugin.L.LogWarning("Intros: start menu copyright screen not shortened: " + ex.Message);
 		}
+	}
+
+	// the running start menu (the game's own Instance), else the active one of those that exist
+	private static Mdl.Ui.NewStartMenu FindStartMenu()
+	{
+		Mdl.Ui.IStartMenu inst = Mdl.Ui.NewStartMenu.Instance;
+		Mdl.Ui.NewStartMenu m = inst != null ? inst.TryCast<Mdl.Ui.NewStartMenu>() : null;
+		if (m != null)
+		{
+			return m;
+		}
+		Mdl.Ui.NewStartMenu found = null;
+		foreach (Mdl.Ui.NewStartMenu x in UnityEngine.Object.FindObjectsOfType<Mdl.Ui.NewStartMenu>(true))
+		{
+			if (found == null || x.isActiveAndEnabled)
+			{
+				found = x;
+			}
+		}
+		return found;
 	}
 
 	private static void IntroVideoPost(IntroVideoMenu __instance)
