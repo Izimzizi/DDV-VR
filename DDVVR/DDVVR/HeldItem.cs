@@ -1604,8 +1604,8 @@ internal static class HeldItem
 
 	// ---------- the fishing rod in the right hand, mirrored ----------
 	// The game holds the rod in the character's left hand, reel on that hand's side. Grabbed with the right
-	// controller it is mirrored across a plane along the rod (upright for the controller), so the reel is on the
-	// right side for that hand too: the rod itself stays where it was grabbed.
+	// controller it is mirrored across a plane along the rod, so the reel is on the other side of the rod for
+	// that hand: the rod itself stays where it was grabbed.
 	private static void MirrorRodOnRight(Transform c)
 	{
 		if (c == null)
@@ -1632,19 +1632,28 @@ internal static class HeldItem
 		{
 			return;
 		}
-		// the mirror plane runs along the rod (through its handle and tip), upright for the controller: the rod stays
-		// where you grabbed it and only the reel changes side
+		// the mirror plane runs along the rod, square to the side the reel sticks out on: the rod stays where you
+		// grabbed it and the reel goes straight to the other side. It is fixed on the rod's handle (worked out once
+		// per grab) - not taken from the bending tip or from how the controller is turned.
+		if (mirrorHandle != handle.Pointer || mirrorVersion != GrabVersion)
+		{
+			mirrorHandle = handle.Pointer;
+			mirrorVersion = GrabVersion;
+			mirrorN = ReelSide(rod, handle);
+			if (mirrorN == Vector3.zero)
+			{
+				// no rod model to read: the controller's side when grabbed, kept on the rod from then on
+				Vector3 a = tip.position - handle.position;
+				Vector3 s = (a.sqrMagnitude < 1e-4f) ? c.right : (c.right - Vector3.Dot(c.right, a.normalized) * a.normalized);
+				mirrorN = handle.InverseTransformDirection(s).normalized;
+				Plugin.L.LogInfo("Rod mirror: no rod model, mirrored across the controller's side");
+			}
+		}
 		Vector3 p = handle.position;
-		Vector3 a = tip.position - p;
-		if (a.sqrMagnitude < 1e-4f)
+		Vector3 n = handle.TransformDirection(mirrorN);
+		if (n.sqrMagnitude < 1e-8f)
 		{
 			return;
-		}
-		a.Normalize();
-		Vector3 n = c.right - Vector3.Dot(c.right, a) * a;
-		if (n.sqrMagnitude < 1e-4f)
-		{
-			n = c.up - Vector3.Dot(c.up, a) * a;
 		}
 		n.Normalize();
 		foreach (GrabRel g in grabRel.Values)
@@ -1664,6 +1673,76 @@ internal static class HeldItem
 			Vector3 sc = t.localScale;
 			t.localScale = new Vector3(0f - sc.x, sc.y, sc.z);
 		}
+	}
+
+	private static IntPtr mirrorHandle;
+
+	private static int mirrorVersion = -1;
+
+	// the mirror plane's normal, in the handle's own space
+	private static Vector3 mirrorN;
+
+	// The side the reel sticks out on, in the handle's space, from the rod's skinned mesh in its straight bind
+	// pose: the rod runs from the handle bone to the furthest bone, and the mesh's centre lies off that line
+	// towards the reel. Zero if there is no such mesh.
+	private static Vector3 ReelSide(FishingRod rod, Transform handle)
+	{
+		foreach (SkinnedMeshRenderer smr in rod.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+		{
+			if (smr == null || smr.sharedMesh == null)
+			{
+				continue;
+			}
+			Mesh m = smr.sharedMesh;
+			Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<Transform> bones = smr.bones;
+			Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Matrix4x4> bp = m.bindposes;
+			if (bones == null || bp == null)
+			{
+				continue;
+			}
+			int n = Math.Min(bones.Length, bp.Length);
+			int h = -1;
+			for (int i = 0; i < n; i++)
+			{
+				if (bones[i] != null && bones[i].Pointer == handle.Pointer)
+				{
+					h = i;
+					break;
+				}
+			}
+			if (h < 0)
+			{
+				continue;
+			}
+			Vector3 b0 = bp[h].inverse.MultiplyPoint3x4(Vector3.zero);
+			Vector3 end = b0;
+			float far = 0f;
+			for (int i = 0; i < n; i++)
+			{
+				Vector3 bi = bp[i].inverse.MultiplyPoint3x4(Vector3.zero);
+				float d = (bi - b0).sqrMagnitude;
+				if (d > far)
+				{
+					far = d;
+					end = bi;
+				}
+			}
+			if (far < 1e-4f)
+			{
+				continue;
+			}
+			Vector3 a = (end - b0).normalized;
+			Vector3 off = m.bounds.center - b0;
+			off -= Vector3.Dot(off, a) * a;
+			if (off.sqrMagnitude < 1e-10f)
+			{
+				continue;
+			}
+			Vector3 local = bp[h].MultiplyVector(off).normalized;
+			Plugin.L.LogInfo("Rod mirror: reel side " + local.ToString("F2") + " on " + handle.name + " (mesh " + m.name + ", " + (off.magnitude * 100f).ToString("F1") + " cm off the rod)");
+			return local;
+		}
+		return Vector3.zero;
 	}
 
 	// The controller the held tool moves with (null while it floats).
