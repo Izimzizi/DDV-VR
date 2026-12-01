@@ -1282,6 +1282,26 @@ internal static class HeldItem
 
 	private static Quaternion handOnKnobR = Quaternion.identity;
 
+	// The hand's grip point (inside the fist) and grip line (thumb side), in the hand bone's rotation space, as the
+	// hand is drawn (mirrored or not).
+	private static bool GripIn(Transform bone, out Vector3 gp, out Vector3 t)
+	{
+		gp = t = Vector3.zero;
+		GripFrame g = Grip(bone);
+		if (g == null || !g.Ok)
+		{
+			return false;
+		}
+		gp = g.G;
+		t = g.T;
+		if (Mirrored(bone))
+		{
+			gp -= 2f * Vector3.Dot(gp, t) * t;
+			t = -t;
+		}
+		return true;
+	}
+
 	private static void PlaceOtherHand()
 	{
 		Transform other = OtherHandBone;
@@ -1299,8 +1319,24 @@ internal static class HeldItem
 			if (ToolReel.HoldId != handHoldId)
 			{
 				handHoldId = ToolReel.HoldId;
+				// the fist closes round the handle: its grip line (little finger to index, inside the fist) turned
+				// onto the handle's length, the middle of the fist on the handle
+				if (RodModel.KnobAxis(out Vector3 kAxis) && GripIn(other, out Vector3 gp, out Vector3 tAxis))
+				{
+					Vector3 tW = r * tAxis;
+					if (Vector3.Dot(tW, kAxis) < 0f)
+					{
+						kAxis = -kAxis;
+					}
+					r = Quaternion.FromToRotation(tW, kAxis) * r;
+					p = knob - r * gp;
+				}
+				else
+				{
+					p += knob - rc.position;
+				}
 				Quaternion inv = Quaternion.Inverse(frame);
-				handOnKnobP = inv * (p - rc.position);
+				handOnKnobP = inv * (p - knob);
 				handOnKnobR = inv * r;
 			}
 			p = knob + frame * handOnKnobP;

@@ -171,8 +171,27 @@ internal static class RodModel
 
 	private static bool haveKnob;
 
-	// the crank handle, on the turning reel (its own space)
+	// the crank handle and its length, on the turning reel (its own space)
 	private static Vector3 knobSpin;
+
+	private static Vector3 knobAxisSpin;
+
+	// The crank handle's length (world, either way along it).
+	internal static bool KnobAxis(out Vector3 axis)
+	{
+		axis = Vector3.zero;
+		if (!haveKnob || spinner == null || spinner.WasCollected || Time.frameCount - shownFrame > 1)
+		{
+			return false;
+		}
+		axis = spinner.TransformVector(knobAxisSpin);
+		if (axis.sqrMagnitude < 1e-10f)
+		{
+			return false;
+		}
+		axis.Normalize();
+		return true;
+	}
 
 	// Turns the reel (after ToolReel has followed your hand this frame).
 	internal static void SetAngle(float angle)
@@ -636,6 +655,7 @@ internal static class RodModel
 		}
 		List<string> pieceLog = new List<string>();
 		Dictionary<int, Vector3> centres = new Dictionary<int, Vector3>();
+		Dictionary<int, Vector3> axes = new Dictionary<int, Vector3>();
 		string how = "square to the rod";
 		reelAxle = e3;
 		reelCenter = BoxCentre(rq3, e1, e2, e3);
@@ -651,6 +671,7 @@ internal static class RodModel
 			Axes(pts, pm, out Vector3 a1, out Vector3 a2, out Vector3 a3);
 			Vector3 pc = BoxCentre(pts, a1, a2, a3);
 			centres[kv.Key] = pc;
+			axes[kv.Key] = a1;
 			float w1 = Spread(pts, pc, a1), w2 = Spread(pts, pc, a2), w3 = Spread(pts, pc, a3);
 			bool spool = kv.Key == spoolKey;
 			pieceLog.Add(pts.Length + " vertices " + (w1 * 200f).ToString("0.0") + " x " + (w2 * 200f).ToString("0.0") + " x " + (w3 * 200f).ToString("0.0") + " cm" + (spool ? " (the spool)" : ""));
@@ -687,6 +708,7 @@ internal static class RodModel
 			{
 				knobOff = off;
 				knobSpin = kv.Value - reelCenter;
+				knobAxisSpin = axes[kv.Key];
 				haveKnob = true;
 			}
 		}

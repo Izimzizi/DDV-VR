@@ -60,6 +60,9 @@ internal static class ToolCast
 
 	private static float crankWhy;
 
+	// a fish bit on this cast (the reeling minigame runs while the line just waits too, so it can't tell)
+	private static bool hooked;
+
 	private static float flingSpeed;
 
 	// when the last cast was let go: the follow-through is not a pull
@@ -259,7 +262,15 @@ internal static class ToolCast
 		wasBite = bite;
 		bool pull = now > yankReady && now - castAt > 1f && pullFor > Deliberate;
 		// cranked the reel a full ReelCrankDegrees with nothing biting: reel the line in, like the button
-		bool cancelWindow = !bite && !reeling && state == FishingRod.BobberState.WaitingForBite && now - answeredAt > 1f && now - castAt > 1f && now > yankReady && ToolReel.Held;
+		if (state != FishingRod.BobberState.WaitingForBite)
+		{
+			hooked = false;
+		}
+		else if (bite)
+		{
+			hooked = true;
+		}
+		bool cancelWindow = !bite && !hooked && state == FishingRod.BobberState.WaitingForBite && now - answeredAt > 1f && now - castAt > 1f && now > yankReady && ToolReel.Held;
 		if (!cancelWindow)
 		{
 			crankFrom = ToolReel.Cranked;
@@ -272,7 +283,7 @@ internal static class ToolCast
 				crankWhy = ToolReel.Cranked;
 				if (logs++ < 60)
 				{
-					Plugin.L.LogInfo("Cast: reel cranked with no bite, not reeled in: line " + state + (reeling ? ", reeling a fish" : "") + ((now - answeredAt <= 1f) ? ", a bite was just answered" : "") + ((now - castAt <= 1f) ? ", just cast" : "") + ((now <= yankReady) ? ", just pressed" : ""));
+					Plugin.L.LogInfo("Cast: reel cranked with no bite, not reeled in: line " + state + (hooked ? ", a fish is on (it bit on this cast)" : "") + ((now - answeredAt <= 1f) ? ", a bite was just answered" : "") + ((now - castAt <= 1f) ? ", just cast" : "") + ((now <= yankReady) ? ", just pressed" : ""));
 				}
 			}
 		}
