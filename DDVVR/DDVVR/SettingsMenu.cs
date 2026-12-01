@@ -79,6 +79,7 @@ internal static class SettingsMenu
 		Bool("Character's own hands (off = VR hand models)", Plugin.CharacterHands);
 		if (Plugin.CharacterHands.Value)
 		{
+			Bool("  tools float in front - grip near one to take it", Plugin.GrabTools);
 			Choice("  tools in which hand", Plugin.ToolsHand);
 			Act("  Calibrate left hand ... (right grip = grab and move it, A = save, B = default, right stick click = cancel)", () =>
 			{
