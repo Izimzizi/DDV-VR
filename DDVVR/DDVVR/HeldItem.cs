@@ -1615,7 +1615,8 @@ internal static class HeldItem
 		bool rod = false;
 		foreach (GrabRel g in grabRel.Values)
 		{
-			if (g.T != null && !g.T.WasCollected && g.T.GetComponentInChildren<FishingRod>(true) != null)
+			// what is grabbed is the rod's visual (bn_rod_01), under the object with the FishingRod
+			if (g.T != null && !g.T.WasCollected && (g.T.GetComponentInParent<FishingRod>() != null || g.T.GetComponentInChildren<FishingRod>(true) != null))
 			{
 				rod = true;
 				break;
