@@ -12,8 +12,8 @@ namespace DDVVR;
 //  - Swing ([Hands] PhysicalSwing): a fast downward swing of the tool head in front of you (measured relative to
 //    your head, so walking or turning doesn't count; behind your head = a back swing, ignored) presses the game's
 //    "use tool" (pad X) once, at contact: the pickaxe when its head goes into a rock, the shovel when its blade
-//    reaches the ground. A swing that hits nothing does nothing. For the pickaxe the game's hit moment (normally
-//    ~0.9 s into its own swing animation) is given as soon as the game waits for it, so the rock breaks at once.
+//    reaches the ground. A swing that hits nothing does nothing. The game's hit moment (normally ~0.9 s / 0.6 s
+//    into its own swing / dig animation) is then given as soon as the game waits for it, so it happens at once.
 //    The button keeps working as before.
 //  - Aim ([Hands] AimWithTool): when the tool is used (swing or button) the character turns to face the spot and
 //    the shovel digs there (stepping closer first for a far spot): the contact point of a swing; for the button,
@@ -72,9 +72,9 @@ internal static class ToolSwing
 
 	private static float prevAbove = float.MaxValue;
 
-	// After a physical pickaxe hit the game's own hit moment is brought forward: the pickaxe waiting for it, and
-	// until when its later (animation) hit moment is skipped.
-	private static Pickaxe earlyPick;
+	// After a physical hit the game's own hit moment is brought forward: the tool waiting for it, and until when
+	// its later (animation) hit moment is skipped.
+	private static Tool earlyTool;
 
 	private static float earlyUntil;
 
@@ -173,11 +173,10 @@ internal static class ToolSwing
 			{
 				return;
 			}
-			// a physical pickaxe hit has already happened: the game's hit comes as soon as the pickaxe waits for it
-			Pickaxe pick = __instance.TryCast<Pickaxe>();
-			if (pick != null && Time.unscaledTime < swingAimUntil)
+			// a physical hit has already happened: the game's hit comes as soon as the tool waits for it
+			if (Time.unscaledTime < swingAimUntil)
 			{
-				earlyPick = pick;
+				earlyTool = __instance;
 				earlyUntil = Time.unscaledTime + 1.5f;
 			}
 			if (!Aim(out Vector3 p))
@@ -262,27 +261,36 @@ internal static class ToolSwing
 		}
 	}
 
-	// The game's animation moments: the pickaxe's hit is skipped when it was already brought forward; the
-	// shovel's hit (blade in the ground) shows which end of the shovel is its blade.
+	// The game's animation moments: a hit already brought forward is skipped; the shovel's real hit (blade in the
+	// ground) shows which end of the shovel is its blade.
 	private static bool AnimEventPre(Tool __instance, string eventName)
 	{
 		try
 		{
-			if (eventName == "miningHit" && !injecting && Time.unscaledTime < skipHitUntil && __instance != null && __instance.TryCast<Pickaxe>() != null)
+			if (injecting || __instance == null || (eventName != "miningHit" && eventName != "shovelHit"))
+			{
+				return true;
+			}
+			bool shovel = __instance.TryCast<GardeningShovel>() != null;
+			if (shovel != (eventName == "shovelHit") || (!shovel && __instance.TryCast<Pickaxe>() == null))
+			{
+				// the event goes to every tool; only the one it is for matters
+				return true;
+			}
+			PlayerAvatar owner = __instance._avatarOwner;
+			if (Game.Ply == null || (owner != null && owner.Pointer != Game.Ply.Pointer))
+			{
+				return true;
+			}
+			if (shovel)
+			{
+				learnPending = true;
+			}
+			if (Time.unscaledTime < skipHitUntil)
 			{
 				skipHitUntil = 0f;
 				return false;
 			}
-			if (eventName != "shovelHit" || __instance == null || Game.Ply == null)
-			{
-				return true;
-			}
-			PlayerAvatar owner = __instance._avatarOwner;
-			if (owner != null && owner.Pointer != Game.Ply.Pointer)
-			{
-				return true;
-			}
-			learnPending = true;
 		}
 		catch
 		{
@@ -290,30 +298,38 @@ internal static class ToolSwing
 		return true;
 	}
 
-	// The pickaxe is waiting for its hit moment (after the game started its swing): give it now.
+	// The tool is waiting for its hit moment (after the game started its swing / dig): give it now.
 	private static void EarlyHit()
 	{
-		if (earlyPick == null)
+		if (earlyTool == null)
 		{
 			return;
 		}
 		float now = Time.unscaledTime;
-		if (now > earlyUntil || earlyPick.WasCollected)
+		if (now > earlyUntil || earlyTool.WasCollected)
 		{
-			earlyPick = null;
+			earlyTool = null;
 			return;
 		}
-		Il2CppSystem.Threading.Tasks.TaskCompletionSource<bool> tcs = earlyPick.miningHitTCS;
+		Pickaxe pick = earlyTool.TryCast<Pickaxe>();
+		GardeningShovel shovel = earlyTool.TryCast<GardeningShovel>();
+		Il2CppSystem.Threading.Tasks.TaskCompletionSource<bool> tcs = (pick != null) ? pick.miningHitTCS : (shovel != null ? shovel.shovelHitTCS : null);
 		if (tcs == null || tcs.Task.IsCompleted)
 		{
 			return;
 		}
-		Pickaxe pick = earlyPick;
-		earlyPick = null;
+		earlyTool = null;
 		injecting = true;
 		try
 		{
-			pick.OnAvatarAnimationEvent("miningHit", null);
+			if (pick != null)
+			{
+				pick.OnAvatarAnimationEvent("miningHit", null);
+			}
+			else
+			{
+				shovel.OnAvatarAnimationEvent("shovelHit", null);
+			}
 		}
 		catch (Exception ex)
 		{
@@ -333,7 +349,7 @@ internal static class ToolSwing
 		skipHitUntil = now + 1.5f;
 		if (logs++ < 40)
 		{
-			Plugin.L.LogInfo("Swing: pickaxe hit given to the game now (" + (1.5f - (earlyUntil - now)).ToString("0.00") + " s after the use)");
+			Plugin.L.LogInfo("Swing: " + (pick != null ? "pickaxe" : "shovel") + " hit given to the game now (" + (1.5f - (earlyUntil - now)).ToString("0.00") + " s after the use)");
 		}
 	}
 
@@ -376,7 +392,7 @@ internal static class ToolSwing
 		}
 		catch
 		{
-			earlyPick = null;
+			earlyTool = null;
 		}
 		if (rig == null || !rig.TrackingValid || !HeldItem.Active || !Game.Driving || SettingsMenu.Open || ItemCalibration.Active || !SwingTool(out bool pickaxe) || Game.PlayerT == null)
 		{
