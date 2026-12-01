@@ -117,6 +117,9 @@ internal static class SettingsMenu
 		Num("  swing speed needed (m/s)", Plugin.SwingSpeed, 0.25f, 1f, 6f);
 		Bool("Pickaxe / shovel hit where the tool head is", Plugin.AimWithTool);
 		Bool("Tilt the watering can to water", Plugin.PhysicalPour);
+		Bool("Fishing: rod back + fling to cast, pull up to hook", Plugin.PhysicalCast);
+		Num("  cast speed needed (m/s)", Plugin.CastSpeed, 0.25f, 0.5f, 6f);
+		Num("  hook / reel pull speed needed (m/s)", Plugin.YankSpeed, 0.25f, 0.5f, 6f);
 		Bool("First person: swap X and B", Plugin.SwapXBFirstPerson);
 		Bool("Pointer (right grip + A = on/off, then A = interact / walk)", Plugin.PointerInteract);
 		Bool("Energy + objectives on left hand", Plugin.HandHud);

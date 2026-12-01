@@ -918,6 +918,7 @@ internal static class HeldItem
 			}
 			ToolSwing.Placed();
 			ToolPour.Placed();
+			ToolCast.Placed();
 		}
 		catch
 		{
@@ -1802,6 +1803,11 @@ internal static class HeldItem
 
 	private static FishingLine carriedLine;
 
+	private static FishingRod carriedRod;
+
+	// the fishing rod carried this frame (set while placing it), or null
+	internal static FishingRod CarriedRod => carriedRod;
+
 	// Local poses as the game left them, put back after the frame is drawn. Moving the rod (and putting the
 	// circle / hook back in the world) changes their local poses; if those stayed, the next frame's animation
 	// would carry the change along and the cast circle would drift further every frame.
@@ -1886,6 +1892,7 @@ internal static class HeldItem
 				Pin(rod.HookRoot);
 			}
 			carriedLine = rod.fishingLine;
+			carriedRod = rod;
 		}
 		catch
 		{
@@ -1902,6 +1909,7 @@ internal static class HeldItem
 		pinP.Clear();
 		pinR.Clear();
 		carriedLine = null;
+		carriedRod = null;
 		if (tools == null || Time.unscaledTime > nextTools)
 		{
 			nextTools = Time.unscaledTime + 1f;
@@ -2022,6 +2030,21 @@ internal static class HeldItem
 		{
 			if (carriedLine != null && !carriedLine.WasCollected && carriedLine.isActiveAndEnabled)
 			{
+				// the line's ends are positions the rod set in its LateUpdate, before the rod was moved here:
+				// take them from the rod tip (and the hook) again
+				if (carriedRod != null && !carriedRod.WasCollected)
+				{
+					Transform a = carriedRod.fishingLineAttachStart;
+					Transform b = carriedRod.fishingLineAttachEnd;
+					if (a != null)
+					{
+						carriedLine.lineStart = a.position;
+					}
+					if (b != null)
+					{
+						carriedLine.lineEnd = b.position;
+					}
+				}
 				carriedLine.UpdatePoints();
 			}
 		}

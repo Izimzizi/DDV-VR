@@ -471,7 +471,7 @@ internal static class VRInput
 			}
 		}
 		// a physical swing presses the game's "use tool" (pad X, after the X/B swap)
-		if (!menuContext && ToolSwing.InjectX)
+		if (!menuContext && (ToolSwing.InjectX || ToolCast.HoldX))
 		{
 			PadButtons |= 128u;
 		}

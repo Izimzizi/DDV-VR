@@ -371,6 +371,12 @@ internal static class ToolSwing
 		}
 	}
 
+	// Press the use-tool button once (fishing yank).
+	internal static void PressUse()
+	{
+		injectUntil = Time.unscaledTime + 0.12f;
+	}
+
 	// The button's aim for another tool (watering can), set after it is placed each frame.
 	internal static void SetAim(Vector3 at)
 	{
