@@ -850,6 +850,7 @@ internal static class HeldItem
 		}
 		// the tool still sits as the game's animation holds it
 		ToolSwing.BeforePlace();
+		CaptureAnimatedHand();
 		try
 		{
 			// Character hands: the hand holding the item is lined up with its own controller (HandTarget) and the
@@ -1458,6 +1459,8 @@ internal static class HeldItem
 			{
 				return;
 			}
+			// used while floating: it moves as the character's hand does in the game's animation (a swing, a dig...)
+			AddHandAnimation(ref hp, ref hr);
 		}
 		else
 		{
@@ -1497,12 +1500,111 @@ internal static class HeldItem
 			}
 			t.SetPositionAndRotation(hp + hr * g.P, hr * g.R);
 		}
+		if (grabState == GrabState.Held && !heldLeft)
+		{
+			MirrorRodOnRight(rig.RightHand);
+		}
 		TryGrab(rig, left: true, hp, hr);
 		TryGrab(rig, left: false, hp, hr);
 	}
 
 	// bumped on every new float / grab (ToolSwing finds the tool head again)
 	internal static int GrabVersion;
+
+	// ---------- a floating tool moves with the game's animation when used ----------
+	// The hand's animated pose relative to the character, now and when last not using the tool.
+	private static Vector3 animP;
+
+	private static Quaternion animR = Quaternion.identity;
+
+	private static Vector3 restP;
+
+	private static Quaternion restR = Quaternion.identity;
+
+	private static bool haveRest;
+
+	private static float animBlend;
+
+	private static void CaptureAnimatedHand()
+	{
+		Transform pl = Game.PlayerT;
+		if (pl == null || hand == null)
+		{
+			haveRest = false;
+			return;
+		}
+		Quaternion inv = Quaternion.Inverse(pl.rotation);
+		animP = inv * (hand.position - pl.position);
+		animR = inv * hand.rotation;
+		if (!Using())
+		{
+			restP = animP;
+			restR = animR;
+			haveRest = true;
+		}
+	}
+
+	// The hand's move from its rest pose (in the character's space) added to a floating tool's hand pose: the tool
+	// swings / digs / pours in front of you as if worked by magic.
+	private static void AddHandAnimation(ref Vector3 hp, ref Quaternion hr)
+	{
+		Transform pl = Game.PlayerT;
+		float target = (haveRest && usingNow && pl != null) ? 1f : 0f;
+		animBlend = Mathf.MoveTowards(animBlend, target, Time.unscaledDeltaTime * 6f);
+		if (animBlend <= 0f || pl == null || !haveRest)
+		{
+			return;
+		}
+		Quaternion pr = pl.rotation;
+		Vector3 dPos = pr * (animP - restP);
+		Quaternion dRot = pr * (animR * Quaternion.Inverse(restR)) * Quaternion.Inverse(pr);
+		hp += dPos * animBlend;
+		hr = Quaternion.Slerp(Quaternion.identity, dRot, animBlend) * hr;
+	}
+
+	// ---------- the fishing rod in the right hand, mirrored ----------
+	// The game holds the rod in the character's left hand, reel on that hand's side. Grabbed with the right
+	// controller it is mirrored across the controller's up-forward plane, so the reel is on the right side for
+	// that hand too (the rod still points where it did).
+	private static void MirrorRodOnRight(Transform c)
+	{
+		if (c == null)
+		{
+			return;
+		}
+		bool rod = false;
+		foreach (GrabRel g in grabRel.Values)
+		{
+			if (g.T != null && !g.T.WasCollected && g.T.GetComponentInChildren<FishingRod>(true) != null)
+			{
+				rod = true;
+				break;
+			}
+		}
+		if (!rod)
+		{
+			return;
+		}
+		Vector3 p = c.position;
+		Vector3 n = c.right;
+		foreach (GrabRel g in grabRel.Values)
+		{
+			Transform t = g.T;
+			if (t == null || t.WasCollected || !t.gameObject.activeInHierarchy)
+			{
+				continue;
+			}
+			Vector3 pos = t.position;
+			Vector3 fwd = t.forward;
+			Vector3 up = t.up;
+			pos -= 2f * Vector3.Dot(pos - p, n) * n;
+			fwd -= 2f * Vector3.Dot(fwd, n) * n;
+			up -= 2f * Vector3.Dot(up, n) * n;
+			t.SetPositionAndRotation(pos, Quaternion.LookRotation(fwd, up));
+			Vector3 sc = t.localScale;
+			t.localScale = new Vector3(0f - sc.x, sc.y, sc.z);
+		}
+	}
 
 	// The controller the held tool moves with (null while it floats).
 	internal static Transform ToolController
