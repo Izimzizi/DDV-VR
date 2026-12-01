@@ -906,7 +906,7 @@ internal static class HeldItem
 				// a hand drawn mirrored holds a mirrored tool, so the tool sits in it as the game holds it
 				MirrorHeld();
 			}
-			if (carried > 0)
+			if (pinT.Count > 0 || carriedLine != null)
 			{
 				ApplyPins();
 			}
@@ -1323,6 +1323,20 @@ internal static class HeldItem
 
 	private static readonly List<Transform> grabObjs = new List<Transform>();
 
+	// Each carried object's place on the virtual hand. While the tool floats it follows the game (so it settles
+	// the way the game holds it); from the grab on it is frozen, and the objects are moved even on frames the
+	// game takes them out of the hand - nothing the animation does moves a grabbed tool.
+	private sealed class GrabRel
+	{
+		public Transform T;
+
+		public Vector3 P;
+
+		public Quaternion R;
+	}
+
+	private static readonly Dictionary<IntPtr, GrabRel> grabRel = new Dictionary<IntPtr, GrabRel>();
+
 	private const float GrabReach = 0.12f;
 
 	internal static bool Grabbing
@@ -1389,6 +1403,7 @@ internal static class HeldItem
 			// a new tool: float it in front of you, about 35 cm ahead and 30 cm below your eyes
 			grabKey = CurrentItem;
 			grabState = GrabState.Float;
+			grabRel.Clear();
 			Transform head = rig.Head;
 			Vector3 fwd = head.forward;
 			fwd.y = 0f;
@@ -1421,9 +1436,34 @@ internal static class HeldItem
 		Quaternion inv = Quaternion.Inverse(hand.rotation);
 		foreach (Transform t in grabObjs)
 		{
-			Vector3 rp = inv * (t.position - hand.position);
-			Quaternion rr = inv * t.rotation;
-			t.SetPositionAndRotation(hp + hr * rp, hr * rr);
+			if (grabState == GrabState.Float || !grabRel.ContainsKey(t.Pointer))
+			{
+				grabRel[t.Pointer] = new GrabRel
+				{
+					T = t,
+					P = inv * (t.position - hand.position),
+					R = inv * t.rotation
+				};
+			}
+		}
+		foreach (GrabRel g in grabRel.Values)
+		{
+			Transform t = g.T;
+			if (t == null || t.WasCollected || !t.gameObject.activeInHierarchy)
+			{
+				continue;
+			}
+			if (!looseT.Contains(t))
+			{
+				Remember(t);
+				// the rod out of the hand for a frame: its cast circle / hook still stay in the world
+				FishingRod rod = t.GetComponent<FishingRod>();
+				if (rod != null)
+				{
+					PinFishing(rod);
+				}
+			}
+			t.SetPositionAndRotation(hp + hr * g.P, hr * g.R);
 		}
 		TryGrab(rig, left: true, hp, hr);
 		TryGrab(rig, left: false, hp, hr);
