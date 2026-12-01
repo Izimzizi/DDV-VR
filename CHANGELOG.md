@@ -40,7 +40,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
   same crank with nothing biting reels the line in, and once a fish is on, a crank outside the zone misses it,
   so cranks have to be timed. The held rod is drawn as a copy with the reel as its own turning piece (the
   game's rod model has no reel part). `[Hands] TwoHandedReel` (on) and `ReelCrankDegrees` (120), also in the
-  VR settings menu. (#PR)
+  VR settings menu. (#13)
 - The character faces where your headset faces, also when walking sideways or backwards: `[View] BodyFacesHead`
   (on by default). (#10)
 - "Calibrate this item" in the VR settings menu: grab the held item with the other hand and move / turn it to
