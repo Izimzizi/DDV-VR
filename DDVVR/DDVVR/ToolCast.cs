@@ -9,8 +9,10 @@ namespace DDVVR;
 //  - Cast: hold the rod back with its tip behind your head and the game's cast button is held: the white circle
 //    moves out over the water as long as you hold it back. Fling the rod forward (tip faster than CastSpeed) and
 //    the button is let go: the game casts to the circle. (After 8 s held back it casts by itself.)
-//  - Yank: while waiting for a bite and during the reeling game, a quick pull of the rod up (tip faster than
-//    YankSpeed, upwards) presses the button once - hooking the fish / reeling at the right moment.
+//    The fling only counts once the game has really started the cast (it cancels one let go too soon).
+//  - Yank: once a fish bites and during the reeling game, a quick pull of the rod up (tip faster than YankSpeed,
+//    upwards) presses the button once - hooking the fish / reeling at the right moment. Not while waiting for a
+//    bite (that would reel the line back in), nor in the cast's follow-through.
 // The button keeps working as before.
 internal static class ToolCast
 {
@@ -19,6 +21,13 @@ internal static class ToolCast
 	private static float holdStart;
 
 	private static float cockedFor;
+
+	private static bool flung;
+
+	private static float flingSpeed;
+
+	// when the last cast was let go: the follow-through is not a pull
+	private static float castAt;
 
 	private static float yankReady;
 
@@ -46,6 +55,7 @@ internal static class ToolCast
 		}
 		holding = false;
 		cockedFor = 0f;
+		flung = false;
 	}
 
 	// After the rod has been placed on the controller this frame.
@@ -135,14 +145,29 @@ internal static class ToolCast
 				}
 				return;
 			}
-			// fling forward: cast
+			// fling forward (the tip coming forward fast, over or past your head): cast. The game cancels a cast let
+			// go too soon, so a fling before that is kept until the game is ready.
 			Vector3 vf = v;
 			vf.y = 0f;
 			float forward = Vector3.Dot(vf, fwd);
-			if (forward > Plugin.CastSpeed.Value)
+			float minHold = 0.5f;
+			try
+			{
+				minHold = Mathf.Max(minHold, rod._minimumTimeToCast + 0.1f);
+			}
+			catch
+			{
+			}
+			if (forward > Plugin.CastSpeed.Value && behind < 0.15f)
+			{
+				flung = true;
+				flingSpeed = forward;
+			}
+			if (flung && now - holdStart >= minHold)
 			{
 				VRInput.Haptic(c == rig.MainHand, 0.8f, 0.12f);
-				Release("flung forward at " + forward.ToString("0.0") + " m/s - cast");
+				Release("flung forward at " + flingSpeed.ToString("0.0") + " m/s - cast (held " + (now - holdStart).ToString("0.00") + " s)");
+				castAt = now;
 			}
 			else if (now - holdStart > 8f)
 			{
@@ -151,14 +176,15 @@ internal static class ToolCast
 			return;
 		}
 		Release("let go (the game is casting)");
-		if ((state == FishingRod.BobberState.WaitingForBite || bite || reeling) && now > yankReady && speed > Plugin.YankSpeed.Value && v.y > 0.5f * speed)
+		// only once a fish has bitten (a pull before that reels the line back in, as the button would)
+		if ((bite || reeling) && now > yankReady && now - castAt > 1f && speed > Plugin.YankSpeed.Value && v.y > 0.5f * speed)
 		{
 			yankReady = now + 0.5f;
 			ToolSwing.PressUse();
 			VRInput.Haptic(c == rig.MainHand, 0.9f, 0.1f);
 			if (logs++ < 40)
 			{
-				Plugin.L.LogInfo("Cast: yank at " + speed.ToString("0.0") + " m/s (" + (reeling ? "reeling" : bite ? "fish bit" : "waiting for a bite") + ") - press");
+				Plugin.L.LogInfo("Cast: yank at " + speed.ToString("0.0") + " m/s (" + (reeling ? "reeling" : "fish bit") + ") - press");
 			}
 		}
 	}
