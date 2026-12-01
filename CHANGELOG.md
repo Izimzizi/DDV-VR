@@ -34,6 +34,13 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - **Physical fishing:** hold the rod back and fling it forward to cast, pull it up to hook a fish or reel, pull
   up with no bite to cancel. The line stays on the rod tip and the hook hangs from it on a short string.
   `[Hands] PhysicalCast` (on), `CastSpeed` and `YankSpeed` (2 m/s). (#10)
+- **Two-handed fishing:** while one hand holds the rod, grip anywhere on the reel with the other hand to take
+  the reel (not the rod), and crank it round. The fist closes round the crank handle and the reel turns with
+  your hand around the spool's own axis. Cranking 120 degrees while a fish bites answers it, like the pull; the
+  same crank with nothing biting reels the line in, and once a fish is on, a crank outside the zone misses it,
+  so cranks have to be timed. The held rod is drawn as a copy with the reel as its own turning piece (the
+  game's rod model has no reel part). `[Hands] TwoHandedReel` (on) and `ReelCrankDegrees` (120), also in the
+  VR settings menu. (#13)
 - The character faces where your headset faces, also when walking sideways or backwards: `[View] BodyFacesHead`
   (on by default). (#10)
 - "Calibrate this item" in the VR settings menu: grab the held item with the other hand and move / turn it to

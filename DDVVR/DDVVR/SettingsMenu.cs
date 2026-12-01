@@ -92,6 +92,8 @@ internal static class SettingsMenu
 				Close();
 				ItemCalibration.StartHand(leftController: false);
 			});
+			Bool("  fishing: grip the reel with your other hand and crank", Plugin.TwoHandedReel);
+			Num("    crank needed (degrees)", Plugin.ReelCrankDegrees, 30f, 30f, 720f, "0");
 		}
 		else
 		{

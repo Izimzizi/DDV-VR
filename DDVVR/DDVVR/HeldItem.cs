@@ -1275,12 +1275,61 @@ internal static class HeldItem
 		return true;
 	}
 
+	// the cranking hand: which way along the crank handle its thumb points (set when the reel is taken)
+	private static int handHoldId = -1;
+
+	private static float handAlong = 1f;
+
+	// The hand's grip point (inside the fist) and grip line (thumb side), in the hand bone's rotation space, as the
+	// hand is drawn (mirrored or not).
+	private static bool GripIn(Transform bone, out Vector3 gp, out Vector3 t)
+	{
+		gp = t = Vector3.zero;
+		GripFrame g = Grip(bone);
+		if (g == null || !g.Ok)
+		{
+			return false;
+		}
+		gp = g.G;
+		t = g.T;
+		if (Mirrored(bone))
+		{
+			gp -= 2f * Vector3.Dot(gp, t) * t;
+			t = -t;
+		}
+		return true;
+	}
+
 	private static void PlaceOtherHand()
 	{
 		Transform other = OtherHandBone;
 		if (other == null || !HandTarget(other, out Vector3 p, out Quaternion r))
 		{
 			return;
+		}
+		// cranking the reel: the fist is closed round the crank handle - its grip line (little finger to index,
+		// inside the fist) along the handle's length, the middle of the fist on the handle. The handle turns freely
+		// in the hand, as a real one does: the hand keeps your wrist's roll round the handle (it doesn't go round
+		// with the reel and end up upside down), but can't twist off the handle's line.
+		Transform rc = ToolReel.Hand;
+		if (rc != null && RodModel.Knob(out Vector3 knob))
+		{
+			if (RodModel.KnobAxis(out Vector3 kAxis) && GripIn(other, out Vector3 gp, out Vector3 tAxis))
+			{
+				Vector3 tW = r * tAxis;
+				// which way along the handle the thumb points: kept from when you took the reel
+				if (ToolReel.HoldId != handHoldId)
+				{
+					handHoldId = ToolReel.HoldId;
+					handAlong = (Vector3.Dot(tW, kAxis) < 0f) ? -1f : 1f;
+				}
+				r = Quaternion.FromToRotation(tW, kAxis * handAlong) * r;
+				p = knob - r * gp;
+			}
+			else
+			{
+				p += knob - rc.position;
+			}
 		}
 		other.SetPositionAndRotation(p, r);
 	}
@@ -1544,6 +1593,10 @@ internal static class HeldItem
 		{
 			MirrorRodOnRight(rig.RightHand);
 		}
+		if (grabState == GrabState.Held)
+		{
+			ReelTick(rig);
+		}
 		TryGrab(rig, left: true, hp, hr);
 		TryGrab(rig, left: false, hp, hr);
 	}
@@ -1639,7 +1692,7 @@ internal static class HeldItem
 		{
 			mirrorHandle = handle.Pointer;
 			mirrorVersion = GrabVersion;
-			mirrorN = ReelSide(rod, handle);
+			mirrorN = ReelSide(rod, handle, out _);
 			if (mirrorN == Vector3.zero)
 			{
 				// no rod model to read: the controller's side when grabbed, kept on the rod from then on
@@ -1675,6 +1728,66 @@ internal static class HeldItem
 		}
 	}
 
+	// The grabbed rod's handle (bn_rod_01, under the object with the FishingRod), or false.
+	private static bool GrabbedRod(out FishingRod rod, out Transform handle)
+	{
+		rod = null;
+		handle = null;
+		foreach (GrabRel g in grabRel.Values)
+		{
+			if (g.T != null && !g.T.WasCollected)
+			{
+				rod = g.T.GetComponentInParent<FishingRod>() ?? g.T.GetComponentInChildren<FishingRod>(true);
+				if (rod != null)
+				{
+					handle = g.T;
+					break;
+				}
+			}
+		}
+		Transform tip = rod != null ? rod.fishingLineAttachStart : null;
+		return rod != null && tip != null && tip.IsChildOf(handle);
+	}
+
+	// ---------- the reel, cranked with the other hand (ToolReel) ----------
+	private static IntPtr reelHandle;
+
+	private static int reelVersion = -1;
+
+	// the rod's axis and the reel's offset from it, in the handle's own space (from the model, once per grab)
+	private static Vector3 reelSideLocal;
+
+	private static Vector3 rodAxisLocal;
+
+	private static void ReelTick(VRRig rig)
+	{
+		if (!GrabbedRod(out FishingRod rod, out Transform handle))
+		{
+			return;
+		}
+		if (reelHandle != handle.Pointer || reelVersion != GrabVersion)
+		{
+			reelHandle = handle.Pointer;
+			reelVersion = GrabVersion;
+			ReelSide(rod, handle, out rodAxisLocal, out reelSideLocal);
+			if (rodAxisLocal == Vector3.zero)
+			{
+				// no rod model to read: the rod runs from the handle to its tip, as it is now
+				rodAxisLocal = handle.InverseTransformVector(rod.fishingLineAttachStart.position - handle.position);
+			}
+		}
+		// TransformVector keeps the mirror (the handle's negative scale): the reel is on the mirrored side in the
+		// right hand
+		// the rod drawn with a reel that turns (its real centre and axle), else the reel estimated from the model
+		Vector3 reelC = Vector3.zero, reelA = Vector3.zero;
+		bool model = Plugin.TwoHandedReel.Value && RodModel.Tick(rod, handle, rodAxisLocal, ToolReel.Angle, out reelC, out reelA);
+		ToolReel.Tick(rig, heldLeft, handle, handle.TransformVector(rodAxisLocal), handle.TransformVector(reelSideLocal), model, reelC, reelA);
+		if (model)
+		{
+			RodModel.SetAngle(ToolReel.Angle);
+		}
+	}
+
 	private static IntPtr mirrorHandle;
 
 	private static int mirrorVersion = -1;
@@ -1685,8 +1798,16 @@ internal static class HeldItem
 	// The side the reel sticks out on, in the handle's space, from the rod's skinned mesh in its straight bind
 	// pose: the rod runs from the handle bone to the furthest bone, and the mesh's centre lies off that line
 	// towards the reel. Zero if there is no such mesh.
-	private static Vector3 ReelSide(FishingRod rod, Transform handle)
+	private static Vector3 ReelSide(FishingRod rod, Transform handle, out Vector3 axisLocal)
 	{
+		return ReelSide(rod, handle, out axisLocal, out _);
+	}
+
+	// also the reel's offset from the rod (in the handle's space, not normalised)
+	private static Vector3 ReelSide(FishingRod rod, Transform handle, out Vector3 axisLocal, out Vector3 offLocal)
+	{
+		axisLocal = Vector3.zero;
+		offLocal = Vector3.zero;
 		foreach (SkinnedMeshRenderer smr in rod.GetComponentsInChildren<SkinnedMeshRenderer>(true))
 		{
 			if (smr == null || smr.sharedMesh == null)
@@ -1739,7 +1860,9 @@ internal static class HeldItem
 				continue;
 			}
 			Vector3 local = bp[h].MultiplyVector(off).normalized;
-			Plugin.L.LogInfo("Rod mirror: reel side " + local.ToString("F2") + " on " + handle.name + " (mesh " + m.name + ", " + (off.magnitude * 100f).ToString("F1") + " cm off the rod)");
+			axisLocal = bp[h].MultiplyVector(a).normalized;
+			offLocal = bp[h].MultiplyVector(off);
+			Plugin.L.LogInfo("Rod mirror: reel side " + local.ToString("F2") + " on " + handle.name + " (mesh " + m.name + ", " + (off.magnitude * 100f).ToString("F1") + " cm off the rod, mesh " + (m.isReadable ? "readable" : "not readable") + ", " + m.vertexCount + " vertices)");
 			return local;
 		}
 		return Vector3.zero;
@@ -1907,6 +2030,11 @@ internal static class HeldItem
 		}
 		bool main = c == rig.MainHand;
 		if (!VRInput.WasPressed(main ? VRControl.MainGrip : VRControl.OffGrip) || !Near(c.position))
+		{
+			return;
+		}
+		// the other hand gripping near the reel of the held rod takes the reel, not the rod
+		if (grabState == GrabState.Held && left != heldLeft && ToolReel.TryTake(c, left, main))
 		{
 			return;
 		}
@@ -2187,6 +2315,8 @@ internal static class HeldItem
 
 	internal static void EndOfFrame()
 	{
+		ToolReel.EndOfFrame();
+		RodModel.EndOfFrame();
 		// the string is drawn only in a frame the hook was hung
 		if (hookString != null && !hookString.WasCollected && hookString.enabled && hookStringFrame != Time.frameCount)
 		{

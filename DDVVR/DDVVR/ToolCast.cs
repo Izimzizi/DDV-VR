@@ -17,6 +17,8 @@ namespace DDVVR;
 //  - All motion is measured at a point fixed to your controller 40 cm along the rod: the game animates the rod
 //    itself (it bends and whips), which made casts and pulls fire on their own, and the far end of a long rod
 //    moves fast on a mere flick of the wrist. A motion counts only when it stays fast for 50 ms.
+//  - Reel (TwoHandedReel): grip the reel with the other hand and crank; ReelCrankDegrees cranked after a bite began
+//    answers it, like the pull (ToolReel); the same crank with nothing biting reels the line in (cancels).
 // The button keeps working as before.
 internal static class ToolCast
 {
@@ -50,6 +52,16 @@ internal static class ToolCast
 
 	// the fish bite (prompt) already answered
 	private static bool biteAnswered;
+
+	private static bool wasBite;
+
+	// the reel's turn when cranking with nothing biting began
+	private static float crankFrom;
+
+	private static float crankWhy;
+
+	// a fish bit on this cast (the reeling minigame runs while the line just waits too, so it can't tell) - for the log
+	private static bool hooked;
 
 	private static float flingSpeed;
 
@@ -242,7 +254,53 @@ internal static class ToolCast
 		{
 			biteAnswered = false;
 		}
+		else if (!wasBite)
+		{
+			// cranking counts from the moment the fish bites
+			ToolReel.Mark();
+		}
+		wasBite = bite;
 		bool pull = now > yankReady && now - castAt > 1f && pullFor > Deliberate;
+		// cranked the reel a full ReelCrankDegrees with nothing biting: reel the line in, like the button
+		if (state != FishingRod.BobberState.WaitingForBite)
+		{
+			hooked = false;
+		}
+		else if (bite)
+		{
+			hooked = true;
+		}
+		// also with a fish on: a crank outside the bite's zone presses like a mistimed button (the fish gets away),
+		// so the cranks have to be timed to the zone
+		bool cancelWindow = !bite && state == FishingRod.BobberState.WaitingForBite && now - answeredAt > 1f && now - castAt > 1f && now > yankReady && ToolReel.Held;
+		if (!cancelWindow)
+		{
+			crankFrom = ToolReel.Cranked;
+			if (bite || !ToolReel.Held)
+			{
+				crankWhy = ToolReel.Cranked;
+			}
+			else if (Mathf.Abs(ToolReel.Cranked - crankWhy) >= Plugin.ReelCrankDegrees.Value)
+			{
+				crankWhy = ToolReel.Cranked;
+				if (logs++ < 60)
+				{
+					Plugin.L.LogInfo("Cast: reel cranked with no bite, not reeled in: line " + state + ((now - answeredAt <= 1f) ? ", a bite was just answered" : "") + ((now - castAt <= 1f) ? ", just cast" : "") + ((now <= yankReady) ? ", just pressed" : ""));
+				}
+			}
+		}
+		else if (Mathf.Abs(ToolReel.Cranked - crankFrom) >= Plugin.ReelCrankDegrees.Value)
+		{
+			crankFrom = ToolReel.Cranked;
+			yankReady = now + 0.5f;
+			ToolSwing.PressUse();
+			VRInput.Haptic(c == rig.MainHand, 0.5f, 0.1f);
+			if (logs++ < 40)
+			{
+				Plugin.L.LogInfo("Cast: reel cranked with no bite - press (" + (hooked ? "outside the zone: the fish gets away" : "reel in / cancel") + ")");
+			}
+			return;
+		}
 		if (!bite && pull && state == FishingRod.BobberState.WaitingForBite && now - answeredAt > 1f)
 		{
 			// pulled up with no fish on the hook: reel the line in (the button does the same)
@@ -252,6 +310,19 @@ internal static class ToolCast
 			if (logs++ < 40)
 			{
 				Plugin.L.LogInfo("Cast: pulled up with no bite at " + speed.ToString("0.0") + " m/s - reel in (cancel)");
+			}
+			return;
+		}
+		if (bite && !biteAnswered && ToolReel.Held && ToolReel.SinceMark >= Plugin.ReelCrankDegrees.Value)
+		{
+			yankReady = now + 0.3f;
+			biteAnswered = true;
+			answeredAt = now;
+			ToolSwing.PressUse();
+			VRInput.Haptic(c == rig.MainHand, 0.9f, 0.1f);
+			if (logs++ < 40)
+			{
+				Plugin.L.LogInfo("Cast: reel cranked " + ToolReel.SinceMark.ToString("0") + " deg (" + (reeling ? "reeling round" : "fish bit") + ") - press");
 			}
 			return;
 		}
