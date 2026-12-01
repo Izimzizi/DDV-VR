@@ -908,7 +908,7 @@ internal static class HeldItem
 				// a hand drawn mirrored holds a mirrored tool, so the tool sits in it as the game holds it
 				MirrorHeld();
 			}
-			if (pinT.Count > 0 || carriedLine != null)
+			if (pinT.Count > 0 || carriedLine != null || carriedRod != null)
 			{
 				ApplyPins();
 			}

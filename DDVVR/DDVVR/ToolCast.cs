@@ -14,8 +14,9 @@ namespace DDVVR;
 //  - Yank: each time a fish bites (the prompt, also in every reeling round), a quick pull of the rod up (tip
 //    faster than YankSpeed, upwards) presses the button once. The same pull with no fish biting reels the line in
 //    (cancels), as the button does - but not in the follow-through of a cast or of a pull that answered a bite.
-//  - All motion is measured at a point fixed to your controller where the rod tip is: the game animates the rod
-//    itself (it bends and whips), which made casts and pulls fire on their own.
+//  - All motion is measured at a point fixed to your controller 40 cm along the rod: the game animates the rod
+//    itself (it bends and whips), which made casts and pulls fire on their own, and the far end of a long rod
+//    moves fast on a mere flick of the wrist. A motion counts only when it stays fast for 50 ms.
 // The button keeps working as before.
 internal static class ToolCast
 {
@@ -26,6 +27,15 @@ internal static class ToolCast
 	private static float cockedFor;
 
 	private static bool flung;
+
+	// how long the current back / forward / pull motion has been fast enough
+	private static float backFor;
+
+	private static float fwdFor;
+
+	private static float pullFor;
+
+	private const float Deliberate = 0.05f;
 
 	private static Transform tipController;
 
@@ -140,6 +150,9 @@ internal static class ToolCast
 		Transform head = rig.Head;
 		Quaternion toRoot = Quaternion.Inverse(rig.Root.rotation);
 		Vector3 tip = toRoot * (c.position + c.rotation * tipLocal - head.position);
+		// motion is measured 40 cm along the rod: a flick of the wrist moves the far end of a long rod fast, so it
+		// has to come from the arm
+		Vector3 arm = toRoot * (c.position + c.rotation * (tipLocal.normalized * 0.4f) - head.position);
 		Vector3 fwd = toRoot * head.forward;
 		fwd.y = 0f;
 		if (fwd.sqrMagnitude < 1e-4f)
@@ -152,12 +165,21 @@ internal static class ToolCast
 		if (!havePrev || dt <= 0f)
 		{
 			havePrev = true;
-			prevTip = tip;
+			prevTip = arm;
+			backFor = fwdFor = pullFor = 0f;
 			return;
 		}
-		Vector3 v = (tip - prevTip) / dt;
-		prevTip = tip;
+		Vector3 v = (arm - prevTip) / dt;
+		prevTip = arm;
 		float speed = v.magnitude;
+		Vector3 vflat = v;
+		vflat.y = 0f;
+		float vForward = Vector3.Dot(vflat, fwd);
+		// a deliberate move: fast enough for a little while (not one jittery frame)
+		backFor = (-vForward > 0.75f * Plugin.CastSpeed.Value) ? backFor + dt : 0f;
+		fwdFor = (vForward > Plugin.CastSpeed.Value) ? fwdFor + dt : 0f;
+		// a pull: up and / or back towards you
+		pullFor = (speed > Plugin.YankSpeed.Value && (v.y - vForward) > 0.8f * speed) ? pullFor + dt : 0f;
 		bool bite = minigame != null && !minigame.WasCollected && minigame.CurrentFishingState == FishingMiniGame.FishingState.FishBit;
 		bool reeling = minigame != null && !minigame.WasCollected && minigame.Gameplay != null && minigame.Gameplay.State == FishingMinigameGameplay.MinigameState.Active;
 		if (state == FishingRod.BobberState.None || state == FishingRod.BobberState.WaitingForThrow)
@@ -169,9 +191,7 @@ internal static class ToolCast
 			{
 				// a back swing: the tip swung back fast (in the last 0.4 s) and is now behind your head, not hanging
 				// down - just tilting the rod back doesn't start a cast
-				Vector3 vb = v;
-				vb.y = 0f;
-				if (-Vector3.Dot(vb, fwd) > 0.75f * Plugin.CastSpeed.Value)
+				if (backFor > Deliberate)
 				{
 					backSwingAt = now;
 				}
@@ -190,9 +210,6 @@ internal static class ToolCast
 			}
 			// fling forward (the tip coming forward fast, over or past your head): cast. The game cancels a cast let
 			// go too soon, so a fling before that is kept until the game is ready.
-			Vector3 vf = v;
-			vf.y = 0f;
-			float forward = Vector3.Dot(vf, fwd);
 			float minHold = 0.5f;
 			try
 			{
@@ -201,10 +218,10 @@ internal static class ToolCast
 			catch
 			{
 			}
-			if (forward > Plugin.CastSpeed.Value && behind < 0.15f)
+			if (fwdFor > Deliberate && behind < 0.15f)
 			{
 				flung = true;
-				flingSpeed = forward;
+				flingSpeed = vForward;
 			}
 			if (flung && now - holdStart >= minHold)
 			{
@@ -225,7 +242,7 @@ internal static class ToolCast
 		{
 			biteAnswered = false;
 		}
-		bool pull = now > yankReady && now - castAt > 1f && speed > Plugin.YankSpeed.Value && v.y > 0.5f * speed;
+		bool pull = now > yankReady && now - castAt > 1f && pullFor > Deliberate;
 		if (!bite && pull && state == FishingRod.BobberState.WaitingForBite && now - answeredAt > 1f)
 		{
 			// pulled up with no fish on the hook: reel the line in (the button does the same)
