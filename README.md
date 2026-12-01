@@ -65,7 +65,7 @@ cd DDVVR      && dotnet build -c Release -o build
   stick click), so the Steam Frame's d-pad, bumpers, View, Menu and right-hand X/Y never arrive. Steam Input
   still exposes the controllers as an XInput gamepad; SteamPad reads it (`XInputGetState`) and ORs the
   buttons listed in `[SteamPad] Buttons` into the mod's pad. `Mode = Auto` stops adding them if Rewired
-  turns out to read that pad itself (avoids double presses). View + Menu held 0.6 s opens the VR settings.
+  turns out to read that pad itself (avoids double presses). Both stick clicks open the VR settings; holding them re-centres.
 - `HeldItem.cs`: the hand-bone search retries every 2 s (it used to try once, sometimes before the
   character's body had loaded), and logs bone names containing "hand".
 - `VRRig.cs`: calls `MenuFallback.Tick()`.

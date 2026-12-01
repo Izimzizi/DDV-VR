@@ -601,10 +601,7 @@ internal class VRRig
 		}
 		UIPanel.Tick();
 		HandleTurning();
-		if (VRInput.IsPressed(VRControl.MainStickClick) && VRInput.IsPressed(VRControl.OffStickClick) && (VRInput.WasPressed(VRControl.MainStickClick) || VRInput.WasPressed(VRControl.OffStickClick)))
-		{
-			RequestRecenter();
-		}
+		// both stick clicks: SettingsMenu (click = menu, hold = re-centre)
 		EnsureEyes();
 		if (headListener != null && Ready && Time.unscaledTime > nextListenerScan)
 		{

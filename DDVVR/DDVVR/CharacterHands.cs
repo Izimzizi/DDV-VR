@@ -5,15 +5,18 @@ using UnityEngine;
 
 namespace DDVVR;
 
-// Test: first person with the character's own hands instead of the VR hand models ([Hands] CharacterHands).
-// The body is hidden in first person (Body3P). The game's combined body mesh is locked, so a snapshot of it is
-// baked once (with both hands moved far away from the body, so nothing else is near them), and the vertices
-// whose nearest bone is a hand / finger bone become two hand meshes. Every frame they are posed from those
-// bones - so the game's finger animation (open hand, gripping a tool, holding a fish) shows - after HeldItem has
-// moved the hand bones to the controllers.
-// HeldItem puts each hand bone on a controller ([Hands] ToolsHand). A hand on the other side's controller (tools
-// in your right hand: the game holds them in the character's left) is drawn mirrored, like the VR hand models,
-// across the plane through its thumb-to-little-finger axis, so a fist still wraps the tool.
+// First person with the character's own hands instead of the VR hand models ([Hands] CharacterHands).
+// The body is hidden in first person (Body3P). The game's combined body mesh is locked (no skin weights to
+// read), so they are measured: a snapshot of the body is baked, then each hand / finger / forearm bone in turn
+// is moved 1 m (its children kept in place) and baked again - how far a vertex moved is its weight on that
+// bone. Vertices on a hand, plus a short piece of the forearm, become two hand meshes, skinned here on the
+// CPU from those weights (forearm weight rides on the hand), so the game's finger animation (open hand,
+// gripping a tool) shows with nothing stretched and nothing else (armour, clothes) picked up.
+// In play HeldItem puts the hand bones on the controllers ([Hands] ToolsHand) and the meshes follow the bones.
+// In the game's menus the skeleton is left alone and the meshes are drawn on the controllers instead.
+// A hand on the other side's controller (tools in your right hand: the game holds them in the character's
+// left) is drawn mirrored across the plane through its thumb-to-little-finger axis, so a fist still wraps
+// the tool.
 internal static class CharacterHands
 {
 	private sealed class HandMesh
@@ -24,17 +27,18 @@ internal static class CharacterHands
 
 		public Vector3 MirrorAxis;
 
-		public int[] VertBone;
+		// Inf influences per vertex: bone index, weight, and the vertex in that bone's space
+		public int[] InfBone;
 
-		public Vector3[] Pos;
+		public float[] InfW;
 
-		public Vector3[] Nor;
+		public Vector3[] InfPos;
 
-		public Vector4[] Tan;
+		public Vector3[] InfNor;
 
-		public Vector2[] Uv;
+		public Vector3[] InfTan;
 
-		public Color[] Col;
+		public float[] TanW;
 
 		public int[][] Tris;
 
@@ -53,9 +57,16 @@ internal static class CharacterHands
 		public bool Mirrored;
 
 		public int Triangles;
+
+		public int Count => OutPos.Length;
 	}
 
 	private const string ObjName = "DDVVR_CharacterHand";
+
+	private const int Inf = 4;
+
+	// how much forearm comes along with the hand (metres from the wrist)
+	private const float ForearmLength = 0.14f;
 
 	private static SkinnedMeshRenderer src;
 
@@ -75,7 +86,8 @@ internal static class CharacterHands
 
 	private static MaterialPropertyBlock block;
 
-	public static bool On
+	// In play: the hand bones are on the controllers (HeldItem).
+	private static bool Live
 	{
 		get
 		{
@@ -86,6 +98,21 @@ internal static class CharacterHands
 			return false;
 		}
 	}
+
+	// In the game's menus (first person view chosen): drawn on the controllers, the skeleton is left alone.
+	private static bool InMenu
+	{
+		get
+		{
+			if (Plugin.CharacterHands.Value && !failed && VRRig.Ready && Game.MenuContext && Plugin.ViewMode.Value == "FirstPerson" && Game.PlayerT != null && HeldItem.Hand != null)
+			{
+				return hands.Count > 0;
+			}
+			return false;
+		}
+	}
+
+	public static bool On => Live || InMenu;
 
 	public static bool IsOurs(Transform t)
 	{
@@ -105,9 +132,12 @@ internal static class CharacterHands
 				hooked = true;
 				VRRig.OnPoseUpdated += Pose;
 			}
-			if (!On)
+			if (!Live)
 			{
-				Show(false);
+				if (!InMenu)
+				{
+					Show(false);
+				}
 				return;
 			}
 			float now = Time.unscaledTime;
@@ -182,7 +212,8 @@ internal static class CharacterHands
 
 	private static void Pose()
 	{
-		if (!On || hands.Count == 0)
+		bool live = Live;
+		if ((!live && !InMenu) || hands.Count == 0 || !Alive())
 		{
 			Show(false);
 			return;
@@ -204,25 +235,60 @@ internal static class CharacterHands
 					h.Mirrored = mirror;
 					SetTriangles(h);
 				}
+				// in menus: carry the hand, as the game poses it, over to its controller
+				bool move = !live;
+				Matrix4x4 to = Matrix4x4.identity;
+				if (move)
+				{
+					Transform c = HeldItem.ControllerFor(h.Bone);
+					if (c == null)
+					{
+						h.Renderer.forceRenderingOff = true;
+						continue;
+					}
+					float[] o = HeldItem.HandOffset(h.Bone);
+					Matrix4x4 target = Matrix4x4.TRS(c.position + c.rotation * new Vector3(o[0], o[1], o[2]), c.rotation * Quaternion.Euler(o[3], o[4], o[5]), h.Bone.lossyScale);
+					to = target * h.Bone.worldToLocalMatrix;
+				}
 				Vector3 p = h.Bone.position;
 				Vector3 n = h.Bone.TransformDirection(h.MirrorAxis).normalized;
-				for (int v = 0; v < h.Pos.Length; v++)
+				int count = h.Count;
+				for (int v = 0; v < count; v++)
 				{
-					Matrix4x4 m = boneMats[h.VertBone[v]];
-					Vector3 w = m.MultiplyPoint3x4(h.Pos[v]);
-					Vector3 nn = m.MultiplyVector(h.Nor[v]);
-					Vector4 t4 = h.Tan[v];
-					Vector3 t = m.MultiplyVector(new Vector3(t4.x, t4.y, t4.z));
+					Vector3 w = Vector3.zero;
+					Vector3 nn = Vector3.zero;
+					Vector3 t = Vector3.zero;
+					int k0 = v * Inf;
+					for (int k = k0; k < k0 + Inf; k++)
+					{
+						float wt = h.InfW[k];
+						if (wt <= 0f)
+						{
+							break;
+						}
+						Matrix4x4 m = boneMats[h.InfBone[k]];
+						w += wt * m.MultiplyPoint3x4(h.InfPos[k]);
+						nn += wt * m.MultiplyVector(h.InfNor[k]);
+						t += wt * m.MultiplyVector(h.InfTan[k]);
+					}
+					float tw = h.TanW[v];
 					if (mirror)
 					{
 						w -= 2f * Vector3.Dot(w - p, n) * n;
 						nn -= 2f * Vector3.Dot(nn, n) * n;
 						t -= 2f * Vector3.Dot(t, n) * n;
-						t4.w = 0f - t4.w;
+						tw = 0f - tw;
+					}
+					if (move)
+					{
+						w = to.MultiplyPoint3x4(w);
+						nn = to.MultiplyVector(nn);
+						t = to.MultiplyVector(t);
 					}
 					h.OutPos[v] = w;
 					h.OutNor[v] = nn.normalized;
-					h.OutTan[v] = new Vector4(t.x, t.y, t.z, t4.w);
+					t.Normalize();
+					h.OutTan[v] = new Vector4(t.x, t.y, t.z, tw);
 				}
 				h.Mesh.vertices = h.OutPos;
 				h.Mesh.normals = h.OutNor;
@@ -257,7 +323,7 @@ internal static class CharacterHands
 		}
 	}
 
-	// ---------- building the hand meshes from a snapshot of the body ----------
+	// ---------- building the hand meshes ----------
 
 	private static SkinnedMeshRenderer FindBody(Transform playerT)
 	{
@@ -279,7 +345,7 @@ internal static class CharacterHands
 			{
 				foreach (Transform b in bs)
 				{
-					if (b != null && IsHandBone(b.name))
+					if (b != null && b.name.ToLowerInvariant().Contains("finger"))
 					{
 						hand++;
 					}
@@ -292,16 +358,6 @@ internal static class CharacterHands
 			}
 		}
 		return best;
-	}
-
-	private static bool IsHandBone(string name)
-	{
-		string n = name.ToLowerInvariant();
-		if (n.Contains("finger"))
-		{
-			return true;
-		}
-		return IsHandRoot(n);
 	}
 
 	private static bool IsHandRoot(string lower)
@@ -339,13 +395,11 @@ internal static class CharacterHands
 		int nb = bs.Length;
 		bones = new Transform[nb];
 		boneMats = new Matrix4x4[nb];
-		bool[] handBone = new bool[nb];
 		List<Transform> roots = new List<Transform>();
 		for (int i = 0; i < nb; i++)
 		{
 			bones[i] = bs[i];
-			handBone[i] = bones[i] != null && IsHandBone(bones[i].name);
-			if (handBone[i] && IsHandRoot(bones[i].name.ToLowerInvariant()))
+			if (bones[i] != null && IsHandRoot(bones[i].name.ToLowerInvariant()))
 			{
 				roots.Add(bones[i]);
 			}
@@ -356,81 +410,95 @@ internal static class CharacterHands
 			Plugin.L.LogWarning("Character hands: no hand bones in " + src.name + " - switched off");
 			return;
 		}
-		// Move the hands 3 m above the body for the snapshot, so only the hands themselves are near the hand
-		// bones (not the clothes / armour they touched), and put them back right after.
-		Transform root = src.rootBone != null ? src.rootBone : src.transform;
-		Vector3[] savedP = new Vector3[roots.Count];
-		Quaternion[] savedR = new Quaternion[roots.Count];
+		// Which hand each bone belongs to (-1 = none), and whether it is a forearm bone of that side.
+		int[] side = new int[nb];
+		bool[] fore = new bool[nb];
+		List<int> measure = new List<int>();
+		for (int i = 0; i < nb; i++)
+		{
+			side[i] = -1;
+			Transform b = bones[i];
+			if (b == null)
+			{
+				continue;
+			}
+			for (int r = 0; r < roots.Count; r++)
+			{
+				if (b.Pointer == roots[r].Pointer || b.IsChildOf(roots[r]))
+				{
+					side[i] = r;
+					break;
+				}
+			}
+			if (side[i] < 0 && b.name.ToLowerInvariant().Contains("fore"))
+			{
+				bool left = IsLeftName(b.name);
+				for (int r = 0; r < roots.Count; r++)
+				{
+					if (IsLeftName(roots[r].name) == left)
+					{
+						side[i] = r;
+						fore[i] = true;
+						break;
+					}
+				}
+			}
+			if (side[i] >= 0)
+			{
+				measure.Add(i);
+			}
+		}
+		Transform rt = src.transform;
+		Vector3 rp = rt.position;
+		Quaternion rq = rt.rotation;
 		Mesh baked = new Mesh();
-		Vector3[] segA = new Vector3[nb];
-		Vector3[] segB = new Vector3[nb];
-		Matrix4x4[] worldToBone = new Matrix4x4[nb];
-		Vector3[] axisLocal = new Vector3[roots.Count];
-		for (int r = 0; r < roots.Count; r++)
-		{
-			savedP[r] = roots[r].position;
-			savedR[r] = roots[r].rotation;
-		}
-		try
-		{
-			for (int r = 0; r < roots.Count; r++)
-			{
-				roots[r].position = root.position + Vector3.up * 3f + root.right * (IsLeftName(roots[r].name) ? -0.6f : 0.6f);
-			}
-			src.BakeMesh(baked, true);
-			Segments(segA, segB);
-			for (int i = 0; i < nb; i++)
-			{
-				worldToBone[i] = (bones[i] != null) ? bones[i].worldToLocalMatrix : Matrix4x4.identity;
-			}
-			for (int r = 0; r < roots.Count; r++)
-			{
-				axisLocal[r] = MirrorAxis(roots[r]);
-			}
-		}
-		catch (Exception ex)
-		{
-			Plugin.L.LogWarning("Character hands: baking failed: " + ex.Message);
-		}
-		finally
-		{
-			for (int r = 0; r < roots.Count; r++)
-			{
-				roots[r].SetPositionAndRotation(savedP[r], savedR[r]);
-			}
-		}
+		src.BakeMesh(baked, true);
 		Il2CppStructArray<Vector3> bv = baked.vertices;
 		if (bv == null || bv.Length == 0)
 		{
 			failed = true;
+			UnityEngine.Object.Destroy(baked);
 			Plugin.L.LogWarning("Character hands: the body snapshot is empty - switched off");
 			LogCandidates();
 			return;
 		}
-		// baked vertices are in the renderer's space with its scale applied: world = position + rotation * v
-		Transform rt = src.transform;
-		Vector3 rp = rt.position;
-		Quaternion rq = rt.rotation;
 		int nv = bv.Length;
-		int[] owner = new int[nv];
+		// candidates: vertices within 40 cm of a hand
+		List<int> cand = new List<int>();
 		Vector3[] world = new Vector3[nv];
 		for (int v = 0; v < nv; v++)
 		{
 			Vector3 w = rp + rq * bv[v];
 			world[v] = w;
-			int best = -1;
-			float bestD = float.MaxValue;
-			for (int i = 0; i < nb; i++)
+			foreach (Transform r in roots)
 			{
-				float d = SegDist(w, segA[i], segB[i]);
-				if (d < bestD)
+				if ((w - r.position).sqrMagnitude < 0.16f)
 				{
-					bestD = d;
-					best = i;
+					cand.Add(v);
+					break;
 				}
 			}
-			// a hand vertex: its nearest bone is a hand / finger bone, and it is close to it (0.25 m)
-			owner[v] = (best >= 0 && handBone[best] && bestD < 0.0625f) ? best : (-1);
+		}
+		Matrix4x4[] worldToBone = new Matrix4x4[nb];
+		for (int i = 0; i < nb; i++)
+		{
+			worldToBone[i] = (bones[i] != null) ? bones[i].worldToLocalMatrix : Matrix4x4.identity;
+		}
+		Vector3[] axisLocal = new Vector3[roots.Count];
+		Vector3[] rootPos = new Vector3[roots.Count];
+		int[] rootIdx = new int[roots.Count];
+		for (int r = 0; r < roots.Count; r++)
+		{
+			axisLocal[r] = MirrorAxis(roots[r]);
+			rootPos[r] = roots[r].position;
+			rootIdx[r] = Array.IndexOf(bones, roots[r]);
+		}
+		// weights[c, j] = weight of candidate c on measured bone j
+		int nc = cand.Count;
+		float[,] weights = new float[nc, measure.Count];
+		for (int j = 0; j < measure.Count; j++)
+		{
+			MeasureBone(bones[measure[j]], cand, world, rq, weights, j);
 		}
 		Il2CppStructArray<Vector3> bn = baked.normals;
 		Il2CppStructArray<Vector4> bt = baked.tangents;
@@ -442,19 +510,113 @@ internal static class CharacterHands
 		{
 			subTris[s] = baked.GetTriangles(s);
 		}
+		// Each candidate: which hand it belongs to and its influences (forearm and anything else -> the hand).
+		int[] vSide = new int[nv];
+		for (int v = 0; v < nv; v++)
+		{
+			vSide[v] = -1;
+		}
+		List<KeyValuePair<int, float>>[] infl = new List<KeyValuePair<int, float>>[nv];
+		for (int c = 0; c < nc; c++)
+		{
+			int v = cand[c];
+			float[] hand = new float[roots.Count];
+			float[] arm = new float[roots.Count];
+			for (int j = 0; j < measure.Count; j++)
+			{
+				float wt = weights[c, j];
+				if (wt < 0.01f)
+				{
+					continue;
+				}
+				int i = measure[j];
+				if (fore[i])
+				{
+					arm[side[i]] += wt;
+				}
+				else
+				{
+					hand[side[i]] += wt;
+				}
+			}
+			int best = -1;
+			float bestW = 0f;
+			for (int r = 0; r < roots.Count; r++)
+			{
+				float sum = hand[r] + arm[r];
+				if (sum > bestW)
+				{
+					bestW = sum;
+					best = r;
+				}
+			}
+			if (best < 0 || rootIdx[best] < 0)
+			{
+				continue;
+			}
+			bool onHand = hand[best] >= 0.02f;
+			bool onArm = arm[best] >= 0.02f && (world[v] - rootPos[best]).magnitude < ForearmLength;
+			if (!onHand && !onArm)
+			{
+				continue;
+			}
+			List<KeyValuePair<int, float>> list = new List<KeyValuePair<int, float>>();
+			float handSum = 0f;
+			for (int j = 0; j < measure.Count; j++)
+			{
+				int i = measure[j];
+				float wt = weights[c, j];
+				if (wt >= 0.01f && !fore[i] && side[i] == best)
+				{
+					list.Add(new KeyValuePair<int, float>(i, wt));
+					handSum += wt;
+				}
+			}
+			// whatever is not on the hand / fingers (the forearm piece) moves with the hand itself
+			float rest = Mathf.Max(0f, 1f - handSum);
+			if (rest > 0.001f)
+			{
+				int ri = rootIdx[best];
+				int at = list.FindIndex(e => e.Key == ri);
+				if (at >= 0)
+				{
+					list[at] = new KeyValuePair<int, float>(ri, list[at].Value + rest);
+				}
+				else
+				{
+					list.Add(new KeyValuePair<int, float>(ri, rest));
+				}
+			}
+			list.Sort((a, b) => b.Value.CompareTo(a.Value));
+			if (list.Count > Inf)
+			{
+				list.RemoveRange(Inf, list.Count - Inf);
+			}
+			float total = 0f;
+			foreach (KeyValuePair<int, float> e in list)
+			{
+				total += e.Value;
+			}
+			for (int e = 0; e < list.Count; e++)
+			{
+				list[e] = new KeyValuePair<int, float>(list[e].Key, list[e].Value / total);
+			}
+			vSide[v] = best;
+			infl[v] = list;
+		}
 		List<string> report = new List<string>();
 		for (int r = 0; r < roots.Count; r++)
 		{
-			HandMesh h = MakeHand(roots[r], axisLocal[r], owner, world, bn, bt, buv, bc, subTris, worldToBone, rq, nv);
+			HandMesh h = MakeHand(r, roots[r], axisLocal[r], vSide, infl, world, bn, bt, buv, bc, subTris, worldToBone, rq, nv);
 			if (h != null)
 			{
 				hands.Add(h);
-				report.Add(roots[r].name + ": " + h.Pos.Length + " vertices, " + h.Triangles + " triangles");
+				report.Add(roots[r].name + ": " + h.Count + " vertices, " + h.Triangles + " triangles");
 			}
 		}
 		UnityEngine.Object.Destroy(baked);
 		builtFrom = mesh.Pointer;
-		Plugin.L.LogInfo("Character hands from a snapshot of " + Util.Path(src.transform) + " (" + nv + " vertices): " + string.Join("; ", report));
+		Plugin.L.LogInfo("Character hands from " + Util.Path(src.transform) + " (" + nv + " vertices, " + measure.Count + " bones measured): " + string.Join("; ", report));
 		if (hands.Count == 0)
 		{
 			failed = true;
@@ -463,46 +625,67 @@ internal static class CharacterHands
 		}
 	}
 
-	private static HandMesh MakeHand(Transform handRoot, Vector3 axis, int[] owner, Vector3[] world, Il2CppStructArray<Vector3> bn, Il2CppStructArray<Vector4> bt, Il2CppStructArray<Vector2> buv, Il2CppStructArray<Color> bc, Il2CppStructArray<int>[] subTris, Matrix4x4[] worldToBone, Quaternion rq, int nv)
+	// Moves one bone 1 m up (its children stay where they are), bakes, and reads how far each candidate moved
+	// with it: with linear skinning that distance is the vertex's weight on the bone.
+	private static void MeasureBone(Transform b, List<int> cand, Vector3[] world, Quaternion rq, float[,] weights, int j)
+	{
+		int cc = b.childCount;
+		Transform[] kids = new Transform[cc];
+		Vector3[] kp = new Vector3[cc];
+		Quaternion[] kr = new Quaternion[cc];
+		for (int c = 0; c < cc; c++)
+		{
+			kids[c] = b.GetChild(c);
+			kp[c] = kids[c].position;
+			kr[c] = kids[c].rotation;
+		}
+		Vector3 saved = b.position;
+		Mesh moved = new Mesh();
+		try
+		{
+			b.position = saved + Vector3.up;
+			for (int c = 0; c < cc; c++)
+			{
+				kids[c].SetPositionAndRotation(kp[c], kr[c]);
+			}
+			src.BakeMesh(moved, true);
+		}
+		finally
+		{
+			b.position = saved;
+			for (int c = 0; c < cc; c++)
+			{
+				kids[c].SetPositionAndRotation(kp[c], kr[c]);
+			}
+		}
+		Il2CppStructArray<Vector3> mv = moved.vertices;
+		if (mv != null && mv.Length == world.Length)
+		{
+			Vector3 rp = src.transform.position;
+			for (int c = 0; c < cand.Count; c++)
+			{
+				int v = cand[c];
+				Vector3 w = rp + rq * mv[v];
+				weights[c, j] = Mathf.Clamp01(w.y - world[v].y);
+			}
+		}
+		UnityEngine.Object.Destroy(moved);
+	}
+
+	private static HandMesh MakeHand(int r, Transform handRoot, Vector3 axis, int[] vSide, List<KeyValuePair<int, float>>[] infl, Vector3[] world, Il2CppStructArray<Vector3> bn, Il2CppStructArray<Vector4> bt, Il2CppStructArray<Vector2> buv, Il2CppStructArray<Color> bc, Il2CppStructArray<int>[] subTris, Matrix4x4[] worldToBone, Quaternion rq, int nv)
 	{
 		int[] remap = new int[nv];
-		List<int> vb = new List<int>();
-		List<Vector3> pos = new List<Vector3>();
-		List<Vector3> nor = new List<Vector3>();
-		List<Vector4> tan = new List<Vector4>();
-		List<Vector2> uv = new List<Vector2>();
-		List<Color> col = new List<Color>();
-		bool hasN = bn != null && bn.Length == nv;
-		bool hasT = bt != null && bt.Length == nv;
-		bool hasUv = buv != null && buv.Length == nv;
-		bool hasC = bc != null && bc.Length == nv;
+		List<int> verts = new List<int>();
 		for (int v = 0; v < nv; v++)
 		{
 			remap[v] = -1;
-			int o = owner[v];
-			if (o < 0 || (bones[o].Pointer != handRoot.Pointer && !bones[o].IsChildOf(handRoot)))
+			if (vSide[v] == r)
 			{
-				continue;
+				remap[v] = verts.Count;
+				verts.Add(v);
 			}
-			remap[v] = pos.Count;
-			vb.Add(o);
-			Matrix4x4 m = worldToBone[o];
-			pos.Add(m.MultiplyPoint3x4(world[v]));
-			nor.Add(hasN ? m.MultiplyVector(rq * bn[v]) : Vector3.up);
-			if (hasT)
-			{
-				Vector4 t4 = bt[v];
-				Vector3 t = m.MultiplyVector(rq * new Vector3(t4.x, t4.y, t4.z));
-				tan.Add(new Vector4(t.x, t.y, t.z, t4.w));
-			}
-			else
-			{
-				tan.Add(new Vector4(1f, 0f, 0f, 1f));
-			}
-			uv.Add(hasUv ? buv[v] : Vector2.zero);
-			col.Add(hasC ? bc[v] : Color.white);
 		}
-		if (pos.Count == 0)
+		if (verts.Count == 0)
 		{
 			return null;
 		}
@@ -531,32 +714,61 @@ internal static class CharacterHands
 		{
 			return null;
 		}
+		bool hasN = bn != null && bn.Length == nv;
+		bool hasT = bt != null && bt.Length == nv;
+		bool hasUv = buv != null && buv.Length == nv;
+		bool hasC = bc != null && bc.Length == nv;
+		int n = verts.Count;
 		HandMesh h = new HandMesh
 		{
 			Bone = handRoot,
 			LeftBone = IsLeftName(handRoot.name),
 			MirrorAxis = axis,
-			VertBone = vb.ToArray(),
-			Pos = pos.ToArray(),
-			Nor = nor.ToArray(),
-			Tan = tan.ToArray(),
-			Uv = uv.ToArray(),
-			Col = col.ToArray(),
+			InfBone = new int[n * Inf],
+			InfW = new float[n * Inf],
+			InfPos = new Vector3[n * Inf],
+			InfNor = new Vector3[n * Inf],
+			InfTan = new Vector3[n * Inf],
+			TanW = new float[n],
 			Tris = tris,
-			Triangles = count
+			Triangles = count,
+			OutPos = new Vector3[n],
+			OutNor = new Vector3[n],
+			OutTan = new Vector4[n]
 		};
-		h.OutPos = new Vector3[h.Pos.Length];
-		h.OutNor = new Vector3[h.Pos.Length];
-		h.OutTan = new Vector4[h.Pos.Length];
+		Vector2[] uv = new Vector2[n];
+		Color[] col = new Color[n];
+		for (int i = 0; i < n; i++)
+		{
+			int v = verts[i];
+			Vector3 wn = hasN ? (rq * bn[v]) : Vector3.up;
+			Vector4 t4 = hasT ? bt[v] : new Vector4(1f, 0f, 0f, 1f);
+			Vector3 wt = rq * new Vector3(t4.x, t4.y, t4.z);
+			h.TanW[i] = t4.w;
+			List<KeyValuePair<int, float>> list = infl[v];
+			for (int k = 0; k < list.Count; k++)
+			{
+				int at = i * Inf + k;
+				Matrix4x4 m = worldToBone[list[k].Key];
+				h.InfBone[at] = list[k].Key;
+				h.InfW[at] = list[k].Value;
+				h.InfPos[at] = m.MultiplyPoint3x4(world[v]);
+				h.InfNor[at] = m.MultiplyVector(wn);
+				h.InfTan[at] = m.MultiplyVector(wt);
+			}
+			h.OutPos[i] = world[v];
+			uv[i] = hasUv ? buv[v] : Vector2.zero;
+			col[i] = hasC ? bc[v] : Color.white;
+		}
 		h.Go = new GameObject(ObjName + (h.LeftBone ? "L" : "R"));
 		h.Go.layer = src.gameObject.layer;
 		h.Mesh = new Mesh();
 		h.Mesh.name = h.Go.name;
 		h.Mesh.MarkDynamic();
-		h.Mesh.indexFormat = (h.Pos.Length > 65000) ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
-		h.Mesh.vertices = h.Pos;
-		h.Mesh.uv = h.Uv;
-		h.Mesh.colors = h.Col;
+		h.Mesh.indexFormat = (n > 65000) ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16;
+		h.Mesh.vertices = h.OutPos;
+		h.Mesh.uv = uv;
+		h.Mesh.colors = col;
 		SetTriangles(h);
 		h.Go.AddComponent<MeshFilter>().sharedMesh = h.Mesh;
 		h.Renderer = h.Go.AddComponent<MeshRenderer>();
@@ -601,49 +813,6 @@ internal static class CharacterHands
 			}
 		}
 		return Vector3.forward;
-	}
-
-	// Each bone as a line segment from its joint to the middle of its child joints (a point if it has none).
-	private static void Segments(Vector3[] a, Vector3[] b)
-	{
-		HashSet<IntPtr> set = new HashSet<IntPtr>();
-		foreach (Transform t in bones)
-		{
-			if (t != null)
-			{
-				set.Add(t.Pointer);
-			}
-		}
-		for (int i = 0; i < bones.Length; i++)
-		{
-			Transform t = bones[i];
-			if (t == null)
-			{
-				a[i] = (b[i] = new Vector3(1e6f, 1e6f, 1e6f));
-				continue;
-			}
-			a[i] = t.position;
-			Vector3 sum = Vector3.zero;
-			int n = 0;
-			for (int c = 0; c < t.childCount; c++)
-			{
-				Transform ch = t.GetChild(c);
-				if (set.Contains(ch.Pointer))
-				{
-					sum += ch.position;
-					n++;
-				}
-			}
-			b[i] = (n > 0) ? (sum / n) : a[i];
-		}
-	}
-
-	private static float SegDist(Vector3 p, Vector3 a, Vector3 b)
-	{
-		Vector3 ab = b - a;
-		float len = ab.sqrMagnitude;
-		float t = (len > 1e-10f) ? Mathf.Clamp01(Vector3.Dot(p - a, ab) / len) : 0f;
-		return (p - (a + ab * t)).sqrMagnitude;
 	}
 
 	// If nothing works: which of the avatar's meshes could be read instead (for the next try)?

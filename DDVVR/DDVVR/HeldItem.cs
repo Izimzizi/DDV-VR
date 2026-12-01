@@ -114,7 +114,7 @@ internal static class HeldItem
 	{
 		get
 		{
-			if (VRRig.Ready && Plugin.WeaponInHand.Value && Game.FirstPerson)
+			if (VRRig.Ready && (Plugin.WeaponInHand.Value || Plugin.CharacterHands.Value) && Game.FirstPerson)
 			{
 				return Game.Driving;
 			}
@@ -192,30 +192,6 @@ internal static class HeldItem
 			return Defaults();
 		}
 		return value;
-	}
-
-	public static void Adjust(int idx, float delta)
-	{
-		LoadOffs();
-		string key = ((CurrentItem.Length > 0) ? CurrentItem : "default");
-		if (!offs.TryGetValue(key, out var value))
-		{
-			value = Defaults();
-			offs[key] = value;
-		}
-		value[idx] += delta;
-		if (idx >= 3)
-		{
-			if (value[idx] > 180f)
-			{
-				value[idx] -= 360f;
-			}
-			if (value[idx] <= -180f)
-			{
-				value[idx] += 360f;
-			}
-		}
-		Save();
 	}
 
 	// Stores an item's placement (from the calibration mode) in [Hands] HeldItemOffsets.

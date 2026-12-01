@@ -92,10 +92,6 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> SteamPadSticks;
 
-	internal static ConfigEntry<string> SteamPadSettingsCombo;
-
-	internal static ConfigEntry<float> SteamPadComboHold;
-
 	internal static ConfigEntry<bool> EyeFromHeadBone;
 
 	internal static ConfigEntry<bool> HideBodyInFirstPerson;
@@ -403,10 +399,8 @@ public class Plugin : BasePlugin
 		SteamPadMode = Config.Bind("SteamPad", "Mode", "Auto", "Extra buttons from Steam Input (Steam Frame: d-pad, bumpers, View, Menu, X/Y on the right controller), read as an XInput gamepad. Auto = use them unless the game already reads that gamepad itself. Always = always add them. Off = only the VR (OpenXR) buttons. Not used while the ViGEm virtual pad is on.");
 		SteamPadButtons = Config.Bind("SteamPad", "Buttons", "DpadUp,DpadDown,DpadLeft,DpadRight,LeftShoulder,RightShoulder,Start,Select,ButtonWest,ButtonNorth", "Gamepad buttons taken from the Steam pad (the rest come from the VR controllers with the mod's own handling). Names: DpadUp DpadDown DpadLeft DpadRight ButtonNorth(Y) ButtonEast(B) ButtonSouth(A) ButtonWest(X) LeftStickButton RightStickButton LeftShoulder RightShoulder Start(Menu) Select(View) LeftTrigger RightTrigger.");
 		SteamPadSticks = Config.Bind("SteamPad", "Sticks", false, "Also take the thumbsticks from the Steam pad (normally they come from the VR controllers, which keeps hand-relative walking and turning).");
-		SteamPadSettingsCombo = Config.Bind("SteamPad", "SettingsCombo", "Select+Start", "Pad buttons held together to open/close the VR settings menu (default View + Menu). Empty = off. The old Y + left stick click hold still works.");
-		SteamPadComboHold = Config.Bind("SteamPad", "SettingsComboHold", 0.6f, "Seconds the settings combo must be held.");
 		LooseToolReach = Config.Bind("Hands", "LooseToolReach", 1.2f, "Tools that are not on the hand bone (the fishing rod is on its own bone) follow your hand when the game's animation has them within this distance of the hand (metres, measured at the tool's grip). 0 = off.");
-		CharacterHands = Config.Bind("Hands", "CharacterHands", defaultValue: false, "Test - first person: your character's own hands (animated by the game: open, gripping tools) follow the controllers instead of the VR hand models.");
+		CharacterHands = Config.Bind("Hands", "CharacterHands", defaultValue: false, "First person: your character's own hands (animated by the game: open, gripping tools) follow the controllers instead of the VR hand models; held tools sit where the game puts them in the hand.");
 		ToolsHand = Config.Bind("Hands", "ToolsHand", "Right", new ConfigDescription("CharacterHands: which of your hands holds tools. The game holds them in the character's left hand: Left = each hand on its own controller; Right = the hands swap controllers and are drawn mirrored.", new AcceptableValueList<string>("Left", "Right")));
 		HandOffsets = Config.Bind("Hands", "HandOffsets", "", "CharacterHands: where each hand sits on a controller (hand>controller=px,py,pz metres, rx,ry,rz degrees; separated by ;). Set with \"Calibrate left / right hand\" in the VR settings menu. Empty = defaults.");
 		RodInHand = Config.Bind("Hands", "RodInHand", defaultValue: true, "The fishing rod stays in your hand while fishing (cast, wait, catch). Off = it follows the game's fishing animation like the other tools (ItemAnimDetach).");
