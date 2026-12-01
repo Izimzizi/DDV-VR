@@ -1497,8 +1497,9 @@ internal static class HeldItem
 
 	private static readonly List<Transform> headObjs = new List<Transform>();
 
-	// Roughly where the tool's head is, in the controller's space: as far from the hand again as the middle of
-	// the tool (the drawn parts, not effects or the cast circle). Null = nothing drawn.
+	// Where the tool's head is, in the controller's space: the far end of the tool from where the game holds it
+	// (the origin of the object it hangs from), along the tool's length - wherever on the shaft you hold it.
+	// Effects and the cast circle are left out. Null = nothing drawn.
 	internal static Vector3? ToolHeadLocal(Transform c)
 	{
 		if (hand == null)
@@ -1507,8 +1508,10 @@ internal static class HeldItem
 		}
 		CollectHeld(headObjs);
 		headObjs.AddRange(looseT);
-		bool any = false;
-		Bounds b = default(Bounds);
+		Vector3 origin = Vector3.zero;
+		Vector3 sum = Vector3.zero;
+		int count = 0;
+		headPts.Clear();
 		foreach (Transform t in headObjs)
 		{
 			if (t == null)
@@ -1521,28 +1524,45 @@ internal static class HeldItem
 				{
 					continue;
 				}
-				if (!any)
+				if (headPts.Count == 0)
 				{
-					b = r.bounds;
-					any = true;
+					origin = t.position;
 				}
-				else
+				Bounds lb = r.localBounds;
+				SkinnedMeshRenderer sk = r.TryCast<SkinnedMeshRenderer>();
+				Transform space = (sk != null && sk.rootBone != null) ? sk.rootBone : r.transform;
+				for (int k = 0; k < 8; k++)
 				{
-					b.Encapsulate(r.bounds);
+					Vector3 e = lb.extents;
+					Vector3 corner = lb.center + new Vector3((k & 1) != 0 ? e.x : -e.x, (k & 2) != 0 ? e.y : -e.y, (k & 4) != 0 ? e.z : -e.z);
+					Vector3 w = space.TransformPoint(corner);
+					headPts.Add(w);
+					sum += w;
+					count++;
 				}
 			}
 		}
-		if (!any)
+		if (count == 0)
 		{
 			return null;
 		}
-		Vector3 d = (b.center - c.position) * 2f;
-		if (d.magnitude > 1.2f)
+		Vector3 dir = sum / count - origin;
+		if (dir.sqrMagnitude < 1e-6f)
 		{
-			d = d.normalized * 1.2f;
+			return Quaternion.Inverse(c.rotation) * (sum / count - c.position);
 		}
-		return Quaternion.Inverse(c.rotation) * d;
+		dir.Normalize();
+		float far = 0f;
+		foreach (Vector3 w in headPts)
+		{
+			far = Mathf.Max(far, Vector3.Dot(w - origin, dir));
+		}
+		// a little in from the very end: the middle of the blade / the pick's head
+		Vector3 head = origin + dir * Mathf.Min(far * 0.9f, 1.5f);
+		return Quaternion.Inverse(c.rotation) * (head - c.position);
 	}
+
+	private static readonly List<Vector3> headPts = new List<Vector3>();
 
 	private static void TryGrab(VRRig rig, bool left, Vector3 hp, Quaternion hr)
 	{

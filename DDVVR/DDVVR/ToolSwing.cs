@@ -91,6 +91,7 @@ internal static class ToolSwing
 		}
 		P(typeof(Tool), "Use", nameof(UsePre), null);
 		P(typeof(GardeningShovel), "GetToolUseWorldPosition", null, nameof(ShovelPosPost));
+		P(typeof(Pickaxe), "MoveAvatarIntoPosition", nameof(PickaxeMovePre), null);
 	}
 
 	// The aim for a use happening now: the swing's contact point right after a swing, else where the tool points.
@@ -152,6 +153,41 @@ internal static class ToolSwing
 			{
 				Plugin.L.LogWarning("Aim: " + ex.Message);
 			}
+		}
+	}
+
+	// First person: the pickaxe doesn't walk you to its own distance from the rock when you are already within
+	// reach (it stepped you back, out of reach of your swing); further away it walks you there as in the game.
+	private static bool PickaxeMovePre(PlayerAvatar avatar, Collider collider, ref Il2CppSystem.Threading.Tasks.Task __result)
+	{
+		try
+		{
+			PlayerAvatar ply = Game.Ply;
+			if (!Game.FirstPerson || ply == null || avatar == null || avatar.Pointer != ply.Pointer || collider == null)
+			{
+				return true;
+			}
+			Vector3 me = avatar.transform.position;
+			Vector3 d = collider.ClosestPoint(me) - me;
+			d.y = 0f;
+			if (d.magnitude > 1.6f)
+			{
+				return true;
+			}
+			__result = Il2CppSystem.Threading.Tasks.Task.CompletedTask;
+			if (logs++ < 40)
+			{
+				Plugin.L.LogInfo("Aim: rock within reach (" + d.magnitude.ToString("0.00") + " m), mining from where you stand");
+			}
+			return false;
+		}
+		catch (Exception ex)
+		{
+			if (logs++ < 40)
+			{
+				Plugin.L.LogWarning("Aim: pickaxe move: " + ex.Message);
+			}
+			return true;
 		}
 	}
 

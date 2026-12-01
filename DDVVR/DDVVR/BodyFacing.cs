@@ -4,8 +4,9 @@ using UnityEngine;
 namespace DDVVR;
 
 // First person ([View] BodyFacesHead): the character's body faces where your headset faces, also when you walk
-// sideways or backwards. Only the drawn body (avatarFull) is turned; the character itself keeps the game's
-// facing, so walking is unchanged (turning the character itself stopped it when walking backwards). Not while
+// sideways or backwards. While walking only the drawn body (avatarFull) is turned and the character itself keeps
+// the game's facing (turning it stopped the walk when going backwards); standing still, the character itself
+// turns too, so the game highlights and targets what you look at. Not while
 // the character is busy (using a tool, talking, sitting, ...): the body eases back to the game's facing.
 internal static class BodyFacing
 {
@@ -18,6 +19,10 @@ internal static class BodyFacing
 	private static bool turned;
 
 	private static int logs;
+
+	private static Vector3 lastPos;
+
+	private static float stillFor;
 
 	public static void Tick()
 	{
@@ -44,10 +49,25 @@ internal static class BodyFacing
 			VRRig rig = VRRig.I;
 			bool on = Plugin.BodyFacesHead.Value && rig != null && rig.TrackingValid && Game.FirstPerson && Game.Driving && !Game.MenuContext && !Game.BuildMode && !Game.InCutscene && !HeldItem.PlayerBusy();
 			Quaternion want = bodyRest;
+			// standing still: the character itself turns to where you look, so the game highlights and uses
+			// what you look at (while walking it keeps the walking direction, or the walk would stop)
+			Vector3 moved = player.position - lastPos;
+			moved.y = 0f;
+			lastPos = player.position;
+			float dt = Mathf.Max(Time.unscaledDeltaTime, 1e-4f);
+			stillFor = (moved.magnitude / dt < 0.15f) ? stillFor + dt : 0f;
 			if (on)
 			{
 				Vector3 f = rig.Head.forward;
 				f.y = 0f;
+				if (f.sqrMagnitude > 0.01f && stillFor > 0.25f && Game.Ply != null)
+				{
+					Quaternion face = Quaternion.LookRotation(f.normalized, Vector3.up);
+					if (Quaternion.Angle(player.rotation, face) > 3f)
+					{
+						Game.Ply.ForceAvatarRotation(face);
+					}
+				}
 				if (f.sqrMagnitude > 0.01f)
 				{
 					// turn the body by the angle between the character's facing and your headset's (about the up axis)
