@@ -12,8 +12,8 @@ namespace DDVVR;
 // its weight on that bone. From that, two copies are drawn instead of the game's rod:
 //  - the rod without the reel: a skinned mesh on the game's own rod bones and bind poses with the measured
 //    weights, so it bends with the cast animation like the original (skinned by Unity, nothing per frame);
-//  - the reel alone (everything more than ReelCut off the rod's line in the model), on the handle, turned round
-//    its axle by ToolReel's crank. The axle is the reel's thinnest direction (a disc turns round its face).
+//  - the reel alone (the model's separate pieces that reach more than ReelCut off the rod's line), on the
+//    handle, turned round its axle by ToolReel's crank. The axle is square to the rod and to the reel's side.
 // The game's renderer stays enabled (it is only not drawn), so everything that looks at the rod still finds it.
 internal static class RodModel
 {
@@ -391,18 +391,99 @@ internal static class RodModel
 			return false;
 		}
 		Vector3 ax = (end - b0).normalized;
+		// The model's separate pieces: vertices joined by triangles (and across seams: the same place). The reel
+		// is every piece that reaches more than ReelCut off the rod's line without running along the rod - the
+		// whole piece, also where it touches the rod.
+		float[] perp = new float[nv];
+		float[] along = new float[nv];
+		int[] parent = new int[nv];
+		for (int v = 0; v < nv; v++)
+		{
+			Vector3 o = mPos[v] - b0;
+			along[v] = Vector3.Dot(o, ax);
+			perp[v] = (o - along[v] * ax).magnitude;
+			parent[v] = v;
+		}
+		int Find(int x)
+		{
+			while (parent[x] != x)
+			{
+				parent[x] = parent[parent[x]];
+				x = parent[x];
+			}
+			return x;
+		}
+		void Join(int a, int b)
+		{
+			a = Find(a);
+			b = Find(b);
+			if (a != b)
+			{
+				parent[a] = b;
+			}
+		}
+		for (int s = 0; s < subs; s++)
+		{
+			int[] st = subTris[s];
+			for (int t = 0; t + 2 < st.Length; t += 3)
+			{
+				Join(st[t], st[t + 1]);
+				Join(st[t + 1], st[t + 2]);
+			}
+		}
+		Dictionary<(int, int, int), int> samePlace = new Dictionary<(int, int, int), int>();
+		for (int v = 0; v < nv; v++)
+		{
+			Vector3 k = mPos[v] * 10000f;
+			(int, int, int) key = (Mathf.RoundToInt(k.x), Mathf.RoundToInt(k.y), Mathf.RoundToInt(k.z));
+			if (samePlace.TryGetValue(key, out int other))
+			{
+				Join(v, other);
+			}
+			else
+			{
+				samePlace[key] = v;
+			}
+		}
+		Dictionary<int, float> pOff = new Dictionary<int, float>();
+		Dictionary<int, float> pLo = new Dictionary<int, float>();
+		Dictionary<int, float> pHi = new Dictionary<int, float>();
+		Dictionary<int, int> pN = new Dictionary<int, int>();
+		for (int v = 0; v < nv; v++)
+		{
+			int r = Find(v);
+			if (!pN.ContainsKey(r))
+			{
+				pN[r] = 0;
+				pOff[r] = 0f;
+				pLo[r] = float.MaxValue;
+				pHi[r] = float.MinValue;
+			}
+			pN[r]++;
+			pOff[r] = Mathf.Max(pOff[r], perp[v]);
+			pLo[r] = Mathf.Min(pLo[r], along[v]);
+			pHi[r] = Mathf.Max(pHi[r], along[v]);
+		}
+		HashSet<int> reelPieces = new HashSet<int>();
+		foreach (int r in pN.Keys)
+		{
+			if (pOff[r] > ReelCut && pHi[r] - pLo[r] < 0.5f && pN[r] < nv / 2)
+			{
+				reelPieces.Add(r);
+			}
+		}
 		bool[] isReel = new bool[nv];
 		int reelCount = 0;
 		for (int v = 0; v < nv; v++)
 		{
-			Vector3 o = mPos[v] - b0;
-			o -= Vector3.Dot(o, ax) * ax;
-			if (o.magnitude > ReelCut)
+			// one piece for everything: just what is off the rod
+			isReel[v] = reelPieces.Count > 0 ? reelPieces.Contains(Find(v)) : perp[v] > ReelCut;
+			if (isReel[v])
 			{
-				isReel[v] = true;
 				reelCount++;
 			}
 		}
+		Log(sm.name + ": " + pN.Count + " pieces, " + reelPieces.Count + " of them the reel" + (reelPieces.Count == 0 ? " (none apart: cut at " + (ReelCut * 100f).ToString("0.0") + " cm off the rod)" : ""));
 		// the reel's triangles: all three corners on the reel
 		List<int>[] rodTris = new List<int>[subs];
 		List<int>[] reelTris = new List<int>[subs];
@@ -461,9 +542,29 @@ internal static class RodModel
 			mean += rq3[i];
 		}
 		mean /= nr;
-		reelCenter = (min + max) * 0.5f;
-		Axes(rq3, mean, out Vector3 e1, out Vector3 e2, out Vector3 e3);
+		// the axle runs square to the rod and to the side the reel sits on (a spool on the rod turns that way); the
+		// centre is the middle of the reel's box along those directions (the handle is on the rod's line)
+		Vector3 e1 = axisLocal.normalized;
+		Vector3 e2 = mean - Vector3.Dot(mean, e1) * e1;
+		if (e2.sqrMagnitude < 1e-8f)
+		{
+			e2 = Vector3.Cross(e1, Mathf.Abs(e1.x) < 0.9f ? Vector3.right : Vector3.up);
+		}
+		e2.Normalize();
+		Vector3 e3 = Vector3.Cross(e1, e2).normalized;
 		reelAxle = e3;
+		reelCenter = Vector3.zero;
+		foreach (Vector3 e in new Vector3[] { e1, e2, e3 })
+		{
+			float lo = float.MaxValue, hi = float.MinValue;
+			foreach (Vector3 q in rq3)
+			{
+				float d = Vector3.Dot(q, e);
+				lo = Mathf.Min(lo, d);
+				hi = Mathf.Max(hi, d);
+			}
+			reelCenter += (lo + hi) * 0.5f * e;
+		}
 		float s1 = Spread(rq3, reelCenter, e1), s2 = Spread(rq3, reelCenter, e2), s3 = Spread(rq3, reelCenter, e3);
 		// the rod copy: the game's bones, bind poses and materials, the measured weights, without the reel
 		copyMesh = new Mesh();
@@ -536,7 +637,7 @@ internal static class RodModel
 		reelR = sp.AddComponent<MeshRenderer>();
 		reelR.sharedMaterials = src.sharedMaterials;
 		Vector3 cW = handle.TransformPoint(reelCenter);
-		Log(sm.name + " (" + nv + " vertices, " + nb + " bones): reel " + reelCount + " vertices / " + nReelTris + " triangles (rod " + nRodTris + "), centre " + ((cW - handle.position).magnitude * 100f).ToString("0.0") + " cm from the handle, size " + (s1 * 200f).ToString("0.0") + " x " + (s2 * 200f).ToString("0.0") + " x " + (s3 * 200f).ToString("0.0") + " (axle) cm, axle " + reelAxle.ToString("F2") + " in the handle, rod axis " + axisLocal.normalized.ToString("F2"));
+		Log(sm.name + " (" + nv + " vertices, " + nb + " bones): reel " + reelCount + " vertices / " + nReelTris + " triangles (rod " + nRodTris + "), centre " + ((cW - handle.position).magnitude * 100f).ToString("0.0") + " cm from the handle, size " + (s1 * 200f).ToString("0.0") + " along the rod x " + (s2 * 200f).ToString("0.0") + " out x " + (s3 * 200f).ToString("0.0") + " along the axle cm, axle " + reelAxle.ToString("F2") + " in the handle, rod axis " + axisLocal.normalized.ToString("F2"));
 		return true;
 	}
 
@@ -552,46 +653,6 @@ internal static class RodModel
 		}
 		float sc = builtHandle != null ? builtHandle.TransformVector(dir).magnitude : 1f;
 		return (hi - lo) * 0.5f * sc;
-	}
-
-	// principal axes of the points: e1 widest, e3 thinnest
-	private static void Axes(Vector3[] pts, Vector3 mean, out Vector3 e1, out Vector3 e2, out Vector3 e3)
-	{
-		float xx = 0, xy = 0, xz = 0, yy = 0, yz = 0, zz = 0;
-		foreach (Vector3 p in pts)
-		{
-			Vector3 d = p - mean;
-			xx += d.x * d.x;
-			xy += d.x * d.y;
-			xz += d.x * d.z;
-			yy += d.y * d.y;
-			yz += d.y * d.z;
-			zz += d.z * d.z;
-		}
-		Vector3 Mul(Vector3 v) => new Vector3(xx * v.x + xy * v.y + xz * v.z, xy * v.x + yy * v.y + yz * v.z, xz * v.x + yz * v.y + zz * v.z);
-		e1 = new Vector3(0.577f, 0.577f, 0.577f);
-		for (int i = 0; i < 50; i++)
-		{
-			Vector3 n = Mul(e1);
-			if (n.sqrMagnitude < 1e-20f)
-			{
-				break;
-			}
-			e1 = n.normalized;
-		}
-		Vector3 a = e1;
-		e2 = Vector3.Cross(a, Mathf.Abs(a.x) < 0.9f ? Vector3.right : Vector3.up).normalized;
-		for (int i = 0; i < 50; i++)
-		{
-			Vector3 n = Mul(e2);
-			n -= Vector3.Dot(n, a) * a;
-			if (n.sqrMagnitude < 1e-20f)
-			{
-				break;
-			}
-			e2 = n.normalized;
-		}
-		e3 = Vector3.Cross(e1, e2).normalized;
 	}
 
 	// Moves one bone 1 m up (its children stay where they are), bakes, and reads how far each vertex moved with
