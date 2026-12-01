@@ -54,6 +54,7 @@ Copy-Item (Join-Path $root 'LICENSES README.txt') $stage
 Copy-Item (Join-Path $root 'licenses') (Join-Path $stage 'licenses') -Recurse
 Copy-Item (Join-Path $root 'tools\INSTALL.txt') $stage
 Copy-Item (Join-Path $root 'FRAME_LAYOUT.md') $stage
+Copy-Item (Join-Path $root 'CHANGELOG.md') $stage
 
 # never ship a personal mod config: ddv.vr.cfg is created with the defaults on the first start
 $cfg = Join-Path $stage 'BepInEx\config\ddv.vr.cfg'
@@ -73,3 +74,12 @@ $z.Dispose()
 
 $size = [math]::Round((Get-Item $zip).Length / 1MB, 1)
 Write-Host "Done: $zip ($size MB)"
+
+# 4. release notes for `gh release create --notes-file`, from this version's CHANGELOG.md section
+$notes = Join-Path $root "dist\DDV-VR-v$Version-notes.md"
+if (Test-Path $notes) { Remove-Item $notes }
+if (Select-String -Path (Join-Path $root 'CHANGELOG.md') -Pattern "^## \[$([regex]::Escape($Version))\]" -Quiet) {
+    & (Join-Path $PSScriptRoot 'changelog.ps1') -Notes -Version $Version -OutFile $notes
+} else {
+    Write-Warning "CHANGELOG.md has no section for $Version yet, so no release notes were written. Fine for a test build; for a release run tools/changelog.ps1 -Release first."
+}

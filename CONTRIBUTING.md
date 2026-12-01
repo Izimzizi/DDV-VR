@@ -95,8 +95,24 @@ releasable and protected, nobody pushes to it directly, and every change lands t
    no prefixes (`fishing-rod-follows-hand`, `frame-haptics`, `inventory-cutoff-first-person`,
    `version-0.2.1`). Keep it short-lived and delete it once merged.
 2. Keep a PR to one topic. Short imperative commit subjects ("Carry the fishing rod with the hand").
-3. Fill in the PR template, including what you tested in game.
-4. CI must pass. The maintainer builds and tests in game before merging.
+3. Add a line to `CHANGELOG.md` under `## [Unreleased]` (see [Changelog](#changelog)).
+4. Fill in the PR template, including what you tested in game.
+5. CI must pass. The maintainer builds and tests in game before merging.
+
+## Changelog
+
+[`CHANGELOG.md`](CHANGELOG.md) records every change that reaches `main`, in
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) style. It ships in the release zip and the GitHub release
+notes are taken from it, so a release contains exactly what is listed there.
+
+- **Every PR adds its own entry** under `## [Unreleased]`, in the right group: `Added`, `Changed`, `Fixed`,
+  `Removed` (create the `###` heading if it isn't there yet). Write for players, not for developers: what changed in
+  game, and the new `ddv.vr.cfg` setting with its default, if any. End the line with the PR number, e.g. `(#12)`.
+- A PR that changes `DDVVR/` without touching `CHANGELOG.md` fails CI (`tools/check.ps1 -Base origin/main`).
+  If the change has nothing user-facing (refactoring, logging, comments), add the **`no-changelog`** label to the
+  PR instead; CI re-runs when the label is added. Locally: `tools/check.ps1 -Base origin/main -SkipChangelog`.
+- Fixing a PR that was merged in the same release cycle? Update its existing entry instead of adding a second one.
+- Never edit a released version's section, except for typos.
 
 ## Versioning
 
@@ -113,7 +129,9 @@ The version is set in one place, `Version` in `DDVVR/DDVVR/Plugin.cs`; the BepIn
 
 `.github/workflows/ci.yml` runs `tools/check.ps1` on every push and PR: no binaries tracked, licence and package
 files present, `Plugin.Version` is `major.minor.patch` and used by the BepInEx attribute, PowerShell scripts clean;
-on PRs also `reference/` untouched and no whitespace errors in the diff.
+`CHANGELOG.md` has an Unreleased section and its newest version is `Plugin.Version`; on PRs also `reference/`
+untouched, no whitespace errors in the diff, and a `CHANGELOG.md` entry when `DDVVR/` changed (unless the PR has
+the `no-changelog` label).
 
 CI can't compile the mod: that needs the game's interop assemblies, which can't be redistributed. The
 maintainer builds and tests every change locally before merging.
@@ -123,9 +141,15 @@ maintainer builds and tests every change locally before merging.
 Releases are made by hand, from the maintainer's PC (the zip needs BepInEx and `OpenXR.dll` from a game
 install):
 
-1. Set `Version` in `Plugin.cs`, update `README.md`, commit.
-2. Build the zip: `powershell -File tools/package.ps1` → `dist\DDV-VR-v<version>.zip`.
+1. On a `version-<version>` branch from the latest `main`: set `Version` in `Plugin.cs`, then run
+   `powershell -File tools/changelog.ps1 -Release`. It moves everything under `## [Unreleased]` into a new
+   `## [<version>] - <today>` section and updates the compare links. Check that the section lists every PR merged
+   since the last release (`gh pr list --state merged --search "merged:>=<last release date>"`), tidy the wording,
+   update `README.md`, commit.
+2. Build the zip: `powershell -File tools/package.ps1` → `dist\DDV-VR-v<version>.zip` (with `CHANGELOG.md` in
+   it) and `dist\DDV-VR-v<version>-notes.md` (the release notes: that version's changelog section plus install,
+   bug report and licence lines).
 3. Test **that zip** on a fresh game folder (don't rebuild after testing; the release must be the tested zip).
-4. Push, then create a draft release with the tested zip:
-   `gh release create v<version> dist\DDV-VR-v<version>.zip --draft --generate-notes --title "DDV-VR v<version>"`
-5. Edit the notes on GitHub, then publish the draft.
+4. Push, merge the version PR, then create a draft release with the tested zip and the notes:
+   `gh release create v<version> dist\DDV-VR-v<version>.zip --draft --notes-file dist\DDV-VR-v<version>-notes.md --title "DDV-VR v<version>"`
+5. Add known problems to the notes on GitHub if needed, then publish the draft.
