@@ -1604,30 +1604,49 @@ internal static class HeldItem
 
 	// ---------- the fishing rod in the right hand, mirrored ----------
 	// The game holds the rod in the character's left hand, reel on that hand's side. Grabbed with the right
-	// controller it is mirrored across the controller's up-forward plane, so the reel is on the right side for
-	// that hand too (the rod still points where it did).
+	// controller it is mirrored across a plane along the rod (upright for the controller), so the reel is on the
+	// right side for that hand too: the rod itself stays where it was grabbed.
 	private static void MirrorRodOnRight(Transform c)
 	{
 		if (c == null)
 		{
 			return;
 		}
-		bool rod = false;
+		FishingRod rod = null;
+		Transform handle = null;
 		foreach (GrabRel g in grabRel.Values)
 		{
 			// what is grabbed is the rod's visual (bn_rod_01), under the object with the FishingRod
-			if (g.T != null && !g.T.WasCollected && (g.T.GetComponentInParent<FishingRod>() != null || g.T.GetComponentInChildren<FishingRod>(true) != null))
+			if (g.T != null && !g.T.WasCollected)
 			{
-				rod = true;
-				break;
+				rod = g.T.GetComponentInParent<FishingRod>() ?? g.T.GetComponentInChildren<FishingRod>(true);
+				if (rod != null)
+				{
+					handle = g.T;
+					break;
+				}
 			}
 		}
-		if (!rod)
+		Transform tip = rod != null ? rod.fishingLineAttachStart : null;
+		if (rod == null || tip == null || !tip.IsChildOf(handle))
 		{
 			return;
 		}
-		Vector3 p = c.position;
-		Vector3 n = c.right;
+		// the mirror plane runs along the rod (through its handle and tip), upright for the controller: the rod stays
+		// where you grabbed it and only the reel changes side
+		Vector3 p = handle.position;
+		Vector3 a = tip.position - p;
+		if (a.sqrMagnitude < 1e-4f)
+		{
+			return;
+		}
+		a.Normalize();
+		Vector3 n = c.right - Vector3.Dot(c.right, a) * a;
+		if (n.sqrMagnitude < 1e-4f)
+		{
+			n = c.up - Vector3.Dot(c.up, a) * a;
+		}
+		n.Normalize();
 		foreach (GrabRel g in grabRel.Values)
 		{
 			Transform t = g.T;
