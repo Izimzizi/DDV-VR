@@ -6,7 +6,7 @@ namespace DDVVR;
 // Physical use of the watering can ([Hands] PhysicalPour, first person): tilt the can so its spout is below the
 // middle of the can and it waters, like pressing the use-tool button, aimed at the ground under the spout (the
 // character turns there, and steps closer for a far spot). Keep it tilted to keep watering. The button keeps
-// working, aimed under the spout too. Not instant yet: the game still plays its watering animation first.
+// working, aimed under the spout too. Watering is instant: the game's can doesn't wait for its animation.
 // (Patching the game's animation event dispatcher - WaitForEvent / DispatchAnimationEvent - to give its event
 // early broke equipping tools and then crashed the game: don't.)
 internal static class ToolPour
