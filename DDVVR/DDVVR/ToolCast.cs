@@ -58,6 +58,8 @@ internal static class ToolCast
 	// the reel's turn when cranking with nothing biting began
 	private static float crankFrom;
 
+	private static float crankWhy;
+
 	private static float flingSpeed;
 
 	// when the last cast was let go: the follow-through is not a pull
@@ -261,6 +263,18 @@ internal static class ToolCast
 		if (!cancelWindow)
 		{
 			crankFrom = ToolReel.Cranked;
+			if (bite || !ToolReel.Held)
+			{
+				crankWhy = ToolReel.Cranked;
+			}
+			else if (Mathf.Abs(ToolReel.Cranked - crankWhy) >= Plugin.ReelCrankDegrees.Value)
+			{
+				crankWhy = ToolReel.Cranked;
+				if (logs++ < 60)
+				{
+					Plugin.L.LogInfo("Cast: reel cranked with no bite, not reeled in: line " + state + (reeling ? ", reeling a fish" : "") + ((now - answeredAt <= 1f) ? ", a bite was just answered" : "") + ((now - castAt <= 1f) ? ", just cast" : "") + ((now <= yankReady) ? ", just pressed" : ""));
+				}
+			}
 		}
 		else if (Mathf.Abs(ToolReel.Cranked - crankFrom) >= Plugin.ReelCrankDegrees.Value)
 		{

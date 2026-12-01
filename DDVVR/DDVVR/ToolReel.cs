@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -59,96 +58,11 @@ internal static class ToolReel
 	// The rod is held (with or without a hand on the reel).
 	public static bool RodHeld => haveFrame && Time.frameCount - tickFrame <= 2;
 
-	// Where the crank handle sits in your hand, on controller c (world): [Hands] ReelGrip, the other side's mirror
-	// image when that controller has none.
-	internal static Vector3 GripPoint(Transform c)
-	{
-		VRRig rig = VRRig.I;
-		bool left = rig != null && c == rig.LeftHand;
-		return c.position + c.rotation * Grip(left);
-	}
+	// Counts every time the reel is taken (the hand is fixed on the handle anew).
+	public static int HoldId;
 
-	private static string gripRead;
-
-	private static Vector3 gripL, gripR;
-
-	private static bool haveL, haveR;
-
-	private static bool Num(string s, out float f)
-	{
-		return float.TryParse(s, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f);
-	}
-
-	private static Vector3 Grip(bool left)
-	{
-		string s = Plugin.ReelGrip.Value ?? "";
-		if (s != gripRead)
-		{
-			gripRead = s;
-			haveL = haveR = false;
-			foreach (string part in s.Split(';'))
-			{
-				int eq = part.IndexOf('=');
-				if (eq <= 0)
-				{
-					continue;
-				}
-				string[] n = part.Substring(eq + 1).Split(',');
-				if (n.Length != 3 || !Num(n[0], out float x) || !Num(n[1], out float y) || !Num(n[2], out float z))
-				{
-					continue;
-				}
-				string side = part.Substring(0, eq).Trim().ToLowerInvariant();
-				if (side == "left")
-				{
-					gripL = new Vector3(x, y, z);
-					haveL = true;
-				}
-				else if (side == "right")
-				{
-					gripR = new Vector3(x, y, z);
-					haveR = true;
-				}
-			}
-		}
-		if (left)
-		{
-			return haveL ? gripL : (haveR ? new Vector3(-gripR.x, gripR.y, gripR.z) : Vector3.zero);
-		}
-		return haveR ? gripR : (haveL ? new Vector3(-gripL.x, gripL.y, gripL.z) : Vector3.zero);
-	}
-
-	private static string Fmt(Vector3 v)
-	{
-		System.Globalization.CultureInfo inv = System.Globalization.CultureInfo.InvariantCulture;
-		return v.x.ToString("0.###", inv) + "," + v.y.ToString("0.###", inv) + "," + v.z.ToString("0.###", inv);
-	}
-
-	internal static void SetGrip(bool left, Vector3 g)
-	{
-		Grip(left);
-		if (left)
-		{
-			gripL = g;
-			haveL = true;
-		}
-		else
-		{
-			gripR = g;
-			haveR = true;
-		}
-		List<string> parts = new List<string>();
-		if (haveL)
-		{
-			parts.Add("left=" + Fmt(gripL));
-		}
-		if (haveR)
-		{
-			parts.Add("right=" + Fmt(gripR));
-		}
-		Plugin.ReelGrip.Value = gripRead = string.Join(";", parts);
-		Plugin.L.LogInfo("Calibration: saved reel grip " + gripRead);
-	}
+	// The spool's axle (world) this frame, with the rod model.
+	public static Vector3 AxleW;
 
 	// The controller cranking the reel (null when nobody is).
 	public static Transform Hand => Held ? hand : null;
@@ -215,6 +129,7 @@ internal static class ToolReel
 		}
 		held = true;
 		hand = c;
+		HoldId++;
 		havePrev = false;
 		align = true;
 		// the reel keeps the turn it was left at
@@ -261,6 +176,7 @@ internal static class ToolReel
 		{
 			reelPoint = modelCenter;
 			axle = modelAxle.normalized;
+			AxleW = axle;
 		}
 		// the crank's plane, square to the axle
 		Vector3 pu = Vector3.Cross(axle, Mathf.Abs(Vector3.Dot(axle, axis)) < 0.9f ? axis : side).normalized;
@@ -368,8 +284,7 @@ internal static class ToolReel
 		else
 		{
 			float delta = Mathf.DeltaAngle(prevAng, ang);
-			// calibrating the grip: the reel stays put while you line your hand up with its handle
-			if (Mathf.Abs(delta) < 120f && !ItemCalibration.ReelMode)
+			if (Mathf.Abs(delta) < 120f)
 			{
 				Turn(delta, main);
 			}

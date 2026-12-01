@@ -94,11 +94,6 @@ internal static class SettingsMenu
 			});
 			Bool("  fishing: grip the reel with your other hand and crank", Plugin.TwoHandedReel);
 			Num("    crank needed (degrees)", Plugin.ReelCrankDegrees, 30f, 30f, 720f, "0");
-			Act("    Calibrate reel grip ... (hold the rod, grip the reel, put its handle in your palm, A = save, B = default, right stick click = cancel)", () =>
-			{
-				Close();
-				ItemCalibration.StartReel();
-			});
 		}
 		else
 		{

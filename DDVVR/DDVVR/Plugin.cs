@@ -104,8 +104,6 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<float> ReelCrankDegrees;
 
-	internal static ConfigEntry<string> ReelGrip;
-
 	internal static ConfigEntry<string> ToolHeadEnds;
 
 	internal static ConfigEntry<bool> FrameBindings;
@@ -443,7 +441,6 @@ public class Plugin : BasePlugin
 		YankSpeed = Config.Bind("Hands", "YankSpeed", 2f, "PhysicalCast: how fast the rod tip must move up to hook / reel (metres per second, relative to your head).");
 		TwoHandedReel = Config.Bind("Hands", "TwoHandedReel", defaultValue: true, "GrabTools: while one hand holds the fishing rod, gripping with the other hand near the reel takes the reel (not the rod); keep gripping and crank round to reel when a fish bites.");
 		ReelCrankDegrees = Config.Bind("Hands", "ReelCrankDegrees", 120f, "TwoHandedReel: how far you must crank the reel (degrees, either way) after a fish bites to answer it - or, with nothing biting, to reel the line in (cancel).");
-		ReelGrip = Config.Bind("Hands", "ReelGrip", "", "TwoHandedReel: where the reel's crank handle sits in your hand, per controller (left=x,y,z;right=x,y,z metres on the controller). Set with \"Calibrate reel grip\" in the VR settings menu. A controller without its own entry uses the mirror image of the other. Empty = on the controller itself.");
 		ToolHeadEnds = Config.Bind("Hands", "ToolHeadEnds", "", "Which end of each tool is its head (A / B), learned from the game's own animation the first time you use the tool. Empty = learn again.");
 		HandOffsets = Config.Bind("Hands", "HandOffsets", "", "CharacterHands: the hands line up with the controllers by themselves; this fine-tunes where the grip sits on each controller (right=px,py,pz metres, rx,ry,rz degrees;left=...). Set with \"Calibrate left / right hand\" in the VR settings menu. A controller without its own entry uses the mirror image of the other. Empty = defaults.");
 		RodInHand = Config.Bind("Hands", "RodInHand", defaultValue: true, "The fishing rod stays in your hand while fishing (cast, wait, catch). Off = it follows the game's fishing animation like the other tools (ItemAnimDetach).");

@@ -1275,6 +1275,13 @@ internal static class HeldItem
 		return true;
 	}
 
+	// the cranking hand on the reel's handle, in the reel's frame (taken when the reel was taken)
+	private static int handHoldId = -1;
+
+	private static Vector3 handOnKnobP;
+
+	private static Quaternion handOnKnobR = Quaternion.identity;
+
 	private static void PlaceOtherHand()
 	{
 		Transform other = OtherHandBone;
@@ -1282,11 +1289,22 @@ internal static class HeldItem
 		{
 			return;
 		}
-		// cranking the reel: the hand is on the crank handle (it goes round with the reel, under your hand)
+		// cranking the reel: the hand is on the crank handle, fixed there as it was when you took the reel (on the
+		// handle, turned as your hand was). From then on it only goes round with the reel and moves with the rod -
+		// twisting your wrist doesn't turn it on the handle.
 		Transform rc = ToolReel.Hand;
-		if (rc != null && !ItemCalibration.ReelMode && RodModel.Knob(out Vector3 knob))
+		if (rc != null && reelHandleT != null && !reelHandleT.WasCollected && RodModel.Knob(out Vector3 knob))
 		{
-			p += knob - ToolReel.GripPoint(rc);
+			Quaternion frame = Quaternion.AngleAxis(ToolReel.Angle, ToolReel.AxleW) * reelHandleT.rotation;
+			if (ToolReel.HoldId != handHoldId)
+			{
+				handHoldId = ToolReel.HoldId;
+				Quaternion inv = Quaternion.Inverse(frame);
+				handOnKnobP = inv * (p - rc.position);
+				handOnKnobR = inv * r;
+			}
+			p = knob + frame * handOnKnobP;
+			r = frame * handOnKnobR;
 		}
 		other.SetPositionAndRotation(p, r);
 	}
@@ -1716,12 +1734,16 @@ internal static class HeldItem
 
 	private static Vector3 rodAxisLocal;
 
+	// the grabbed rod's handle (the cranking hand moves with it)
+	private static Transform reelHandleT;
+
 	private static void ReelTick(VRRig rig)
 	{
 		if (!GrabbedRod(out FishingRod rod, out Transform handle))
 		{
 			return;
 		}
+		reelHandleT = handle;
 		if (reelHandle != handle.Pointer || reelVersion != GrabVersion)
 		{
 			reelHandle = handle.Pointer;
