@@ -146,6 +146,7 @@ internal static class SettingsMenu
 		Bool("Prompts float in the world", Plugin.WorldPrompts);
 		Num("Prompt size", Plugin.WorldPromptSize, 0.0001f, 0.0001f, 0.005f, "0.####");
 		Bool("Xbox button pictures", Plugin.XboxButtonIcons);
+		Bool("Skip startup logos / intro video (next launch)", Plugin.SkipIntros);
 		Head("");
 		Act("Re-centre view (or hold both stick clicks)", () =>
 		{
