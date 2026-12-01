@@ -10,9 +10,10 @@ namespace DDVVR;
 //    moves out over the water as long as you hold it back. Fling the rod forward (tip faster than CastSpeed) and
 //    the button is let go: the game casts to the circle. (After 8 s held back it casts by itself.)
 //    The fling only counts once the game has really started the cast (it cancels one let go too soon).
-//  - Yank: once a fish bites and during the reeling game, a quick pull of the rod up (tip faster than YankSpeed,
-//    upwards) presses the button once - hooking the fish / reeling at the right moment. Not while waiting for a
-//    bite (that would reel the line back in), nor in the cast's follow-through.
+//    Only a back swing starts it (the tip swung back fast); just tilting the rod back doesn't.
+//  - Yank: each time a fish bites (the prompt, also in every reeling round), a quick pull of the rod up (tip
+//    faster than YankSpeed, upwards) presses the button once. Never between bites: the game takes a press then as
+//    a miss and loses the fish. Not in the cast's follow-through either.
 // The button keeps working as before.
 internal static class ToolCast
 {
@@ -23,6 +24,11 @@ internal static class ToolCast
 	private static float cockedFor;
 
 	private static bool flung;
+
+	private static float backSwingAt = -10f;
+
+	// the fish bite (prompt) already answered
+	private static bool biteAnswered;
 
 	private static float flingSpeed;
 
@@ -131,16 +137,23 @@ internal static class ToolCast
 			float behind = -Vector3.Dot(flat, fwd);
 			if (!holding)
 			{
-				// rod back: the tip behind your head, not hanging down
-				cockedFor = (state == FishingRod.BobberState.None && behind > 0.05f && tip.y > -0.2f && !HeldItem.PlayerBusy()) ? cockedFor + dt : 0f;
-				if (cockedFor > 0.15f)
+				// a back swing: the tip swung back fast (in the last 0.4 s) and is now behind your head, not hanging
+				// down - just tilting the rod back doesn't start a cast
+				Vector3 vb = v;
+				vb.y = 0f;
+				if (-Vector3.Dot(vb, fwd) > 0.75f * Plugin.CastSpeed.Value)
+				{
+					backSwingAt = now;
+				}
+				bool cocked = state == FishingRod.BobberState.None && behind > 0.05f && tip.y > -0.2f && now - backSwingAt < 0.4f && !HeldItem.PlayerBusy();
+				if (cocked)
 				{
 					holding = true;
 					holdStart = now;
 					VRInput.Haptic(c == rig.MainHand, 0.3f, 0.08f);
 					if (logs++ < 40)
 					{
-						Plugin.L.LogInfo("Cast: rod back - holding cast (the circle moves out)");
+						Plugin.L.LogInfo("Cast: back swing - holding cast (the circle moves out)");
 					}
 				}
 				return;
@@ -176,15 +189,21 @@ internal static class ToolCast
 			return;
 		}
 		Release("let go (the game is casting)");
-		// only once a fish has bitten (a pull before that reels the line back in, as the button would)
-		if ((bite || reeling) && now > yankReady && now - castAt > 1f && speed > Plugin.YankSpeed.Value && v.y > 0.5f * speed)
+		// only while a fish bites (the prompt), once per bite: a press at any other time - waiting for the bite, or
+		// between the reeling rounds - makes the game lose the fish
+		if (!bite)
 		{
-			yankReady = now + 0.5f;
+			biteAnswered = false;
+		}
+		if (bite && !biteAnswered && now > yankReady && now - castAt > 1f && speed > Plugin.YankSpeed.Value && v.y > 0.5f * speed)
+		{
+			yankReady = now + 0.3f;
+			biteAnswered = true;
 			ToolSwing.PressUse();
 			VRInput.Haptic(c == rig.MainHand, 0.9f, 0.1f);
 			if (logs++ < 40)
 			{
-				Plugin.L.LogInfo("Cast: yank at " + speed.ToString("0.0") + " m/s (" + (reeling ? "reeling" : "fish bit") + ") - press");
+				Plugin.L.LogInfo("Cast: yank at " + speed.ToString("0.0") + " m/s (" + (reeling ? "reeling round" : "fish bit") + ") - press");
 			}
 		}
 	}

@@ -2025,6 +2025,25 @@ internal static class HeldItem
 			{
 			}
 		}
+		// not cast yet: the hook hangs from the rod tip in your hand (the game leaves it where its own animated rod
+		// is, which can be in the floor)
+		try
+		{
+			if (carriedRod != null && !carriedRod.WasCollected)
+			{
+				FishingRod.BobberState st = carriedRod.bobberState;
+				Transform hook = carriedRod.HookRoot;
+				Transform tip = carriedRod.fishingLineAttachStart;
+				if ((st == FishingRod.BobberState.None || st == FishingRod.BobberState.WaitingForThrow) && hook != null && tip != null && hook.gameObject.activeInHierarchy && !tip.IsChildOf(hook))
+				{
+					Remember(hook);
+					hook.position = tip.position + Vector3.down * 0.2f;
+				}
+			}
+		}
+		catch
+		{
+		}
 		// the line was drawn in LateUpdate from where the rod was; draw it again from the rod tip in the hand
 		try
 		{
