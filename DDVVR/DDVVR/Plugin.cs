@@ -36,6 +36,8 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> MirrorToDesktop;
 
+	internal static ConfigEntry<bool> SkipIntros;
+
 	internal static ConfigEntry<bool> SnapTurn;
 
 	internal static ConfigEntry<bool> VerboseLogging;
@@ -325,6 +327,7 @@ public class Plugin : BasePlugin
 		Harmony = new Harmony("ddv.vr");
 		Patches.Install(Harmony);
 		global::DDVVR.ToolDiag.Install(Harmony);
+		StartupSkip.Install(Harmony);
 		SpawnHost();
 		L.LogInfo("Disney Dreamlight Valley VR " + Version + " (DDV-VR fork) loaded (Unity " + Application.unityVersion + ", " + SystemInfo.graphicsDeviceType.ToString() + ")");
 		try
@@ -381,6 +384,7 @@ public class Plugin : BasePlugin
 		SnapTurnAngle = Config.Bind("General", "SnapTurnAngle", 30f, "Degrees per snap turn.");
 		SmoothTurnSpeed = Config.Bind("General", "SmoothTurnSpeed", 120f, "Degrees per second for smooth turn.");
 		MovementDirection = Config.Bind("General", "MovementDirection", "Head", new ConfigDescription("First person view: which way 'forward' on the move stick goes: Head (where you look), OffHand (where the left controller points) or Aim (where the right controller points).", new AcceptableValueList<string>("Head", "OffHand", "Aim")));
+		SkipIntros = Config.Bind("General", "SkipIntros", defaultValue: false, "Skip the logo / notice splash screens at startup and the intro video (as if their skip button was pressed), to reach the main menu sooner.");
 		VerboseLogging = Config.Bind("General", "VerboseLogging", defaultValue: false, "Extra diagnostics in the log.");
 		ToolDiag = Config.Bind("Diagnostics", "ToolDiag", defaultValue: false, "Logs tool use, fishing steps and where the fishing rod sits, and records controller motion around them to BepInEx\\ddvvr_tooldiag.csv (for developing physical tool use).");
 		Haptics = Config.Bind("General", "Haptics", defaultValue: true, "Controller vibration.");
