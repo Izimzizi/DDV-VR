@@ -1807,6 +1807,89 @@ internal static class HeldItem
 
 	private static string hookLogged = "";
 
+	// the short string from the rod tip to the hook before a cast (the game draws no line then)
+	private static LineRenderer hookString;
+
+	private static int hookStringFrame = -1;
+
+	private static FishingRod baubleRod;
+
+	private static Transform bauble;
+
+	private static Vector3 baubleCentre;
+
+	private const float HookDrop = 0.18f;
+
+	// Hangs the hook upright on a short string under the rod tip: its line socket straight below the tip, the
+	// body of the bauble below its socket (the game animates it wobbling about, and upside down in your hand).
+	private static void HangHook(FishingRod rod, Transform hook, Transform tip)
+	{
+		Transform end = rod.fishingLineAttachEnd;
+		if (end == null || !end.IsChildOf(hook))
+		{
+			Remember(hook);
+			hook.position = tip.position + Vector3.down * HookDrop;
+			return;
+		}
+		if (baubleRod != rod || bauble == null || bauble.WasCollected)
+		{
+			baubleRod = rod;
+			bauble = null;
+			foreach (MeshRenderer r in hook.GetComponentsInChildren<MeshRenderer>(true))
+			{
+				if (r != null && r.name.Contains("bauble"))
+				{
+					bauble = r.transform;
+					MeshFilter mf = r.GetComponent<MeshFilter>();
+					baubleCentre = mf != null && mf.sharedMesh != null ? mf.sharedMesh.bounds.center : Vector3.zero;
+					break;
+				}
+			}
+		}
+		Remember(hook);
+		if (bauble != null)
+		{
+			Vector3 up = end.position - bauble.TransformPoint(baubleCentre);
+			if (up.sqrMagnitude > 1e-6f)
+			{
+				hook.rotation = Quaternion.FromToRotation(up, Vector3.up) * hook.rotation;
+			}
+		}
+		Vector3 hangAt = tip.position + Vector3.down * HookDrop;
+		hook.position += hangAt - end.position;
+		DrawHookString(tip.position, end.position);
+	}
+
+	private static void DrawHookString(Vector3 a, Vector3 b)
+	{
+		if (hookString == null || hookString.WasCollected)
+		{
+			GameObject go = new GameObject("DDVVR_HookString");
+			UnityEngine.Object.DontDestroyOnLoad(go);
+			hookString = go.AddComponent<LineRenderer>();
+			hookString.useWorldSpace = true;
+			hookString.positionCount = 2;
+			hookString.startWidth = hookString.endWidth = 0.004f;
+			hookString.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+			hookString.receiveShadows = false;
+			Material m = null;
+			try
+			{
+				LineRenderer game = carriedLine != null ? carriedLine.GetComponent<LineRenderer>() : null;
+				m = game != null ? game.sharedMaterial : null;
+			}
+			catch
+			{
+			}
+			hookString.sharedMaterial = m ?? Util.MakeUnlitMaterial(new Color(0.95f, 0.95f, 0.9f, 1f), 3000);
+			hookString.startColor = hookString.endColor = new Color(0.95f, 0.95f, 0.9f, 1f);
+		}
+		hookString.SetPosition(0, a);
+		hookString.SetPosition(1, b);
+		hookString.enabled = true;
+		hookStringFrame = Time.frameCount;
+	}
+
 	private static int hookLogs;
 
 	// Where the hook is and what is drawn of it, compared with the rod tip (to find the hook that was missing).
@@ -1863,6 +1946,11 @@ internal static class HeldItem
 
 	internal static void EndOfFrame()
 	{
+		// the string is drawn only in a frame the hook was hung
+		if (hookString != null && !hookString.WasCollected && hookString.enabled && hookStringFrame != Time.frameCount)
+		{
+			hookString.enabled = false;
+		}
 		for (int i = undoT.Count - 1; i >= 0; i--)
 		{
 			try
@@ -2077,8 +2165,7 @@ internal static class HeldItem
 				}
 				if (place)
 				{
-					Remember(hook);
-					hook.position = tip.position + Vector3.down * 0.2f;
+					HangHook(carriedRod, hook, tip);
 				}
 			}
 		}
