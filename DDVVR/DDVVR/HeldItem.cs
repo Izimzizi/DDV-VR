@@ -917,6 +917,7 @@ internal static class HeldItem
 				PlaceOtherHand();
 			}
 			ToolSwing.Placed();
+			ToolPour.Placed();
 		}
 		catch
 		{
@@ -1355,6 +1356,32 @@ internal static class HeldItem
 	}
 
 	// The carried tool: the grips of tools the game put in / near the hand, and items on the hand bone itself.
+	// A drawn-or-not child of the held tool whose name contains this (e.g. the watering can's spout emitter).
+	internal static Transform FindHeld(string part)
+	{
+		if (hand == null)
+		{
+			return null;
+		}
+		CollectHeld(headObjs);
+		headObjs.AddRange(looseT);
+		foreach (Transform t in headObjs)
+		{
+			if (t == null)
+			{
+				continue;
+			}
+			foreach (Transform c in t.GetComponentsInChildren<Transform>(true))
+			{
+				if (c != null && c.name.ToLowerInvariant().Contains(part))
+				{
+					return c;
+				}
+			}
+		}
+		return null;
+	}
+
 	private static void CollectHeld(List<Transform> list)
 	{
 		list.Clear();

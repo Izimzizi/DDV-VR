@@ -3,6 +3,7 @@ using System.Reflection;
 using HarmonyLib;
 using Mdl.Activities;
 using Mdl.Avatar;
+using Mdl.Utils;
 using UnityEngine.AI;
 using UnityEngine;
 
@@ -82,6 +83,22 @@ internal static class ToolSwing
 
 	private static bool injecting;
 
+	// Tools without their own hit wait (watering can): the animation event the game waits for after a physical
+	// use is given at once. Until when a wait counts, the wait seen, and the real event to skip later.
+	private static float earlyWaitUntil;
+
+	private static AnimationEventDispatcher waitDispatcher;
+
+	private static string waitEvent;
+
+	private static AnimationEventDispatcher skipDispatcher;
+
+	private static string skipEvent;
+
+	private static float skipEventUntil;
+
+	private static int eventLogs;
+
 	private static readonly RaycastHit[] groundHits = new RaycastHit[16];
 
 	private static bool ready;
@@ -135,6 +152,21 @@ internal static class ToolSwing
 		P(typeof(Pickaxe), "MoveAvatarIntoPosition", nameof(PickaxeMovePre), null);
 		P(typeof(Pickaxe), "OnAvatarAnimationEvent", nameof(AnimEventPre), null);
 		P(typeof(GardeningShovel), "OnAvatarAnimationEvent", nameof(AnimEventPre), null);
+		P(typeof(AnimationEventDispatcher), "WaitForEvent", nameof(WaitPre), null);
+		try
+		{
+			foreach (MethodInfo m in typeof(AnimationEventDispatcher).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+			{
+				if (m.Name == "DispatchAnimationEvent")
+				{
+					h.Patch(m, new HarmonyMethod(typeof(ToolSwing), nameof(DispatchPre)));
+				}
+			}
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("ToolSwing: patch DispatchAnimationEvent failed: " + ex.Message);
+		}
 	}
 
 	// The aim for a use happening now: the swing's contact point right after a swing, else where the tool points.
@@ -163,7 +195,7 @@ internal static class ToolSwing
 	{
 		try
 		{
-			if (__instance == null || (__instance.TryCast<Pickaxe>() == null && __instance.TryCast<GardeningShovel>() == null))
+			if (__instance == null || (__instance.TryCast<Pickaxe>() == null && __instance.TryCast<GardeningShovel>() == null && __instance.TryCast<WateringCan>() == null))
 			{
 				return;
 			}
@@ -176,8 +208,16 @@ internal static class ToolSwing
 			// a physical hit has already happened: the game's hit comes as soon as the tool waits for it
 			if (Time.unscaledTime < swingAimUntil)
 			{
-				earlyTool = __instance;
-				earlyUntil = Time.unscaledTime + 1.5f;
+				if (__instance.TryCast<WateringCan>() != null)
+				{
+					earlyWaitUntil = Time.unscaledTime + 1.5f;
+					waitDispatcher = null;
+				}
+				else
+				{
+					earlyTool = __instance;
+					earlyUntil = Time.unscaledTime + 1.5f;
+				}
 			}
 			if (!Aim(out Vector3 p))
 			{
@@ -191,7 +231,7 @@ internal static class ToolSwing
 				return;
 			}
 			ply.ForceAvatarRotation(Quaternion.LookRotation(d.normalized, Vector3.up));
-			if (__instance.TryCast<GardeningShovel>() != null)
+			if (__instance.TryCast<Pickaxe>() == null)
 			{
 				StepTowards(ply, p, d.magnitude);
 			}
@@ -353,6 +393,143 @@ internal static class ToolSwing
 		}
 	}
 
+	// Is this the local character's animation event dispatcher?
+	private static bool Mine(AnimationEventDispatcher dispatcher)
+	{
+		Transform hand = HeldItem.HandBone;
+		if (dispatcher == null || hand == null || hand.WasCollected)
+		{
+			return false;
+		}
+		if (hand.IsChildOf(dispatcher.transform))
+		{
+			return true;
+		}
+		// the character's own top object (just under the scene root, e.g. Avatar_prefab)
+		Transform top = hand;
+		while (top.parent != null && top.parent.parent != null)
+		{
+			top = top.parent;
+		}
+		return dispatcher.transform.IsChildOf(top);
+	}
+
+	// The game waits for an animation event (watering can): right after a physical use, remember it to give at once.
+	private static void WaitPre(AnimationEventDispatcher __instance, string eventName)
+	{
+		try
+		{
+			if (Time.unscaledTime >= earlyWaitUntil || !Mine(__instance))
+			{
+				return;
+			}
+			waitDispatcher = __instance;
+			waitEvent = eventName;
+			if (eventLogs++ < 40)
+			{
+				Plugin.L.LogInfo("Pour: the game waits for animation event '" + eventName + "'");
+			}
+		}
+		catch
+		{
+		}
+	}
+
+	// Animation events: the real one already given early is skipped; while a physical use waits, they are logged.
+	private static bool DispatchPre(AnimationEventDispatcher __instance, MethodBase __originalMethod, object[] __args)
+	{
+		try
+		{
+			if (injecting || (Time.unscaledTime >= skipEventUntil && Time.unscaledTime >= earlyWaitUntil))
+			{
+				return true;
+			}
+			string name = null;
+			ParameterInfo[] ps = __originalMethod.GetParameters();
+			for (int i = 0; i < ps.Length && i < __args.Length; i++)
+			{
+				if (ps[i].Name == "eventName")
+				{
+					name = __args[i] as string;
+				}
+			}
+			if (name == null || !Mine(__instance))
+			{
+				return true;
+			}
+			if (Time.unscaledTime < skipEventUntil && name == skipEvent && skipDispatcher != null && skipDispatcher.Pointer == __instance.Pointer)
+			{
+				skipEventUntil = 0f;
+				return false;
+			}
+			if (eventLogs++ < 40)
+			{
+				Plugin.L.LogInfo("Pour: animation event '" + name + "'");
+			}
+		}
+		catch
+		{
+		}
+		return true;
+	}
+
+	// Give a waited-for animation event now (the frame after the wait started).
+	private static void EarlyEvent()
+	{
+		if (waitDispatcher == null)
+		{
+			return;
+		}
+		AnimationEventDispatcher disp = waitDispatcher;
+		string name = waitEvent;
+		waitDispatcher = null;
+		earlyWaitUntil = 0f;
+		if (disp.WasCollected || string.IsNullOrEmpty(name))
+		{
+			return;
+		}
+		injecting = true;
+		try
+		{
+			disp.DispatchAnimationEvent(name);
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("Pour: early event: " + ex.Message);
+		}
+		finally
+		{
+			injecting = false;
+		}
+		skipDispatcher = disp;
+		skipEvent = name;
+		skipEventUntil = Time.unscaledTime + 2f;
+		if (eventLogs++ < 40)
+		{
+			Plugin.L.LogInfo("Pour: gave '" + name + "' to the game now");
+		}
+	}
+
+	// A physical use by another tool (watering can): press use now, aimed at this spot.
+	internal static void PhysicalUse(Vector3 at, Transform c)
+	{
+		float now = Time.unscaledTime;
+		injectUntil = now + 0.12f;
+		swingAim = Clamp(at);
+		swingAimUntil = now + 0.6f;
+		VRRig rig = VRRig.I;
+		if (rig != null && c != null)
+		{
+			VRInput.Haptic(c == rig.MainHand, 0.5f, 0.15f);
+		}
+	}
+
+	// The button's aim for another tool (watering can), set after it is placed each frame.
+	internal static void SetAim(Vector3 at)
+	{
+		aimNow = Clamp(at);
+	}
+
 	// LateUpdate, after the animation and before the held tool is moved onto your controller.
 	public static void BeforePlace()
 	{
@@ -389,10 +566,12 @@ internal static class ToolSwing
 		try
 		{
 			EarlyHit();
+			EarlyEvent();
 		}
 		catch
 		{
 			earlyTool = null;
+			waitDispatcher = null;
 		}
 		if (rig == null || !rig.TrackingValid || !HeldItem.Active || !Game.Driving || SettingsMenu.Open || ItemCalibration.Active || !SwingTool(out bool pickaxe) || Game.PlayerT == null)
 		{
@@ -740,7 +919,7 @@ internal static class ToolSwing
 
 	// The height of the ground (or whatever solid is there) under a point, else the character's feet. The
 	// character and what it holds are skipped.
-	private static float GroundAt(Vector3 p)
+	internal static float GroundAt(Vector3 p)
 	{
 		float y = Game.PlayerT.position.y;
 		try
@@ -801,7 +980,7 @@ internal static class ToolSwing
 	}
 
 	// no further than 3 m from the character
-	private static Vector3 Clamp(Vector3 p)
+	internal static Vector3 Clamp(Vector3 p)
 	{
 		Vector3 o = Game.PlayerT.position;
 		Vector3 d = p - o;
