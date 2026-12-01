@@ -51,7 +51,8 @@ internal static class ToolReel
 
 	private static Renderer markerR;
 
-	private const float ReelOut = 0.08f;
+	// how far the reel sits off the rod when the model doesn't say
+	private const float ReelOut = 0.16f;
 
 	private const float Reach = 0.18f;
 
@@ -107,8 +108,8 @@ internal static class ToolReel
 		return true;
 	}
 
-	// Each frame the rod is held, after it is placed (and mirrored): the rod's handle, the rod's axis and the side the
-	// reel sticks out on (world directions; zero side = unknown).
+	// Each frame the rod is held, after it is placed (and mirrored): the rod's handle, the rod's axis and the reel's
+	// offset from the rod (world; its length is how far the reel sticks out, measured on the model; zero = unknown).
 	internal static void Tick(VRRig rig, bool rodLeft, Transform handle, Vector3 axis, Vector3 side)
 	{
 		heldLeft = rodLeft;
@@ -119,6 +120,11 @@ internal static class ToolReel
 			return;
 		}
 		axis.Normalize();
+		float out_ = side.magnitude;
+		if (out_ < 0.03f || out_ > 0.4f)
+		{
+			out_ = ReelOut;
+		}
 		if (side.sqrMagnitude < 1e-6f || Mathf.Abs(Vector3.Dot(side.normalized, axis)) > 0.95f)
 		{
 			// no rod model to read: the reel hangs under the rod
@@ -133,7 +139,7 @@ internal static class ToolReel
 		side = Vector3.Cross(axle, axis).normalized;
 		tickFrame = Time.frameCount;
 		haveFrame = true;
-		reelPoint = handle.position + side * ReelOut;
+		reelPoint = handle.position + side * out_;
 		Transform c = rodLeft ? rig.RightHand : rig.LeftHand;
 		bool main = c != null && c == rig.MainHand;
 		if (held && (c == null || !VRInput.IsPressed(main ? VRControl.MainGrip : VRControl.OffGrip)))

@@ -1705,7 +1705,7 @@ internal static class HeldItem
 
 	private static int reelVersion = -1;
 
-	// the rod's axis and the reel's side, in the handle's own space (from the model, once per grab)
+	// the rod's axis and the reel's offset from it, in the handle's own space (from the model, once per grab)
 	private static Vector3 reelSideLocal;
 
 	private static Vector3 rodAxisLocal;
@@ -1720,7 +1720,7 @@ internal static class HeldItem
 		{
 			reelHandle = handle.Pointer;
 			reelVersion = GrabVersion;
-			reelSideLocal = ReelSide(rod, handle, out rodAxisLocal);
+			ReelSide(rod, handle, out rodAxisLocal, out reelSideLocal);
 			if (rodAxisLocal == Vector3.zero)
 			{
 				// no rod model to read: the rod runs from the handle to its tip, as it is now
@@ -1744,7 +1744,14 @@ internal static class HeldItem
 	// towards the reel. Zero if there is no such mesh.
 	private static Vector3 ReelSide(FishingRod rod, Transform handle, out Vector3 axisLocal)
 	{
+		return ReelSide(rod, handle, out axisLocal, out _);
+	}
+
+	// also the reel's offset from the rod (in the handle's space, not normalised)
+	private static Vector3 ReelSide(FishingRod rod, Transform handle, out Vector3 axisLocal, out Vector3 offLocal)
+	{
 		axisLocal = Vector3.zero;
+		offLocal = Vector3.zero;
 		foreach (SkinnedMeshRenderer smr in rod.GetComponentsInChildren<SkinnedMeshRenderer>(true))
 		{
 			if (smr == null || smr.sharedMesh == null)
@@ -1798,7 +1805,8 @@ internal static class HeldItem
 			}
 			Vector3 local = bp[h].MultiplyVector(off).normalized;
 			axisLocal = bp[h].MultiplyVector(a).normalized;
-			Plugin.L.LogInfo("Rod mirror: reel side " + local.ToString("F2") + " on " + handle.name + " (mesh " + m.name + ", " + (off.magnitude * 100f).ToString("F1") + " cm off the rod)");
+			offLocal = bp[h].MultiplyVector(off);
+			Plugin.L.LogInfo("Rod mirror: reel side " + local.ToString("F2") + " on " + handle.name + " (mesh " + m.name + ", " + (off.magnitude * 100f).ToString("F1") + " cm off the rod, mesh " + (m.isReadable ? "readable" : "not readable") + ", " + m.vertexCount + " vertices)");
 			return local;
 		}
 		return Vector3.zero;
