@@ -1294,6 +1294,8 @@ internal static class HeldItem
 	// no need to keep holding the grip. Grab it again (with either hand) whenever you want to hold it differently
 	// or move it to the other hand; the character's gripping hand goes with it (ToolsHand follows). Nothing is
 	// saved: every time a tool is picked it floats again.
+	// The tool is moved as a whole through a "virtual hand": the pose the character's item hand would need to
+	// hold it there; everything carried (the tool, its anchors on the hand) keeps its place relative to it.
 
 	private enum GrabState
 	{
@@ -1304,7 +1306,14 @@ internal static class HeldItem
 
 	private static GrabState grabState;
 
-	private static IntPtr grabKey;
+	private static string grabKey = "";
+
+	private static float grabLastSeen;
+
+	// the virtual hand relative to the holding controller
+	private static Vector3 grabP;
+
+	private static Quaternion grabR;
 
 	private static Vector3 floatP;
 
@@ -1313,10 +1322,6 @@ internal static class HeldItem
 	private static bool heldLeft;
 
 	private static readonly List<Transform> grabObjs = new List<Transform>();
-
-	private static readonly List<Vector3> grabRelP = new List<Vector3>();
-
-	private static readonly List<Quaternion> grabRelR = new List<Quaternion>();
 
 	private const float GrabReach = 0.12f;
 
@@ -1340,31 +1345,49 @@ internal static class HeldItem
 		for (int c = 0; c < hand.childCount; c++)
 		{
 			Transform ch = hand.GetChild(c);
-			if (ch != null && !ch.name.ToLowerInvariant().Contains("finger") && !CharacterHands.IsOurs(ch) && ch.GetComponentInChildren<Renderer>() != null)
+			if (ch != null && !ch.name.ToLowerInvariant().Contains("finger") && !CharacterHands.IsOurs(ch) && Shows(ch))
 			{
 				list.Add(ch);
 			}
 		}
 	}
 
+	// has something drawn besides effects
+	private static bool Shows(Transform t)
+	{
+		foreach (Renderer r in t.GetComponentsInChildren<Renderer>(false))
+		{
+			if (r != null && r.enabled && r.TryCast<ParticleSystemRenderer>() == null)
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private static void GrabTick(VRRig rig)
 	{
 		int loose = looseT.Count;
 		CollectHeld(grabObjs);
+		float now = Time.unscaledTime;
 		if (grabObjs.Count == 0)
 		{
-			grabState = GrabState.None;
+			// put away (not just a frame or two out of the hand)
+			if (now - grabLastSeen > 0.5f)
+			{
+				grabState = GrabState.None;
+			}
 			return;
 		}
+		grabLastSeen = now;
 		for (int k = loose; k < grabObjs.Count; k++)
 		{
 			Remember(grabObjs[k]);
 		}
-		IntPtr key = grabObjs[0].Pointer;
-		if (grabState == GrabState.None || key != grabKey)
+		if (grabState == GrabState.None || CurrentItem != grabKey)
 		{
 			// a new tool: float it in front of you, about 35 cm ahead and 30 cm below your eyes
-			grabKey = key;
+			grabKey = CurrentItem;
 			grabState = GrabState.Float;
 			Transform head = rig.Head;
 			Vector3 fwd = head.forward;
@@ -1377,37 +1400,36 @@ internal static class HeldItem
 			Vector3 at = head.position + fwd * 0.35f + Vector3.down * 0.3f;
 			floatP = rig.Root.InverseTransformPoint(at);
 			floatR = Quaternion.Inverse(rig.Root.rotation) * Quaternion.LookRotation(fwd);
-			Plugin.L.LogInfo("Grab: " + grabObjs[0].name + " floats in front of you - grip near it to take it");
+			Plugin.L.LogInfo("Grab: " + CurrentItem + " floats in front of you - grip near it to take it");
 		}
+		Vector3 hp;
+		Quaternion hr;
 		if (grabState == GrabState.Float)
 		{
-			// where an (unmirrored) hand holding it upright at that spot would have it
-			Vector3 vp = rig.Root.TransformPoint(floatP);
-			Quaternion vr = rig.Root.rotation * floatR;
-			if (HandTargetAt(hand, vp, vr, drawnMirrored: false, out Vector3 hp, out Quaternion hr))
+			// where an (unmirrored) hand holding it upright at that spot would be
+			if (!HandTargetAt(hand, rig.Root.TransformPoint(floatP), rig.Root.rotation * floatR, drawnMirrored: false, out hp, out hr))
 			{
-				Quaternion inv = Quaternion.Inverse(hand.rotation);
-				foreach (Transform t in grabObjs)
-				{
-					Vector3 rp = inv * (t.position - hand.position);
-					Quaternion rr = inv * t.rotation;
-					t.SetPositionAndRotation(hp + hr * rp, hr * rr);
-				}
+				return;
 			}
 		}
 		else
 		{
 			Transform c = heldLeft ? rig.LeftHand : rig.RightHand;
-			for (int k = 0; k < grabObjs.Count && k < grabRelP.Count; k++)
-			{
-				grabObjs[k].SetPositionAndRotation(c.position + c.rotation * grabRelP[k], c.rotation * grabRelR[k]);
-			}
+			hp = c.position + c.rotation * grabP;
+			hr = c.rotation * grabR;
 		}
-		TryGrab(rig, left: true);
-		TryGrab(rig, left: false);
+		Quaternion inv = Quaternion.Inverse(hand.rotation);
+		foreach (Transform t in grabObjs)
+		{
+			Vector3 rp = inv * (t.position - hand.position);
+			Quaternion rr = inv * t.rotation;
+			t.SetPositionAndRotation(hp + hr * rp, hr * rr);
+		}
+		TryGrab(rig, left: true, hp, hr);
+		TryGrab(rig, left: false, hp, hr);
 	}
 
-	private static void TryGrab(VRRig rig, bool left)
+	private static void TryGrab(VRRig rig, bool left, Vector3 hp, Quaternion hr)
 	{
 		Transform c = left ? rig.LeftHand : rig.RightHand;
 		if (c == null)
@@ -1420,13 +1442,8 @@ internal static class HeldItem
 			return;
 		}
 		Quaternion inv = Quaternion.Inverse(c.rotation);
-		grabRelP.Clear();
-		grabRelR.Clear();
-		foreach (Transform t in grabObjs)
-		{
-			grabRelP.Add(inv * (t.position - c.position));
-			grabRelR.Add(inv * t.rotation);
-		}
+		grabP = inv * (hp - c.position);
+		grabR = inv * hr;
 		grabState = GrabState.Held;
 		heldLeft = left;
 		// the character's gripping hand goes to the hand that holds the tool
@@ -1436,7 +1453,7 @@ internal static class HeldItem
 			Plugin.ToolsHand.Value = side;
 		}
 		VRInput.Haptic(main, 0.6f, 0.08f);
-		Plugin.L.LogInfo("Grab: " + grabObjs[0].name + " in your " + side.ToLowerInvariant() + " hand");
+		Plugin.L.LogInfo("Grab: " + CurrentItem + " in your " + side.ToLowerInvariant() + " hand");
 	}
 
 	private static bool Near(Vector3 p)
