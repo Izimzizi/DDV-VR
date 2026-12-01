@@ -9,8 +9,8 @@ namespace DDVVR;
 // Keep the grip held and crank: the controller going round the reel's axle turns the reel. The game's reeling is
 // a timed press per round (press while the fish bites / the circle is in the zone), so ToolCast presses once per
 // bite after you have cranked ReelCrankDegrees since that bite began. A haptic click every 45 degrees.
-// The rod model has no reel bone (the reel is part of the mesh on bn_rod_01), so the reel itself doesn't turn: a
-// small marker shows where the reel is grabbed.
+// The rod model has no reel bone; RodModel draws the rod with the reel cut out as its own piece, turned by the
+// crank, and gives its centre and axle. Without it, a small marker shows where the reel is estimated to be.
 internal static class ToolReel
 {
 	private static bool held;
@@ -32,10 +32,12 @@ internal static class ToolReel
 
 	private static float prevAng;
 
-	// signed degrees turned since the reel was taken
+	// signed degrees the reel has turned
 	private static float turned;
 
 	private static float mark;
+
+	private static float takenAt;
 
 	private static float tickAcc;
 
@@ -46,6 +48,8 @@ internal static class ToolReel
 	private static float lastRadius;
 
 	private static int logs;
+
+	private static bool haveModel;
 
 	private static GameObject marker;
 
@@ -58,6 +62,9 @@ internal static class ToolReel
 
 	// The reel is gripped (by the hand not holding the rod) this frame.
 	public static bool Held => held && Time.frameCount - tickFrame <= 2;
+
+	// The reel's turn (degrees, signed, round its axle), for drawing it.
+	public static float Angle => turned;
 
 	// Degrees cranked (either way) since Mark().
 	public static float SinceMark => Mathf.Abs(turned - mark);
@@ -79,7 +86,7 @@ internal static class ToolReel
 	{
 		if (held)
 		{
-			Log(why + " (cranked " + (Mathf.Abs(turned) / 360f).ToString("0.0") + " turns)");
+			Log(why + " (cranked " + (Mathf.Abs(turned - takenAt) / 360f).ToString("0.0") + " turns)");
 		}
 		held = false;
 		havePrev = false;
@@ -100,9 +107,9 @@ internal static class ToolReel
 		}
 		held = true;
 		havePrev = false;
-		turned = mark = 0f;
+		// the reel keeps the turn it was left at
+		mark = takenAt = logTurned = turned;
 		tickAcc = 0f;
-		logTurned = 0f;
 		VRInput.Haptic(main, 0.4f, 0.06f);
 		Log("taken in your " + (left ? "left" : "right") + " hand (" + (d * 100f).ToString("0") + " cm from it) - crank to reel");
 		return true;
@@ -110,7 +117,8 @@ internal static class ToolReel
 
 	// Each frame the rod is held, after it is placed (and mirrored): the rod's handle, the rod's axis and the reel's
 	// offset from the rod (world; its length is how far the reel sticks out, measured on the model; zero = unknown).
-	internal static void Tick(VRRig rig, bool rodLeft, Transform handle, Vector3 axis, Vector3 side)
+	// With the rod model: the reel's real centre and axle (world).
+	internal static void Tick(VRRig rig, bool rodLeft, Transform handle, Vector3 axis, Vector3 side, bool model, Vector3 modelCenter, Vector3 modelAxle)
 	{
 		heldLeft = rodLeft;
 		haveFrame = false;
@@ -137,9 +145,18 @@ internal static class ToolReel
 		}
 		axle.Normalize();
 		side = Vector3.Cross(axle, axis).normalized;
+		reelPoint = handle.position + side * out_;
+		haveModel = model && modelAxle.sqrMagnitude > 0.5f;
+		if (haveModel)
+		{
+			reelPoint = modelCenter;
+			axle = modelAxle.normalized;
+		}
+		// the crank's plane, square to the axle
+		Vector3 pu = Vector3.Cross(axle, Mathf.Abs(Vector3.Dot(axle, axis)) < 0.9f ? axis : side).normalized;
+		Vector3 pv = Vector3.Cross(axle, pu);
 		tickFrame = Time.frameCount;
 		haveFrame = true;
-		reelPoint = handle.position + side * out_;
 		Transform c = rodLeft ? rig.RightHand : rig.LeftHand;
 		bool main = c != null && c == rig.MainHand;
 		if (held && (c == null || !VRInput.IsPressed(main ? VRControl.MainGrip : VRControl.OffGrip)))
@@ -152,8 +169,8 @@ internal static class ToolReel
 			return;
 		}
 		Vector3 d = c.position - handle.position;
-		float u = Vector3.Dot(d, axis);
-		float v = Vector3.Dot(d, side);
+		float u = Vector3.Dot(d, pu);
+		float v = Vector3.Dot(d, pv);
 		float dt = Time.unscaledDeltaTime;
 		if (!havePrev || dt <= 0f)
 		{
@@ -209,7 +226,7 @@ internal static class ToolReel
 	private static void ShowMarker(Transform c)
 	{
 		bool near = c != null && (c.position - reelPoint).sqrMagnitude < Reach * Reach;
-		bool show = held || near;
+		bool show = !haveModel && (held || near);
 		if (marker == null)
 		{
 			if (!show)

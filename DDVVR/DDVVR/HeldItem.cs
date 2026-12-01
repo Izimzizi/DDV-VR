@@ -1729,7 +1729,10 @@ internal static class HeldItem
 		}
 		// TransformVector keeps the mirror (the handle's negative scale): the reel is on the mirrored side in the
 		// right hand
-		ToolReel.Tick(rig, heldLeft, handle, handle.TransformVector(rodAxisLocal), handle.TransformVector(reelSideLocal));
+		// the rod drawn with a reel that turns (its real centre and axle), else the reel estimated from the model
+		Vector3 reelC = Vector3.zero, reelA = Vector3.zero;
+		bool model = Plugin.TwoHandedReel.Value && RodModel.Tick(rod, handle, rodAxisLocal, ToolReel.Angle, out reelC, out reelA);
+		ToolReel.Tick(rig, heldLeft, handle, handle.TransformVector(rodAxisLocal), handle.TransformVector(reelSideLocal), model, reelC, reelA);
 	}
 
 	private static IntPtr mirrorHandle;
@@ -2260,6 +2263,7 @@ internal static class HeldItem
 	internal static void EndOfFrame()
 	{
 		ToolReel.EndOfFrame();
+		RodModel.EndOfFrame();
 		// the string is drawn only in a frame the hook was hung
 		if (hookString != null && !hookString.WasCollected && hookString.enabled && hookStringFrame != Time.frameCount)
 		{
