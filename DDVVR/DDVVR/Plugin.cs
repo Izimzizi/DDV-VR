@@ -411,7 +411,7 @@ public class Plugin : BasePlugin
 		SnapTurnAngle = Config.Bind("General", "SnapTurnAngle", 30f, "Degrees per snap turn.");
 		SmoothTurnSpeed = Config.Bind("General", "SmoothTurnSpeed", 120f, "Degrees per second for smooth turn.");
 		MovementDirection = Config.Bind("General", "MovementDirection", "Head", new ConfigDescription("First person view: which way 'forward' on the move stick goes: Head (where you look), OffHand (where the left controller points) or Aim (where the right controller points).", new AcceptableValueList<string>("Head", "OffHand", "Aim")));
-		SkipIntros = Config.Bind("General", "SkipIntros", defaultValue: false, "Skip the logo / notice screens at startup, the start menu's copyright / warning screen and the intro video, to reach the main menu sooner.");
+		SkipIntros = Config.Bind("General", "SkipIntros", defaultValue: false, "Skip the logo / notice screens at startup and the intro video, to reach the main menu sooner.");
 		VerboseLogging = Config.Bind("General", "VerboseLogging", defaultValue: false, "Extra diagnostics in the log.");
 		ToolDiag = Config.Bind("Diagnostics", "ToolDiag", defaultValue: false, "Logs tool use, fishing steps and where the fishing rod sits, and records controller motion around them to BepInEx\\ddvvr_tooldiag.csv (for developing physical tool use).");
 		Haptics = Config.Bind("General", "Haptics", defaultValue: true, "Controller vibration.");

@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+    # labeled / unlabeled: re-run when the no-changelog label is added or removed
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   workflow_dispatch:
 
 permissions:
@@ -30,7 +32,8 @@ jobs:
         shell: pwsh
         run: |
           if ('${{ github.event_name }}' -eq 'pull_request') {
-            ./tools/check.ps1 -Base 'origin/${{ github.base_ref }}'
+            $skip = '${{ contains(github.event.pull_request.labels.*.name, 'no-changelog') }}' -eq 'true'
+            ./tools/check.ps1 -Base 'origin/${{ github.base_ref }}' -SkipChangelog:$skip
           } else {
             ./tools/check.ps1
           }
