@@ -7,6 +7,9 @@ namespace DDVVR;
 //    item and moves / turns it freely; saved to that item's entry in [Hands] HeldItemOffsets.
 //  - "Calibrate left / right hand" (CharacterHands): the other controller's grip grabs the character's hand on
 //    that controller; saved to that hand / controller pair in [Hands] HandOffsets.
+//  - "Calibrate reel grip" (TwoHandedReel): hold the rod, grip the reel with the other hand; the reel stops
+//    following your hand, so move the hand until the crank handle sits in the middle of your palm. Saved to
+//    that controller's entry in [Hands] ReelGrip.
 //   A = save and leave, B = back to the default (keeps adjusting), right stick click = cancel (nothing saved).
 // The game gets no input while it is on, like the hand adjust mode.
 internal static class ItemCalibration
@@ -16,7 +19,8 @@ internal static class ItemCalibration
 		None,
 		Item,
 		LeftHand,
-		RightHand
+		RightHand,
+		Reel
 	}
 
 	public static bool Active;
@@ -47,6 +51,14 @@ internal static class ItemCalibration
 		wantStart = leftController ? Mode.LeftHand : Mode.RightHand;
 	}
 
+	public static void StartReel()
+	{
+		wantStart = Mode.Reel;
+	}
+
+	// Calibrating the reel grip: the reel stays put and the hand isn't put on its handle.
+	public static bool ReelMode => Active && mode == Mode.Reel;
+
 	private static bool HandMode => mode == Mode.LeftHand || mode == Mode.RightHand;
 
 	// The placement used while calibrating (null = not calibrating that one).
@@ -72,7 +84,11 @@ internal static class ItemCalibration
 		}
 		VRRig rig = VRRig.I;
 		bool still;
-		if (HandMode)
+		if (mode == Mode.Reel)
+		{
+			still = ToolReel.RodHeld;
+		}
+		else if (HandMode)
 		{
 			Transform bone = HeldItem.BoneOn(mode == Mode.LeftHand);
 			still = CharacterHands.On && bone != null && HeldItem.HandKey(bone) == key;
@@ -85,6 +101,11 @@ internal static class ItemCalibration
 		{
 			Plugin.L.LogInfo("Calibration: stopped (" + key + " is gone) - nothing saved");
 			Finish();
+			return;
+		}
+		if (mode == Mode.Reel)
+		{
+			ReelTick();
 			return;
 		}
 		if (VRInput.WasPressed(VRControl.MainPrimary))
@@ -128,7 +149,17 @@ internal static class ItemCalibration
 		{
 			return;
 		}
-		if (m == Mode.Item)
+		if (m == Mode.Reel)
+		{
+			if (!ToolReel.RodHeld)
+			{
+				Plugin.L.LogInfo("Calibration: hold the fishing rod in first person first (with the reel on: \"grip the reel with your other hand\")");
+				VRInput.Haptic(mainHand: true, 0.3f, 0.3f);
+				return;
+			}
+			key = "reel grip";
+		}
+		else if (m == Mode.Item)
 		{
 			if (CharacterHands.On)
 			{
@@ -163,6 +194,39 @@ internal static class ItemCalibration
 		VRInput.Haptic(mainHand: true, 0.8f, 0.15f);
 		VRInput.Haptic(mainHand: false, 0.8f, 0.15f);
 		Plugin.L.LogInfo("Calibration ON for " + key + ": other grip = grab and move it, A = save, B = default, right stick click = cancel");
+	}
+
+	private static void ReelTick()
+	{
+		if (VRInput.WasPressed(VRControl.MainStickClick))
+		{
+			Plugin.L.LogInfo("Calibration: cancelled - reel grip unchanged");
+			VRInput.Haptic(mainHand: true, 0.3f, 0.05f);
+			Finish();
+			return;
+		}
+		if (VRInput.WasPressed(VRControl.MainSecondary))
+		{
+			Plugin.ReelGrip.Value = "";
+			Plugin.L.LogInfo("Calibration: reel grip back to the default (on the controller)");
+			VRInput.Haptic(mainHand: true, 0.5f, 0.1f);
+		}
+		if (!VRInput.WasPressed(VRControl.MainPrimary))
+		{
+			return;
+		}
+		Transform c = ToolReel.Hand;
+		if (c == null || !RodModel.Knob(out Vector3 knob))
+		{
+			Plugin.L.LogInfo("Calibration: grip the reel with your other hand first, then put its handle in your palm and press A");
+			VRInput.Haptic(mainHand: true, 0.3f, 0.3f);
+			return;
+		}
+		VRRig rig = VRRig.I;
+		bool left = rig != null && c == rig.LeftHand;
+		ToolReel.SetGrip(left, Quaternion.Inverse(c.rotation) * (knob - c.position));
+		VRInput.Haptic(mainHand: true, 0.8f, 0.2f);
+		Finish();
 	}
 
 	private static void Finish()

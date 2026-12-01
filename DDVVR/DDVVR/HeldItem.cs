@@ -1284,9 +1284,9 @@ internal static class HeldItem
 		}
 		// cranking the reel: the hand is on the crank handle (it goes round with the reel, under your hand)
 		Transform rc = ToolReel.Hand;
-		if (rc != null && RodModel.Knob(out Vector3 knob))
+		if (rc != null && !ItemCalibration.ReelMode && RodModel.Knob(out Vector3 knob))
 		{
-			p += knob - rc.position;
+			p += knob - ToolReel.GripPoint(rc);
 		}
 		other.SetPositionAndRotation(p, r);
 	}
