@@ -1498,13 +1498,12 @@ internal static class HeldItem
 
 	private static readonly List<Transform> headObjs = new List<Transform>();
 
-	// Where the tool's head is, as a point on one of the held objects (in its own space). Called while the tool
-	// sits where the game holds it: along the tool's length, the end further from the character's hand (the
-	// game holds the handle), a little in from the very end. Effects and the cast circle are left out.
-	internal static bool ToolHeadInTool(out Transform obj, out Vector3 local)
+	// The two ends of the held tool along its length, as points on one of the held objects (in its own space):
+	// the middle of each end face of the box around what is drawn of it (effects and the cast circle left out).
+	internal static bool ToolEnds(out Transform obj, out Vector3 endA, out Vector3 endB)
 	{
 		obj = null;
-		local = default(Vector3);
+		endA = endB = default(Vector3);
 		if (hand == null)
 		{
 			return false;
@@ -1547,16 +1546,83 @@ internal static class HeldItem
 			Vector3 size = max - min;
 			int axis = (size.x >= size.y && size.x >= size.z) ? 0 : (size.y >= size.z ? 1 : 2);
 			Vector3 mid = (min + max) * 0.5f;
-			Vector3 endA = mid, endB = mid;
+			endA = mid;
+			endB = mid;
 			endA[axis] = min[axis];
 			endB[axis] = max[axis];
-			Vector3 handIn = t.InverseTransformPoint(hand.position);
-			Vector3 head = ((endA - handIn).sqrMagnitude > (endB - handIn).sqrMagnitude) ? endA : endB;
 			obj = t;
-			local = Vector3.Lerp(mid, head, 0.85f);
 			return true;
 		}
 		return false;
+	}
+
+	// Which end is the head, per tool, learned from the game's own animation (ToolSwing): "item=A" or "item=B".
+	private static readonly Dictionary<string, bool> headIsB = new Dictionary<string, bool>();
+
+	private static bool headsLoaded;
+
+	private static void LoadHeads()
+	{
+		if (headsLoaded)
+		{
+			return;
+		}
+		headsLoaded = true;
+		foreach (string part in Plugin.ToolHeadEnds.Value.Split(';'))
+		{
+			int eq = part.IndexOf('=');
+			if (eq > 0)
+			{
+				headIsB[part.Substring(0, eq).Trim()] = part.Substring(eq + 1).Trim() == "B";
+			}
+		}
+	}
+
+	internal static void LearnHead(bool isB)
+	{
+		LoadHeads();
+		string key = CurrentItem;
+		if (key.Length == 0 || (headIsB.TryGetValue(key, out bool was) && was == isB))
+		{
+			return;
+		}
+		headIsB[key] = isB;
+		List<string> parts = new List<string>();
+		foreach (KeyValuePair<string, bool> kv in headIsB)
+		{
+			parts.Add(kv.Key + "=" + (kv.Value ? "B" : "A"));
+		}
+		Plugin.ToolHeadEnds.Value = string.Join(";", parts);
+		Plugin.L.LogInfo("Tool head: " + key + " - learned which end is the head from the game's animation");
+	}
+
+	// Where the tool's head and handle end are, as points on one of the held objects (in its own space). The
+	// head is the end learned from the game's animation, else (not learned yet) the end further from where the
+	// game holds the tool. A little in from the very ends.
+	internal static bool ToolHeadInTool(out Transform obj, out Vector3 head, out Vector3 tail, out bool learned)
+	{
+		head = tail = default(Vector3);
+		learned = false;
+		if (!ToolEnds(out obj, out Vector3 a, out Vector3 b))
+		{
+			return false;
+		}
+		LoadHeads();
+		bool isB;
+		if (headIsB.TryGetValue(CurrentItem, out bool l))
+		{
+			isB = l;
+			learned = true;
+		}
+		else
+		{
+			Vector3 handIn = obj.InverseTransformPoint(hand.position);
+			isB = (b - handIn).sqrMagnitude > (a - handIn).sqrMagnitude;
+		}
+		Vector3 mid = (a + b) * 0.5f;
+		head = Vector3.Lerp(mid, isB ? b : a, 0.85f);
+		tail = Vector3.Lerp(mid, isB ? a : b, 0.85f);
+		return true;
 	}
 
 	private static readonly List<Vector3> headPts = new List<Vector3>();

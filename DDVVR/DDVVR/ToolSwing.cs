@@ -11,11 +11,13 @@ namespace DDVVR;
 // Physical use of the pickaxe and shovel (first person, character hands or VR hands).
 //  - Swing ([Hands] PhysicalSwing): a fast downward swing of the tool head in front of you (measured relative to
 //    your head, so walking or turning doesn't count; behind your head = a back swing, ignored) presses the game's
-//    "use tool" (pad X) once, when the head stops - the point of contact. The button keeps working as before.
-//  - Aim ([Hands] AimWithTool): when the tool is used (swing or button) the character turns to face the spot the
-//    tool's head is over, and the shovel digs there: where the swing stopped, or for the button, the ground under
-//    the head. The game still checks what can be hit there. The pickaxe swing only mines when its head goes into
-//    something mineable; a swing in the air does nothing.
+//    "use tool" (pad X) once, at contact: the pickaxe when its head goes into a rock, the shovel when its blade
+//    reaches the ground. A swing that hits nothing does nothing. The game's swing animation then plays 3x as fast
+//    up to its hit, so the hit lands soon after yours. The button keeps working as before.
+//  - Aim ([Hands] AimWithTool): when the tool is used (swing or button) the character turns to face the spot and
+//    the shovel digs there (stepping closer first for a far spot): the contact point of a swing; for the button,
+//    the ground under the pickaxe head, or where the shovel points (along it to the ground). The game still checks
+//    what can be hit there. Which end of the shovel is the blade is learned from the game's own dig animation.
 internal static class ToolSwing
 {
 	private static float injectUntil;
@@ -51,6 +53,26 @@ internal static class ToolSwing
 	private static Transform headObj;
 
 	private static Vector3 headInTool;
+
+	private static Vector3 tailInTool;
+
+	private static string headLogged = "";
+
+	private static bool headLearned;
+
+	// the shovel blade's lowest height above the ground during the current swing
+	private static float lowestAbove;
+
+	// the character's animation runs faster from a physical swing's use until the game's hit moment
+	private static Animator fastAnim;
+
+	private static float fastRestSpeed = 1f;
+
+	private static float fastUntil;
+
+	private const float FastSpeed = 3f;
+
+	private static readonly RaycastHit[] groundHits = new RaycastHit[16];
 
 	private static bool ready;
 
@@ -101,6 +123,8 @@ internal static class ToolSwing
 		P(typeof(Tool), "Use", nameof(UsePre), null);
 		P(typeof(GardeningShovel), "GetToolUseWorldPosition", null, nameof(ShovelPosPost));
 		P(typeof(Pickaxe), "MoveAvatarIntoPosition", nameof(PickaxeMovePre), null);
+		P(typeof(Pickaxe), "OnAvatarAnimationEvent", nameof(AnimEventPre), null);
+		P(typeof(GardeningShovel), "OnAvatarAnimationEvent", nameof(AnimEventPre), null);
 	}
 
 	// The aim for a use happening now: the swing's contact point right after a swing, else where the tool points.
@@ -135,7 +159,16 @@ internal static class ToolSwing
 			}
 			PlayerAvatar ply = Game.Ply;
 			PlayerAvatar owner = __instance._avatarOwner;
-			if (ply == null || (owner != null && owner.Pointer != ply.Pointer) || !Aim(out Vector3 p))
+			if (ply == null || (owner != null && owner.Pointer != ply.Pointer))
+			{
+				return;
+			}
+			// a physical swing has already happened: play the game's swing quickly up to the hit
+			if (Time.unscaledTime < swingAimUntil)
+			{
+				SpeedUp();
+			}
+			if (!Aim(out Vector3 p))
 			{
 				return;
 			}
@@ -217,12 +250,82 @@ internal static class ToolSwing
 		}
 	}
 
+	private static void SpeedUp()
+	{
+		Transform hand = HeldItem.HandBone;
+		Animator a = (hand != null) ? hand.GetComponentInParent<Animator>() : null;
+		if (a == null)
+		{
+			return;
+		}
+		if (fastAnim == null)
+		{
+			fastRestSpeed = a.speed;
+		}
+		fastAnim = a;
+		a.speed = fastRestSpeed * FastSpeed;
+		fastUntil = Time.unscaledTime + 1.2f;
+	}
+
+	private static void SlowDown()
+	{
+		try
+		{
+			if (fastAnim != null && !fastAnim.WasCollected)
+			{
+				fastAnim.speed = fastRestSpeed;
+			}
+		}
+		catch
+		{
+		}
+		fastAnim = null;
+	}
+
+	// The game's animation moments: the hit ends the fast part; the shovel's hit (blade in the ground) shows
+	// which end of the shovel is its blade.
+	private static void AnimEventPre(Tool __instance, string eventName)
+	{
+		try
+		{
+			if (eventName == "miningHit" || eventName == "shovelHit" || eventName == "AnimCancel")
+			{
+				SlowDown();
+			}
+			if (eventName != "shovelHit" || __instance == null || Game.Ply == null)
+			{
+				return;
+			}
+			PlayerAvatar owner = __instance._avatarOwner;
+			if (owner != null && owner.Pointer != Game.Ply.Pointer)
+			{
+				return;
+			}
+			if (HeldItem.ToolEnds(out Transform obj, out Vector3 a, out Vector3 b))
+			{
+				float ya = obj.TransformPoint(a).y, yb = obj.TransformPoint(b).y;
+				if (Mathf.Abs(ya - yb) > 0.1f)
+				{
+					HeldItem.LearnHead(yb < ya);
+					nextHead = 0f;
+				}
+			}
+		}
+		catch
+		{
+		}
+	}
+
 	// Update: is a pickaxe / shovel in hand, and where is its head on the tool (worked out while the tool still
 	// sits where the game holds it; found again when you grab it differently).
 	public static void Tick()
 	{
 		VRRig rig = VRRig.I;
 		ready = false;
+		if (fastAnim != null && Time.unscaledTime > fastUntil)
+		{
+			SlowDown();
+		}
 		if (rig == null || !rig.TrackingValid || !HeldItem.Active || !Game.Driving || SettingsMenu.Open || ItemCalibration.Active || !SwingTool(out bool pickaxe) || Game.PlayerT == null)
 		{
 			havePrev = false;
@@ -243,9 +346,15 @@ internal static class ToolSwing
 			grabVersion = HeldItem.GrabVersion;
 			nextHead = now + 1f;
 			// false = nothing drawn in the hand (the tool was put away)
-			if (!HeldItem.ToolHeadInTool(out headObj, out headInTool))
+			if (!HeldItem.ToolHeadInTool(out headObj, out headInTool, out tailInTool, out bool learned))
 			{
 				headObj = null;
+			}
+			headLearned = learned;
+			if (headObj != null && headLogged != HeldItem.CurrentItem + learned)
+			{
+				headLogged = HeldItem.CurrentItem + learned;
+				Plugin.L.LogInfo("Tool head: " + HeldItem.CurrentItem + " on " + headObj.name + ", " + (headInTool - tailInTool).magnitude.ToString("0.00") + " m long, head end " + (learned ? "learned from the game's animation" : "guessed (the end away from the game's grip) until the game's own dig shows it"));
 			}
 			// a new head estimate is not a movement
 			havePrev = false;
@@ -285,9 +394,11 @@ internal static class ToolSwing
 	private static void Swing(VRRig rig, Transform c, bool pickaxe, float now)
 	{
 		Vector3 tipWorld = headObj.TransformPoint(headInTool);
-		float ground = Game.PlayerT.position.y;
-		// the ground under the tool's head
-		aimNow = Clamp(new Vector3(tipWorld.x, ground, tipWorld.z));
+		Vector3 tailWorld = headObj.TransformPoint(tailInTool);
+		float ground = GroundAt(tipWorld);
+		// the button's aim: the pickaxe at the ground under its head; the shovel where it points, along its
+		// length from the handle through the blade to the ground (or under the blade when held level)
+		aimNow = pickaxe ? Clamp(new Vector3(tipWorld.x, ground, tipWorld.z)) : PointedAt(tailWorld, tipWorld, ground);
 		if (!Plugin.PhysicalSwing.Value)
 		{
 			havePrev = false;
@@ -334,11 +445,24 @@ internal static class ToolSwing
 				}
 				return;
 			}
-			// the shovel digs where its head stops (slows to well below the swing's peak), or after 0.35 s
-			if (ended)
+			// the shovel digs when its blade reaches the ground, there (until the game's own dig has shown which
+			// end is the blade, either end counts)
+			Vector3 blade = (!headLearned && tailWorld.y < tipWorld.y) ? tailWorld : tipWorld;
+			float above = blade.y - GroundAt(blade);
+			lowestAbove = Mathf.Min(lowestAbove, above);
+			if (above < 0.06f)
 			{
 				swinging = false;
-				Fire(rig, c, pickaxe, tipWorld, ground, now);
+				Fire(rig, c, pickaxe, blade, ground, now);
+			}
+			else if (speed < 0.35f * peak || now - swingStart > 0.6f)
+			{
+				swinging = false;
+				cooldownUntil = now;
+				if (logs++ < 40)
+				{
+					Plugin.L.LogInfo("Swing: shovel blade didn't reach the ground (" + lowestAbove.ToString("0.00") + " m above it at the lowest)");
+				}
 			}
 			return;
 		}
@@ -355,6 +479,7 @@ internal static class ToolSwing
 		{
 			armed = false;
 			swinging = true;
+			lowestAbove = float.MaxValue;
 			if (pickaxe)
 			{
 				FindRocks();
@@ -522,6 +647,68 @@ internal static class ToolSwing
 		{
 			Plugin.L.LogInfo("Aim: stepped " + (dist - 0.8f).ToString("0.00") + " m towards the spot");
 		}
+	}
+
+	// The height of the ground (or whatever solid is there) under a point, else the character's feet. The
+	// character and what it holds are skipped.
+	private static float GroundAt(Vector3 p)
+	{
+		float y = Game.PlayerT.position.y;
+		try
+		{
+			Transform hand = HeldItem.HandBone;
+			Transform body = (hand != null) ? BodyRoot(hand) : null;
+			int n = Physics.RaycastNonAlloc(p + Vector3.up * 1.5f, Vector3.down, groundHits, 4f, -1, QueryTriggerInteraction.Ignore);
+			float best = float.MaxValue;
+			for (int i = 0; i < n; i++)
+			{
+				RaycastHit h = groundHits[i];
+				Collider col = h.collider;
+				if (col == null || h.distance >= best || col.transform.IsChildOf(Game.PlayerT) || (body != null && col.transform.IsChildOf(body)))
+				{
+					continue;
+				}
+				best = h.distance;
+				y = h.point.y;
+			}
+		}
+		catch
+		{
+		}
+		return y;
+	}
+
+	private static Transform BodyRoot(Transform hand)
+	{
+		for (Transform t = hand; t != null; t = t.parent)
+		{
+			if (t.name == "avatarFull")
+			{
+				return t;
+			}
+		}
+		return null;
+	}
+
+	// Along the tool from its handle end through its head down to the ground, or the ground under the head when
+	// the tool isn't pointing down.
+	private static Vector3 PointedAt(Vector3 tail, Vector3 head, float ground)
+	{
+		Vector3 d = head - tail;
+		float len = d.magnitude;
+		if (len > 1e-3f)
+		{
+			d /= len;
+			if (d.y < -0.25f)
+			{
+				float t = (ground - head.y) / d.y;
+				if (t >= 0f && t < 3f)
+				{
+					return Clamp(head + d * t);
+				}
+			}
+		}
+		return Clamp(new Vector3(head.x, ground, head.z));
 	}
 
 	// no further than 3 m from the character
