@@ -914,6 +914,7 @@ internal static class HeldItem
 			{
 				PlaceOtherHand();
 			}
+			ToolSwing.Placed();
 		}
 		catch
 		{
@@ -1497,69 +1498,65 @@ internal static class HeldItem
 
 	private static readonly List<Transform> headObjs = new List<Transform>();
 
-	// Where the tool's head is, in the controller's space: the far end of the tool from where the game holds it
-	// (the origin of the object it hangs from), along the tool's length - wherever on the shaft you hold it.
-	// Effects and the cast circle are left out. Null = nothing drawn.
-	internal static Vector3? ToolHeadLocal(Transform c)
+	// Where the tool's head is, as a point on one of the held objects (in its own space). Called while the tool
+	// sits where the game holds it: along the tool's length, the end further from the character's hand (the
+	// game holds the handle), a little in from the very end. Effects and the cast circle are left out.
+	internal static bool ToolHeadInTool(out Transform obj, out Vector3 local)
 	{
+		obj = null;
+		local = default(Vector3);
 		if (hand == null)
 		{
-			return null;
+			return false;
 		}
 		CollectHeld(headObjs);
 		headObjs.AddRange(looseT);
-		Vector3 origin = Vector3.zero;
-		Vector3 sum = Vector3.zero;
-		int count = 0;
-		headPts.Clear();
 		foreach (Transform t in headObjs)
 		{
 			if (t == null)
 			{
 				continue;
 			}
+			headPts.Clear();
 			foreach (Renderer r in t.GetComponentsInChildren<Renderer>(false))
 			{
 				if (r == null || !r.enabled || r.TryCast<ParticleSystemRenderer>() != null || r.TryCast<SpriteRenderer>() != null)
 				{
 					continue;
 				}
-				if (headPts.Count == 0)
-				{
-					origin = t.position;
-				}
 				Bounds lb = r.localBounds;
 				SkinnedMeshRenderer sk = r.TryCast<SkinnedMeshRenderer>();
 				Transform space = (sk != null && sk.rootBone != null) ? sk.rootBone : r.transform;
+				Vector3 e = lb.extents;
 				for (int k = 0; k < 8; k++)
 				{
-					Vector3 e = lb.extents;
 					Vector3 corner = lb.center + new Vector3((k & 1) != 0 ? e.x : -e.x, (k & 2) != 0 ? e.y : -e.y, (k & 4) != 0 ? e.z : -e.z);
-					Vector3 w = space.TransformPoint(corner);
-					headPts.Add(w);
-					sum += w;
-					count++;
+					headPts.Add(t.InverseTransformPoint(space.TransformPoint(corner)));
 				}
 			}
+			if (headPts.Count == 0)
+			{
+				continue;
+			}
+			Vector3 min = headPts[0], max = headPts[0];
+			foreach (Vector3 q in headPts)
+			{
+				min = Vector3.Min(min, q);
+				max = Vector3.Max(max, q);
+			}
+			Vector3 size = max - min;
+			int axis = (size.x >= size.y && size.x >= size.z) ? 0 : (size.y >= size.z ? 1 : 2);
+			Vector3 mid = (min + max) * 0.5f;
+			Vector3 endA = mid, endB = mid;
+			endA[axis] = min[axis];
+			endB[axis] = max[axis];
+			Vector3 handIn = t.InverseTransformPoint(hand.position);
+			Vector3 head = ((endA - handIn).sqrMagnitude > (endB - handIn).sqrMagnitude) ? endA : endB;
+			obj = t;
+			local = Vector3.Lerp(mid, head, 0.85f);
+			return true;
 		}
-		if (count == 0)
-		{
-			return null;
-		}
-		Vector3 dir = sum / count - origin;
-		if (dir.sqrMagnitude < 1e-6f)
-		{
-			return Quaternion.Inverse(c.rotation) * (sum / count - c.position);
-		}
-		dir.Normalize();
-		float far = 0f;
-		foreach (Vector3 w in headPts)
-		{
-			far = Mathf.Max(far, Vector3.Dot(w - origin, dir));
-		}
-		// a little in from the very end: the middle of the blade / the pick's head
-		Vector3 head = origin + dir * Mathf.Min(far * 0.9f, 1.5f);
-		return Quaternion.Inverse(c.rotation) * (head - c.position);
+		return false;
 	}
 
 	private static readonly List<Vector3> headPts = new List<Vector3>();

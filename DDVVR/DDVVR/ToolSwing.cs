@@ -47,7 +47,16 @@ internal static class ToolSwing
 
 	private static int grabVersion = -1;
 
-	private static Vector3? headLocal;
+	// the tool's head: a point on one of the held objects, in that object's space
+	private static Transform headObj;
+
+	private static Vector3 headInTool;
+
+	private static bool ready;
+
+	private static bool readyPickaxe;
+
+	private static Transform readyController;
 
 	private static float nextHead;
 
@@ -208,10 +217,12 @@ internal static class ToolSwing
 		}
 	}
 
+	// Update: is a pickaxe / shovel in hand, and where is its head on the tool (worked out while the tool still
+	// sits where the game holds it; found again when you grab it differently).
 	public static void Tick()
 	{
 		VRRig rig = VRRig.I;
-		aimNow = null;
+		ready = false;
 		if (rig == null || !rig.TrackingValid || !HeldItem.Active || !Game.Driving || SettingsMenu.Open || ItemCalibration.Active || !SwingTool(out bool pickaxe) || Game.PlayerT == null)
 		{
 			havePrev = false;
@@ -226,23 +237,54 @@ internal static class ToolSwing
 			return;
 		}
 		float now = Time.unscaledTime;
-		// where the tool head is, in the controller's space (found again when you grab it differently)
-		if (c != lastController || HeldItem.GrabVersion != grabVersion || now > nextHead)
+		if (c != lastController || HeldItem.GrabVersion != grabVersion || now > nextHead || headObj == null || headObj.WasCollected)
 		{
 			lastController = c;
 			grabVersion = HeldItem.GrabVersion;
 			nextHead = now + 1f;
-			// null = nothing drawn in the hand (the tool was put away)
-			headLocal = HeldItem.ToolHeadLocal(c);
+			// false = nothing drawn in the hand (the tool was put away)
+			if (!HeldItem.ToolHeadInTool(out headObj, out headInTool))
+			{
+				headObj = null;
+			}
 			// a new head estimate is not a movement
 			havePrev = false;
 		}
-		if (!headLocal.HasValue)
+		if (headObj == null)
 		{
 			swinging = false;
 			return;
 		}
-		Vector3 tipWorld = c.position + c.rotation * headLocal.Value;
+		ready = true;
+		readyPickaxe = pickaxe;
+		readyController = c;
+	}
+
+	// After the held tool has been placed on the controller this frame: where its head is now, the aim, and the
+	// swing.
+	public static void Placed()
+	{
+		aimNow = null;
+		if (!ready || headObj == null || headObj.WasCollected || Game.PlayerT == null)
+		{
+			return;
+		}
+		try
+		{
+			Swing(VRRig.I, readyController, readyPickaxe, Time.unscaledTime);
+		}
+		catch (Exception ex)
+		{
+			if (logs++ < 40)
+			{
+				Plugin.L.LogWarning("Swing: " + ex.Message);
+			}
+		}
+	}
+
+	private static void Swing(VRRig rig, Transform c, bool pickaxe, float now)
+	{
+		Vector3 tipWorld = headObj.TransformPoint(headInTool);
 		float ground = Game.PlayerT.position.y;
 		// the ground under the tool's head
 		aimNow = Clamp(new Vector3(tipWorld.x, ground, tipWorld.z));
@@ -379,12 +421,13 @@ internal static class ToolSwing
 	}
 
 	// Does the pickaxe head's path this frame (from last frame's spot to this one) go into a rock or a blocker the
-	// pickaxe breaks? Their colliders (25 cm around the path), or else what is drawn of them (15 cm around it).
+	// pickaxe breaks? Their solid colliders (12 cm around the path; not the larger trigger zones around them), or
+	// else what is drawn of them (15 cm around it).
 	// at = where the rock is.
 	private static bool HitRock(Vector3 from, Vector3 to, out Vector3 at)
 	{
 		at = to;
-		int n = Physics.OverlapCapsuleNonAlloc(from, to, 0.25f, hits, -1, QueryTriggerInteraction.Collide);
+		int n = Physics.OverlapCapsuleNonAlloc(from, to, 0.12f, hits, -1, QueryTriggerInteraction.Ignore);
 		for (int i = 0; i < n; i++)
 		{
 			Collider col = hits[i];

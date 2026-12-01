@@ -24,6 +24,8 @@ internal static class BodyFacing
 
 	private static float stillFor;
 
+	private static float nextFind;
+
 	public static void Tick()
 	{
 		try
@@ -41,9 +43,23 @@ internal static class BodyFacing
 					Plugin.L.LogInfo("BodyFacing: body " + Util.Path(body));
 				}
 			}
-			if (body == null || body.WasCollected)
+			if (body != null && body.WasCollected)
 			{
 				body = null;
+			}
+			if (body == null && player != null && Time.unscaledTime > nextFind)
+			{
+				// the body may be built after the character: look again now and then until it is there
+				nextFind = Time.unscaledTime + 2f;
+				body = FindBody(player);
+				if (body != null)
+				{
+					bodyRest = body.localRotation;
+					Plugin.L.LogInfo("BodyFacing: body " + Util.Path(body));
+				}
+			}
+			if (player == null)
+			{
 				return;
 			}
 			VRRig rig = VRRig.I;
@@ -68,7 +84,7 @@ internal static class BodyFacing
 						Game.Ply.ForceAvatarRotation(face);
 					}
 				}
-				if (f.sqrMagnitude > 0.01f)
+				if (f.sqrMagnitude > 0.01f && body != null)
 				{
 					// turn the body by the angle between the character's facing and your headset's (about the up axis)
 					Vector3 pf = player.forward;
@@ -81,7 +97,7 @@ internal static class BodyFacing
 					}
 				}
 			}
-			if (!on && !turned)
+			if (body == null || (!on && !turned))
 			{
 				return;
 			}
@@ -117,8 +133,18 @@ internal static class BodyFacing
 		turned = false;
 	}
 
+	// The drawn body: "avatarFull" above the character's hand bone (it need not be under the character's own
+	// object), else under the character.
 	private static Transform FindBody(Transform root)
 	{
+		Transform h = HeldItem.HandBone;
+		for (Transform t = (h != null && !h.WasCollected) ? h.parent : null; t != null; t = t.parent)
+		{
+			if (t.name == "avatarFull")
+			{
+				return t;
+			}
+		}
 		foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
 		{
 			if (t != null && t.name == "avatarFull")
