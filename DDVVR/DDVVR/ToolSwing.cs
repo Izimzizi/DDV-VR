@@ -11,8 +11,9 @@ namespace DDVVR;
 //    your head, so walking or turning doesn't count; behind your head = a back swing, ignored) presses the game's
 //    "use tool" (pad X) once, when the head stops - the point of contact. The button keeps working as before.
 //  - Aim ([Hands] AimWithTool): when the tool is used (swing or button) the character turns to face the spot the
-//    tool points at, and the shovel digs there: where the swing stopped, or for the button, where the tool's
-//    shaft points at the ground (or the ground under its head). The game still checks what can be hit there.
+//    tool's head is over, and the shovel digs there: where the swing stopped, or for the button, the ground under
+//    the head. The game still checks what can be hit there. The pickaxe swing only mines when its head goes into
+//    something mineable; a swing in the air does nothing.
 internal static class ToolSwing
 {
 	private static float injectUntil;
@@ -30,6 +31,10 @@ internal static class ToolSwing
 	private static bool havePrev;
 
 	private static Vector3 prevTip;
+
+	private static Vector3 prevTipWorld;
+
+	private static readonly Collider[] hits = new Collider[16];
 
 	private static Transform lastController;
 
@@ -192,7 +197,8 @@ internal static class ToolSwing
 		}
 		Vector3 tipWorld = c.position + c.rotation * headLocal.Value;
 		float ground = Game.PlayerT.position.y;
-		aimNow = PointedAt(c.position, tipWorld, ground);
+		// the ground under the tool's head
+		aimNow = Clamp(new Vector3(tipWorld.x, ground, tipWorld.z));
 		if (!Plugin.PhysicalSwing.Value)
 		{
 			havePrev = false;
@@ -207,16 +213,40 @@ internal static class ToolSwing
 		{
 			havePrev = true;
 			prevTip = tip;
+			prevTipWorld = tipWorld;
 			return;
 		}
 		Vector3 v = (tip - prevTip) / dt;
+		Vector3 fromWorld = prevTipWorld;
 		prevTip = tip;
+		prevTipWorld = tipWorld;
 		float speed = v.magnitude;
 		if (swinging)
 		{
-			// the hit lands where the head stops (slows to well below the swing's peak), or after 0.35 s
 			peak = Mathf.Max(peak, speed);
-			if (speed < 0.35f * peak || v.y > 0f || now - swingStart > 0.35f)
+			bool ended = speed < 0.35f * peak || v.y > 0f || now - swingStart > 0.35f;
+			if (pickaxe)
+			{
+				// the pickaxe only mines when its head goes into a rock (or a blocker it can break)
+				if (HitRock(fromWorld, tipWorld, out Vector3 at))
+				{
+					swinging = false;
+					Fire(rig, c, pickaxe, at, ground, now);
+				}
+				else if (ended)
+				{
+					// a swing in the air: nothing happens, ready again once it slows down
+					swinging = false;
+					cooldownUntil = now;
+					if (logs++ < 40)
+					{
+						Plugin.L.LogInfo("Swing: pickaxe hit nothing to mine");
+					}
+				}
+				return;
+			}
+			// the shovel digs where its head stops (slows to well below the swing's peak), or after 0.35 s
+			if (ended)
 			{
 				swinging = false;
 				Fire(rig, c, pickaxe, tipWorld, ground, now);
@@ -270,25 +300,28 @@ internal static class ToolSwing
 		}
 	}
 
-	// Where the tool points: along the shaft (controller -> head) down to the ground, or the ground under the
-	// head when the tool isn't pointing down.
-	private static Vector3 PointedAt(Vector3 from, Vector3 tip, float ground)
+	// Does the pickaxe head's path this frame (a 25 cm ball from last frame's spot to this one) touch something
+	// the game's pickaxe would mine? at = the point on it nearest the head.
+	private static bool HitRock(Vector3 from, Vector3 to, out Vector3 at)
 	{
-		Vector3 d = tip - from;
-		float len = d.magnitude;
-		if (len > 1e-3f)
+		at = to;
+		int n = Physics.OverlapCapsuleNonAlloc(from, to, 0.25f, hits, -1, QueryTriggerInteraction.Collide);
+		for (int i = 0; i < n; i++)
 		{
-			d /= len;
-			if (d.y < -0.3f)
+			Collider col = hits[i];
+			try
 			{
-				float t = (ground - from.y) / d.y;
-				if (t > 0f && t < 3f)
+				if (col != null && (Pickaxe.IsValidMiningRock(col) || Pickaxe.IsValidBlocker(col)))
 				{
-					return Clamp(from + d * t);
+					at = col.ClosestPoint(to);
+					return true;
 				}
 			}
+			catch
+			{
+			}
 		}
-		return Clamp(new Vector3(tip.x, ground, tip.z));
+		return false;
 	}
 
 	// no further than 2 m from the character

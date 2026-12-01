@@ -66,6 +66,8 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<float> EyeHeightSmoothing;
 
+	internal static ConfigEntry<bool> BodyFacesHead;
+
 	internal static ConfigEntry<float> BuildModeTilt;
 
 	internal static ConfigEntry<bool> BuildModeGamepad;
@@ -336,6 +338,7 @@ public class Plugin : BasePlugin
 		Patches.Install(Harmony);
 		global::DDVVR.ToolDiag.Install(Harmony);
 		global::DDVVR.ToolSwing.Install(Harmony);
+		global::DDVVR.BodyFacing.Install(Harmony);
 		SpawnHost();
 		L.LogInfo("Disney Dreamlight Valley VR " + Version + " (DDV-VR fork) loaded (Unity " + Application.unityVersion + ", " + SystemInfo.graphicsDeviceType.ToString() + ")");
 		try
@@ -414,13 +417,14 @@ public class Plugin : BasePlugin
 		GrabTools = Config.Bind("Hands", "GrabTools", defaultValue: true, "CharacterHands: a tool you pick floats in front of you; grip near it to take it, exactly where and how you grab it (grab it again with either hand any time). Off = it sits in the character's hand.");
 		PhysicalSwing = Config.Bind("Hands", "PhysicalSwing", defaultValue: true, "First person: swing the pickaxe or shovel (a fast downward swing) to use it, like pressing the use-tool button.");
 		SwingSpeed = Config.Bind("Hands", "SwingSpeed", 2.5f, "PhysicalSwing: how fast the tool head must move (metres per second, relative to your head).");
-		AimWithTool = Config.Bind("Hands", "AimWithTool", defaultValue: true, "First person: the pickaxe and shovel are used where the tool points (where a swing stops, or where the tool points at the ground when you press the button): the character turns to face that spot and the shovel digs there. Off = in front of the character, as in the game.");
+		AimWithTool = Config.Bind("Hands", "AimWithTool", defaultValue: true, "First person: the pickaxe and shovel are used where the tool head is (where a swing stops, or the ground under the head when you press the button): the character turns to face that spot and the shovel digs there. Off = in front of the character, as in the game.");
 		HandOffsets = Config.Bind("Hands", "HandOffsets", "", "CharacterHands: the hands line up with the controllers by themselves; this fine-tunes where the grip sits on each controller (right=px,py,pz metres, rx,ry,rz degrees;left=...). Set with \"Calibrate left / right hand\" in the VR settings menu. A controller without its own entry uses the mirror image of the other. Empty = defaults.");
 		RodInHand = Config.Bind("Hands", "RodInHand", defaultValue: true, "The fishing rod stays in your hand while fishing (cast, wait, catch). Off = it follows the game's fishing animation like the other tools (ItemAnimDetach).");
 		BuildModeGamepad = Config.Bind("Controls", "BuildModeGamepad", defaultValue: true, "Build mode: the VR controllers are a plain gamepad (left stick moves the cursor smoothly, right stick turns / tilts / zooms the camera) instead of the menu controls.");
 		EyeFromHeadBone = Config.Bind("View", "EyeFromHeadBone", defaultValue: true, "First person: eye height follows the character's head (crouching etc.). false = fixed EyeHeight.");
 		EyeHeight = Config.Bind("View", "EyeHeight", 0.8f, "First person: eye height above the character's feet when the head is not used (metres).");
 		EyeHeightSmoothing = Config.Bind("View", "EyeHeightSmoothing", 4f, "First person: how quickly your eye height follows the character's head (0 = no smoothing).");
+		BodyFacesHead = Config.Bind("View", "BodyFacesHead", defaultValue: true, "First person: the character faces where your headset faces, also when walking sideways or backwards. Off = it turns to the walking direction, as in the game.");
 		HideBodyInFirstPerson = Config.Bind("View", "HideBodyInFirstPerson", defaultValue: true, "First person: hide the character's body (so you don't look out of its head).");
 		DisabledRenderFeatures = Config.Bind("Camera", "DisabledRenderFeatures", "DepthOfField,MotionBlur,AmbientOcclusion", "Game render effects switched off in VR (post-processing effect names like DepthOfField, MotionBlur, Bloom, Vignette, Grain, ChromaticAberration, AmbientOcclusion, ColorGrading, and Fog; comma separated). The log lists the effects the game uses.");
 		WorldScale = Config.Bind("Camera", "WorldScale", 1f, "Scales your real movement / eye distance. >1 = you feel bigger (the world looks like a model / diorama), <1 = smaller.");

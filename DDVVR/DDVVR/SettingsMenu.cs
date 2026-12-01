@@ -68,6 +68,7 @@ internal static class SettingsMenu
 		Num("First person eye height offset", Plugin.EyeHeightOffset, 0.05f, -2f, 3f);
 		Bool("First person: eye follows the head (off = fixed height)", Plugin.EyeFromHeadBone);
 		Num("First person fixed eye height", Plugin.EyeHeight, 0.05f, 0.5f, 3f);
+		Bool("First person: body faces where you look", Plugin.BodyFacesHead);
 		Bool("Hide body in first person", Plugin.HideBodyInFirstPerson);
 		Head("Turning / walking (first person)");
 		Bool("Snap turn", Plugin.SnapTurn);
@@ -114,7 +115,7 @@ internal static class SettingsMenu
 		Bool("Item plays the game's animation when used", Plugin.ItemAnimDetach);
 		Bool("Swing the pickaxe / shovel to use it", Plugin.PhysicalSwing);
 		Num("  swing speed needed (m/s)", Plugin.SwingSpeed, 0.25f, 1f, 6f);
-		Bool("Pickaxe / shovel hit where the tool points", Plugin.AimWithTool);
+		Bool("Pickaxe / shovel hit where the tool head is", Plugin.AimWithTool);
 		Bool("First person: swap X and B", Plugin.SwapXBFirstPerson);
 		Bool("Pointer (right grip + A = on/off, then A = interact / walk)", Plugin.PointerInteract);
 		Bool("Energy + objectives on left hand", Plugin.HandHud);

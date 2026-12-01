@@ -1921,6 +1921,12 @@ internal static class HeldItem
 	// the tool the character is using right now (set by ToolInUse)
 	private static Tool usingTool;
 
+	// The player is doing something (using a tool, a task other than walking).
+	internal static bool PlayerBusy()
+	{
+		return Using();
+	}
+
 	private static bool ToolInUse()
 	{
 		if (tools == null || Time.unscaledTime > nextTools)
