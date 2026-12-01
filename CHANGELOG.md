@@ -19,11 +19,38 @@ becomes that version's section, and the release notes on GitHub are taken from i
   tip. (#7)
 - Tool and fishing diagnostic for developers: `[Diagnostics] ToolDiag` (off by default) logs tool use and
   fishing steps, and records controller motion to `BepInEx\ddvvr_tooldiag.csv`. (#7)
+- **The character's own hands** in first person, instead of the VR hand models: `[Hands] CharacterHands`
+  (off by default). They line up with the controllers by themselves, are mirrored like the VR hands, show the
+  game's finger animation and leave armour out. `[Hands] ToolsHand` (Right by default) picks which of your hands
+  holds tools; "Calibrate left / right hand" in the VR settings menu fine-tunes each hand (`[Hands] HandOffsets`).
+  They are drawn in the game's menus too. (#10)
+- **Grab tools:** with character hands, a tool you pick floats in front of you; grip near it to take it exactly
+  where and how you grab it, and grab it again with either hand any time. `[Hands] GrabTools` (on by default).
+  (#10)
+- **Swing the pickaxe or shovel** to use it: a fast downward swing hits or digs at contact, where the tool head
+  is. `[Hands] PhysicalSwing` (on), `SwingSpeed` (2.5 m/s) and `AimWithTool` (on). The use-tool button keeps
+  working. (#10)
+- **Tilt the watering can** to water under its spout: `[Hands] PhysicalPour` (on by default). (#10)
+- **Physical fishing:** hold the rod back and fling it forward to cast, pull it up to hook a fish or reel, pull
+  up with no bite to cancel. The line stays on the rod tip and the hook hangs from it on a short string.
+  `[Hands] PhysicalCast` (on), `CastSpeed` and `YankSpeed` (2 m/s). (#10)
+- The character faces where your headset faces, also when walking sideways or backwards: `[View] BodyFacesHead`
+  (on by default). (#10)
+- "Calibrate this item" in the VR settings menu: grab the held item with the other hand and move / turn it to
+  set its placement (`[Hands] HeldItemOffsets`). The fishing rod gets its own placement. (#10)
+
+### Changed
+
+- **The VR settings menu opens with both stick clicks** (holding them re-centres the view). The Steam Frame's
+  View + Menu combo is removed (`[SteamPad] SettingsCombo` / `SettingsComboHold` are gone), because it also
+  opened the game's menu. Y + left stick click still works. (#10)
+- The VR settings menu's Hands section shows only what applies to the chosen hands. (#10)
+- A caught fish or reward floats above the controller that isn't holding a tool. The fishing rod is mirrored when
+  it is held in the right hand. (#10)
 
 ### Fixed
 
 - With `SkipIntros` on, the game could crash just before the start menu's "press any key". (#9)
-
 ## [0.2.0] - 2026-11-30
 
 First release of DDV-VR, a fork of King-EJ's
