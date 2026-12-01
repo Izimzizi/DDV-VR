@@ -1351,11 +1351,11 @@ internal static class HeldItem
 		}
 	}
 
-	// The carried tool: tools the game put in / near the hand, and items on the hand bone itself.
+	// The carried tool: the grips of tools the game put in / near the hand, and items on the hand bone itself.
 	private static void CollectHeld(List<Transform> list)
 	{
 		list.Clear();
-		list.AddRange(looseT);
+		list.AddRange(looseG);
 		for (int c = 0; c < hand.childCount; c++)
 		{
 			Transform ch = hand.GetChild(c);
@@ -1584,6 +1584,9 @@ internal static class HeldItem
 
 	private static readonly List<Quaternion> looseR = new List<Quaternion>();
 
+	// each carried tool's grip (fishing rod: bn_rod_01 - the handle is animated inside root_rod)
+	private static readonly List<Transform> looseG = new List<Transform>();
+
 	private static readonly HashSet<string> looseLogged = new HashSet<string>();
 
 	// Children of a carried tool that the game places in the world (the fishing rod's cast circle, and the
@@ -1691,6 +1694,7 @@ internal static class HeldItem
 		looseT.Clear();
 		looseP.Clear();
 		looseR.Clear();
+		looseG.Clear();
 		pinT.Clear();
 		pinP.Clear();
 		pinR.Clear();
@@ -1749,6 +1753,7 @@ internal static class HeldItem
 				looseT.Add(t);
 				looseP.Add(relP);
 				looseR.Add(relR);
+				looseG.Add(Grip(tool, t));
 				FishingRod rod = tool.TryCast<FishingRod>();
 				if (rod != null)
 				{
