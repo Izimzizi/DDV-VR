@@ -98,9 +98,10 @@ internal static class StartupSkip
 
 	// The start menu's copyright / warning screen gets no delay, display or fade time. Its steps are async methods
 	// (CancellationToken in, Task out) and patching them crashed the game at times, so the start menu is not
-	// patched: Tick (every frame from VRBehaviour) finds the running start menu and keeps its copyright times near
-	// zero, and keeps the copyright panel hidden, until that screen is over. The screen itself still runs, as it
-	// sets up the start menu.
+	// patched. The game reads the copyright times in the frame it creates the start menu, so Tick (every frame from
+	// VRBehaviour) sets them on the loaded start menu prefab before then, and the menu made from it starts with
+	// them. As a fallback the copyright panel is shrunk to nothing while it is up (its fade sets the alpha each
+	// frame, but not the scale). The screen itself still runs, as it sets up the start menu.
 	private static bool menuDone;
 
 	private static Mdl.Ui.NewStartMenu menu;
@@ -109,7 +110,11 @@ internal static class StartupSkip
 
 	private static float panelUpAt = -1f;
 
-	private static int resets;
+	private static CanvasGroup hiddenPanel;
+
+	private static Vector3 panelScale;
+
+	private static int prefabs;
 
 	public static void Tick()
 	{
@@ -127,24 +132,15 @@ internal static class StartupSkip
 			Mdl.Ui.NewStartMenu cur = FindStartMenu();
 			if (cur == null)
 			{
+				ShortenLoaded();
 				return;
 			}
 			if (menu == null || menu.Pointer != cur.Pointer)
 			{
 				menu = cur;
 				menuFoundAt = Time.realtimeSinceStartup;
-				Plugin.L.LogInfo("Intros: at " + menuFoundAt.ToString("0.0") + " s start menu found (" + cur.gameObject.name + ", active " + cur.isActiveAndEnabled + "), copyright / warning screen (delay " + cur._copyrightDelay + " s, shown " + cur._copyrightShowDuration + " s, fades " + cur._copyrightFadeInDuration + " / " + cur._copyrightFadeOutDuration + " s) - no display time");
-			}
-			if (menu._copyrightShowDuration > 0.01f || menu._copyrightDelay > 0f || menu._copyrightFadeInDuration > 0.01f || menu._copyrightFadeOutDuration > 0.01f)
-			{
-				if (resets++ > 0 && resets < 5)
-				{
-					Plugin.L.LogInfo("Intros: start menu copyright times were set again by the game - shortened again");
-				}
-				menu._copyrightDelay = 0f;
-				menu._copyrightShowDuration = 0.01f;
-				menu._copyrightFadeInDuration = 0.01f;
-				menu._copyrightFadeOutDuration = 0.01f;
+				Plugin.L.LogInfo("Intros: at " + menuFoundAt.ToString("0.0") + " s start menu found (" + cur.gameObject.name + "), copyright / warning screen (delay " + cur._copyrightDelay + " s, shown " + cur._copyrightShowDuration + " s, fades " + cur._copyrightFadeInDuration + " / " + cur._copyrightFadeOutDuration + " s)" + (prefabs > 0 ? "" : " - start menu prefab not seen before it"));
+				Shorten(cur);
 			}
 			CanvasGroup panel = menu._copyrightPanel;
 			float now = Time.realtimeSinceStartup;
@@ -154,29 +150,68 @@ internal static class StartupSkip
 				if (up && panelUpAt < 0f)
 				{
 					panelUpAt = now;
-					Plugin.L.LogInfo("Intros: at " + now.ToString("0.0") + " s copyright panel up (" + panel.gameObject.name + ") - kept hidden");
+					hiddenPanel = panel;
+					panelScale = panel.transform.localScale;
+					panel.transform.localScale = Vector3.zero;
+					Plugin.L.LogInfo("Intros: at " + now.ToString("0.0") + " s copyright panel up (" + panel.gameObject.name + ") - hidden");
 				}
 				else if (!up && panelUpAt >= 0f && now - panelUpAt > 0.05f)
 				{
 					Plugin.L.LogInfo("Intros: at " + now.ToString("0.0") + " s copyright panel done after " + (now - panelUpAt).ToString("0.00") + " s");
+					RestorePanel();
 					menuDone = true;
 				}
-				if (up)
-				{
-					panel.alpha = 0f;
-				}
 			}
-			if (now - menuFoundAt > 20f)
+			if (!menuDone && now - menuFoundAt > 20f)
 			{
 				Plugin.L.LogInfo("Intros: copyright panel " + (panelUpAt < 0f ? "never seen" : "still up") + " 20 s after the start menu was found - no longer watched");
+				RestorePanel();
 				menuDone = true;
 			}
 		}
 		catch (Exception ex)
 		{
 			menuDone = true;
+			try
+			{
+				RestorePanel();
+			}
+			catch
+			{
+			}
 			Plugin.L.LogWarning("Intros: start menu copyright screen not shortened: " + ex.Message);
 		}
+	}
+
+	private static void RestorePanel()
+	{
+		if (hiddenPanel != null)
+		{
+			hiddenPanel.transform.localScale = panelScale;
+		}
+		hiddenPanel = null;
+	}
+
+	// start menus loaded but not in the scene yet (the prefab the game makes the start menu from)
+	private static void ShortenLoaded()
+	{
+		foreach (Mdl.Ui.NewStartMenu x in Resources.FindObjectsOfTypeAll<Mdl.Ui.NewStartMenu>())
+		{
+			if (x._copyrightShowDuration > 0.01f || x._copyrightDelay > 0f)
+			{
+				Plugin.L.LogInfo("Intros: at " + Time.realtimeSinceStartup.ToString("0.0") + " s start menu prefab loaded (" + x.gameObject.name + ", delay " + x._copyrightDelay + " s, shown " + x._copyrightShowDuration + " s, fades " + x._copyrightFadeInDuration + " / " + x._copyrightFadeOutDuration + " s) - no display time");
+				Shorten(x);
+				prefabs++;
+			}
+		}
+	}
+
+	private static void Shorten(Mdl.Ui.NewStartMenu m)
+	{
+		m._copyrightDelay = 0f;
+		m._copyrightShowDuration = 0.01f;
+		m._copyrightFadeInDuration = 0.01f;
+		m._copyrightFadeOutDuration = 0.01f;
 	}
 
 	// the running start menu (the game's own Instance), else the active one of those that exist
