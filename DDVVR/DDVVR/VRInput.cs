@@ -470,6 +470,11 @@ internal static class VRInput
 				PadButtons |= num;
 			}
 		}
+		// a physical swing presses the game's "use tool" (pad X, after the X/B swap)
+		if (!menuContext && (ToolSwing.InjectX || ToolCast.HoldX))
+		{
+			PadButtons |= 128u;
+		}
 		bool flag4 = !menuContext && Game.Driving && Game.FirstPerson && Plugin.AimWithHand.Value && !Plugin.RightStickInGameplay.Value;
 		if (flag)
 		{
@@ -539,12 +544,12 @@ internal static class VRInput
 		{
 			Plugin.L.LogWarning("SteamPad merge failed: " + exSp.Message);
 		}
-		if (HandModels.Adjusting || HandModels.WaitRelease)
+		if (HandModels.Adjusting || HandModels.WaitRelease || ItemCalibration.Active || ItemCalibration.WaitRelease)
 		{
 			PadButtons = 0u;
 			PadRightStick = Vector2.zero;
 			PadLeftTrigger = (PadRightTrigger = 0f);
-			if (HandModels.Adjusting)
+			if (HandModels.Adjusting || ItemCalibration.Active)
 			{
 				PadLeftStick = Vector2.zero;
 			}

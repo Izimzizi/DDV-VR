@@ -39,7 +39,7 @@ internal static class Pointer
 	{
 		get
 		{
-			if (Plugin.PointerInteract.Value && VRRig.Ready && Game.Driving && !SettingsMenu.Open)
+			if (Plugin.PointerInteract.Value && VRRig.Ready && Game.Driving && !SettingsMenu.Open && !ItemCalibration.Active && !ItemCalibration.WaitRelease)
 			{
 				return !HandHud.WheelOpen;
 			}

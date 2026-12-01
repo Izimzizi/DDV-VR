@@ -34,6 +34,10 @@ internal static class SettingsMenu
 
 	private static float comboSince = -1f;
 
+	private static float sticksSince = -1f;
+
+	private static bool sticksFired;
+
 	private static float nextRepeatY;
 
 	private static float nextRepeatX;
@@ -64,6 +68,7 @@ internal static class SettingsMenu
 		Num("First person eye height offset", Plugin.EyeHeightOffset, 0.05f, -2f, 3f);
 		Bool("First person: eye follows the head (off = fixed height)", Plugin.EyeFromHeadBone);
 		Num("First person fixed eye height", Plugin.EyeHeight, 0.05f, 0.5f, 3f);
+		Bool("First person: body faces where you look", Plugin.BodyFacesHead);
 		Bool("Hide body in first person", Plugin.HideBodyInFirstPerson);
 		Head("Turning / walking (first person)");
 		Bool("Snap turn", Plugin.SnapTurn);
@@ -72,15 +77,49 @@ internal static class SettingsMenu
 		Choice("Walk direction", Plugin.MovementDirection);
 		Bool("Left handed", Plugin.LeftHanded);
 		Head("Hands");
-		Bool("First person: held item in your right hand", Plugin.WeaponInHand);
-		Item1("  item in hand now", () => (HeldItem.CurrentItem.Length <= 0) ? "(none)" : HeldItem.CurrentItem);
-		Adj("  this item: turn X", 3, 15f);
-		Adj("  this item: turn Y", 4, 15f);
-		Adj("  this item: turn Z", 5, 15f);
-		Adj("  this item: forward / back", 2, 0.02f);
-		Adj("  this item: up / down", 1, 0.02f);
-		Adj("  this item: left / right", 0, 0.02f);
+		Bool("Character's own hands (off = VR hand models)", Plugin.CharacterHands);
+		if (Plugin.CharacterHands.Value)
+		{
+			Bool("  tools float in front - grip near one to take it", Plugin.GrabTools);
+			Choice("  tools in which hand", Plugin.ToolsHand);
+			Act("  Calibrate left hand ... (right grip = grab and move it, A = save, B = default, right stick click = cancel)", () =>
+			{
+				Close();
+				ItemCalibration.StartHand(leftController: true);
+			});
+			Act("  Calibrate right hand ... (left grip = grab and move it, A = save, B = default, right stick click = cancel)", () =>
+			{
+				Close();
+				ItemCalibration.StartHand(leftController: false);
+			});
+		}
+		else
+		{
+			Choice("  hand model", Plugin.HandModel);
+			Choice("  hand look", Plugin.HandShader);
+			Act("  Adjust hands ... (grip = grab the other hand, sticks = size, A = save, B = reset)", () =>
+			{
+				Close();
+				HandModels.StartAdjust();
+			});
+			Bool("  swap hand shape", Plugin.SwapHandShape);
+			Bool("  right hand mirrors left", Plugin.MirrorRightFromLeft);
+			Bool("  first person: held item in your right hand", Plugin.WeaponInHand);
+			Act("  Calibrate this item ... (left grip = grab and move it, A = save, B = default, right stick click = cancel)", () =>
+			{
+				Close();
+				ItemCalibration.Start();
+			});
+			Item1("    item in hand now", () => (HeldItem.CurrentItem.Length <= 0) ? "(none)" : HeldItem.CurrentItem);
+		}
 		Bool("Item plays the game's animation when used", Plugin.ItemAnimDetach);
+		Bool("Swing the pickaxe / shovel to use it", Plugin.PhysicalSwing);
+		Num("  swing speed needed (m/s)", Plugin.SwingSpeed, 0.25f, 1f, 6f);
+		Bool("Pickaxe / shovel hit where the tool head is", Plugin.AimWithTool);
+		Bool("Tilt the watering can to water", Plugin.PhysicalPour);
+		Bool("Fishing: rod back + fling to cast, pull up to hook", Plugin.PhysicalCast);
+		Num("  cast speed needed (m/s)", Plugin.CastSpeed, 0.25f, 0.5f, 6f);
+		Num("  hook / reel pull speed needed (m/s)", Plugin.YankSpeed, 0.25f, 0.5f, 6f);
 		Bool("First person: swap X and B", Plugin.SwapXBFirstPerson);
 		Bool("Pointer (right grip + A = on/off, then A = interact / walk)", Plugin.PointerInteract);
 		Bool("Energy + objectives on left hand", Plugin.HandHud);
@@ -92,15 +131,6 @@ internal static class SettingsMenu
 		Bool("Tool wheel on right hand, emote wheel on left", Plugin.HandWheels);
 		Num("  purple cloud size", Plugin.ToolCloudScale, 0.1f, 0.1f, 3f);
 		Num("  wheel size (m)", Plugin.HandWheelSize, 0.05f, 0.1f, 1.5f);
-		Choice("Hand model", Plugin.HandModel);
-		Choice("Hand look", Plugin.HandShader);
-		Act("Adjust hands ... (grip = grab the other hand, sticks = size, A = save, B = reset)", () =>
-		{
-			Close();
-			HandModels.StartAdjust();
-		});
-		Bool("Swap hand shape", Plugin.SwapHandShape);
-		Bool("Right hand mirrors left", Plugin.MirrorRightFromLeft);
 		Head("Picture");
 		Bool("Same picture in both eyes (if the eyes look different)", Plugin.SameImageBothEyes);
 		Bool("Post processing", Plugin.PostProcessing);
@@ -118,7 +148,7 @@ internal static class SettingsMenu
 		Bool("Xbox button pictures", Plugin.XboxButtonIcons);
 		Bool("Skip startup logos / intro video (next launch)", Plugin.SkipIntros);
 		Head("");
-		Act("Re-centre view", () =>
+		Act("Re-centre view (or hold both stick clicks)", () =>
 		{
 			VRRig.I?.RequestRecenter();
 		});
@@ -214,22 +244,6 @@ internal static class SettingsMenu
 			Value = value,
 			Change = (int d) =>
 			{
-			}
-		});
-	}
-
-	private static void Adj(string label, int idx, float step)
-	{
-		items.Add(new Item
-		{
-			Label = label,
-			Value = () => HeldItem.Current()[idx].ToString((step >= 1f) ? "0" : "0.##", CultureInfo.InvariantCulture),
-			Change = (int d) =>
-			{
-				Set(() =>
-				{
-					HeldItem.Adjust(idx, (float)d * step);
-				});
 			}
 		});
 	}
@@ -388,6 +402,13 @@ internal static class SettingsMenu
 		{
 			a();
 			Plugin.NoteOwnSave();
+			string label = (sel < items.Count) ? items[sel].Label : null;
+			Build();
+			int again = items.FindIndex(it => it.Label == label);
+			if (again >= 0)
+			{
+				sel = again;
+			}
 			VRInput.Haptic(mainHand: true, 0.25f, 0.03f);
 		}
 		catch (Exception ex)
@@ -402,12 +423,37 @@ internal static class SettingsMenu
 		{
 			return;
 		}
-		if (WaitRelease && !VRInput.IsPressed(VRControl.MainSecondary) && !VRInput.IsPressed(VRControl.MainPrimary) && !VRInput.IsPressed(VRControl.OffSecondary) && !VRInput.IsPressed(VRControl.OffStickClick) && !VRInput.IsPressed(VRControl.MainTrigger) && !SteamPad.ComboAnyHeld)
+		if (WaitRelease && !VRInput.IsPressed(VRControl.MainSecondary) && !VRInput.IsPressed(VRControl.MainPrimary) && !VRInput.IsPressed(VRControl.OffSecondary) && !VRInput.IsPressed(VRControl.OffStickClick) && !VRInput.IsPressed(VRControl.MainStickClick) && !VRInput.IsPressed(VRControl.MainTrigger))
 		{
 			WaitRelease = false;
 		}
-		bool padCombo = SteamPad.ComboHeld;
-		if (!padCombo && (!VRInput.IsPressed(VRControl.OffSecondary) || !VRInput.IsPressed(VRControl.OffStickClick)))
+		// Both stick clicks: a short click opens / closes the menu, holding them ~0.8 s re-centres the view.
+		bool both = VRInput.IsPressed(VRControl.MainStickClick) && VRInput.IsPressed(VRControl.OffStickClick);
+		if (both)
+		{
+			if (sticksSince < 0f)
+			{
+				sticksSince = Time.unscaledTime;
+				sticksFired = false;
+			}
+			else if (!sticksFired && Time.unscaledTime - sticksSince > 0.8f)
+			{
+				sticksFired = true;
+				VRRig.I?.RequestRecenter();
+				VRInput.Haptic(mainHand: true, 0.6f, 0.1f);
+				VRInput.Haptic(mainHand: false, 0.6f, 0.1f);
+			}
+		}
+		else if (sticksSince >= 0f && !VRInput.IsPressed(VRControl.MainStickClick) && !VRInput.IsPressed(VRControl.OffStickClick))
+		{
+			sticksSince = -1f;
+			if (!sticksFired && !ItemCalibration.Active && !HandModels.Adjusting)
+			{
+				Toggle();
+			}
+		}
+		// The original Y + left stick click hold still opens / closes it too.
+		if (!VRInput.IsPressed(VRControl.OffSecondary) || !VRInput.IsPressed(VRControl.OffStickClick))
 		{
 			comboSince = -1f;
 			comboFired = false;
@@ -416,17 +462,11 @@ internal static class SettingsMenu
 		{
 			comboSince = Time.unscaledTime;
 		}
-		else if (!comboFired && Time.unscaledTime - comboSince > (padCombo ? Plugin.SteamPadComboHold.Value : 1.7f))
+		else if (!comboFired && Time.unscaledTime - comboSince > 1.7f)
 		{
 			comboFired = true;
-			if (Open)
-			{
-				Close();
-			}
-			else
-			{
-				Show();
-			}
+			sticksSince = -1f;
+			Toggle();
 		}
 		if (!Open)
 		{
@@ -569,6 +609,18 @@ internal static class SettingsMenu
 		}
 		stringBuilder.Append("\n<size=26><color=#bbbbbb>Stick or d-pad: up/down choose, left/right change   A: toggle / select   B: close</color></size>");
 		SettingsMenu.text.text = stringBuilder.ToString();
+	}
+
+	private static void Toggle()
+	{
+		if (Open)
+		{
+			Close();
+		}
+		else
+		{
+			Show();
+		}
 	}
 
 	private static void Show()

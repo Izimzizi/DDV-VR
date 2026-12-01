@@ -49,7 +49,7 @@ internal static class Body3P
 				}
 				foreach (SkinnedMeshRenderer componentsInChild in playerT.GetComponentsInChildren<SkinnedMeshRenderer>(includeInactive: true))
 				{
-					if (!(componentsInChild == null) && !componentsInChild.forceRenderingOff && !HeldItem.InHands(componentsInChild.transform) && !IsTool(componentsInChild.transform))
+					if (!(componentsInChild == null) && !componentsInChild.forceRenderingOff && !HeldItem.InHands(componentsInChild.transform) && !IsTool(componentsInChild.transform) && !CharacterHands.IsOurs(componentsInChild.transform))
 					{
 						componentsInChild.forceRenderingOff = true;
 						hidden.Add(componentsInChild);

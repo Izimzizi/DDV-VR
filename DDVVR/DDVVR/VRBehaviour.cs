@@ -120,6 +120,7 @@ public class VRBehaviour(IntPtr ptr) : MonoBehaviour(ptr)
 			try
 			{
 				VRRig.I?.EndOfFrame();
+				HeldItem.EndOfFrame();
 			}
 			catch (Exception ex)
 			{

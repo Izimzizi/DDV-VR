@@ -1,7 +1,7 @@
 # Steam Frame button layout for Disney Dreamlight Valley VR
 
 The Frame has every button of a normal gamepad, so the layout follows the game's own gamepad scheme
-one-to-one. VR-only features use the buttons a gamepad doesn't have (the grips, and holding View + Menu).
+one-to-one. VR-only features use the buttons a gamepad doesn't have (the grips, and both stick clicks together).
 Game actions come from the game's Rewired map (logged as "Game actions (Rewired) -> gamepad").
 
 ## Phase 1: done (0.2.0)
@@ -25,7 +25,7 @@ Game actions come from the game's Rewired map (logged as "Game actions (Rewired)
 | View | Back | Inventory | Track / reset filters | - | Show/hide UI (photo) |
 | Right grip | - (VR) | Laser pointer (point at things, A to click) | Laser pointer | - | - |
 | Left grip | - (VR) | Reserved for VR interaction (grabbing) | - | - | - |
-| View + Menu held 0.6 s | - (VR) | VR settings menu | | | |
+| Both stick clicks | - (VR) | VR settings menu (click), re-centre (hold 0.8 s) | | | |
 | Right grip + right stick click held | - (VR) | First / third person switch | | | |
 
 VR settings menu: either stick or the d-pad moves (up/down chooses, left/right changes a value),

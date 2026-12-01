@@ -54,9 +54,6 @@ public static class SteamPad
 	private static short rawLX, rawLY, rawRX, rawRY;
 	private static uint take;
 	private static string takeCfg;
-	private static ushort comboMask;
-	private static string comboCfg;
-	private static bool comboLatched;
 	private static bool foundLogged;
 	private static bool missingLogged;
 	private static bool failed;
@@ -70,12 +67,6 @@ public static class SteamPad
 	public static bool GameReadsItNatively;
 
 	public static bool Connected { get; private set; }
-
-	/// <summary>The settings-menu combo (default View + Menu) is held.</summary>
-	public static bool ComboHeld => Connected && comboMask != 0 && (raw & comboMask) == comboMask;
-
-	/// <summary>A button of the combo is still held (to wait for release after the settings menu toggles).</summary>
-	public static bool ComboAnyHeld => Connected && (raw & comboMask) != 0;
 
 	private static bool Enabled
 	{
@@ -212,7 +203,7 @@ public static class SteamPad
 		{
 			return;
 		}
-		if ((raw & ~prevRaw & ~comboMask) != 0 && pendingUntil < 0)
+		if ((raw & ~prevRaw) != 0 && pendingUntil < 0)
 		{
 			pendingUntil = Time.frameCount + 6;
 		}
@@ -251,7 +242,7 @@ public static class SteamPad
 		{
 			nativeDecided = true;
 			GameReadsItNatively = true;
-			Plugin.L.LogInfo("SteamPad: the game reads this gamepad itself - its buttons are left to the game (only the settings combo is used)");
+			Plugin.L.LogInfo("SteamPad: the game reads this gamepad itself - its buttons are left to the game");
 		}
 		else if (nativeMisses >= 3)
 		{
@@ -268,42 +259,16 @@ public static class SteamPad
 			takeCfg = Plugin.SteamPadButtons.Value;
 			take = ParseList(takeCfg, ',');
 		}
-		if (comboCfg != Plugin.SteamPadSettingsCombo.Value)
-		{
-			comboCfg = Plugin.SteamPadSettingsCombo.Value;
-			uint m = ParseList(comboCfg, '+');
-			comboMask = 0;
-			for (int i = 0; i < 14; i++)
-			{
-				if ((m & (1u << i)) != 0)
-				{
-					comboMask |= xBit[i];
-				}
-			}
-		}
 		Poll();
 		if (!Connected)
 		{
 			return;
-		}
-		// While the settings combo is used, its buttons don't reach the game (until all are released).
-		if (ComboHeld)
-		{
-			comboLatched = true;
-		}
-		else if ((raw & comboMask) == 0)
-		{
-			comboLatched = false;
 		}
 		if (GameReadsItNatively && !(OpenXRExtra.Active && OpenXRExtra.FrameActive))
 		{
 			return;
 		}
 		ushort use = raw;
-		if (comboLatched)
-		{
-			use = (ushort)(use & ~comboMask);
-		}
 		uint added = 0;
 		for (int i = 0; i < 14; i++)
 		{

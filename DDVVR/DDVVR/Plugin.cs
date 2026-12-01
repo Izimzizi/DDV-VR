@@ -68,6 +68,8 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<float> EyeHeightSmoothing;
 
+	internal static ConfigEntry<bool> BodyFacesHead;
+
 	internal static ConfigEntry<float> BuildModeTilt;
 
 	internal static ConfigEntry<bool> BuildModeGamepad;
@@ -75,6 +77,30 @@ public class Plugin : BasePlugin
 	internal static ConfigEntry<float> LooseToolReach;
 
 	internal static ConfigEntry<bool> RodInHand;
+
+	internal static ConfigEntry<bool> CharacterHands;
+
+	internal static ConfigEntry<string> HandOffsets;
+
+	internal static ConfigEntry<string> ToolsHand;
+
+	internal static ConfigEntry<bool> GrabTools;
+
+	internal static ConfigEntry<bool> PhysicalSwing;
+
+	internal static ConfigEntry<float> SwingSpeed;
+
+	internal static ConfigEntry<bool> AimWithTool;
+
+	internal static ConfigEntry<bool> PhysicalPour;
+
+	internal static ConfigEntry<bool> PhysicalCast;
+
+	internal static ConfigEntry<float> CastSpeed;
+
+	internal static ConfigEntry<float> YankSpeed;
+
+	internal static ConfigEntry<string> ToolHeadEnds;
 
 	internal static ConfigEntry<bool> FrameBindings;
 
@@ -87,10 +113,6 @@ public class Plugin : BasePlugin
 	internal static ConfigEntry<string> SteamPadButtons;
 
 	internal static ConfigEntry<bool> SteamPadSticks;
-
-	internal static ConfigEntry<string> SteamPadSettingsCombo;
-
-	internal static ConfigEntry<float> SteamPadComboHold;
 
 	internal static ConfigEntry<bool> EyeFromHeadBone;
 
@@ -327,6 +349,7 @@ public class Plugin : BasePlugin
 		Harmony = new Harmony("ddv.vr");
 		Patches.Install(Harmony);
 		global::DDVVR.ToolDiag.Install(Harmony);
+		global::DDVVR.ToolSwing.Install(Harmony);
 		StartupSkip.Install(Harmony);
 		SpawnHost();
 		L.LogInfo("Disney Dreamlight Valley VR " + Version + " (DDV-VR fork) loaded (Unity " + Application.unityVersion + ", " + SystemInfo.graphicsDeviceType.ToString() + ")");
@@ -401,14 +424,25 @@ public class Plugin : BasePlugin
 		SteamPadMode = Config.Bind("SteamPad", "Mode", "Auto", "Extra buttons from Steam Input (Steam Frame: d-pad, bumpers, View, Menu, X/Y on the right controller), read as an XInput gamepad. Auto = use them unless the game already reads that gamepad itself. Always = always add them. Off = only the VR (OpenXR) buttons. Not used while the ViGEm virtual pad is on.");
 		SteamPadButtons = Config.Bind("SteamPad", "Buttons", "DpadUp,DpadDown,DpadLeft,DpadRight,LeftShoulder,RightShoulder,Start,Select,ButtonWest,ButtonNorth", "Gamepad buttons taken from the Steam pad (the rest come from the VR controllers with the mod's own handling). Names: DpadUp DpadDown DpadLeft DpadRight ButtonNorth(Y) ButtonEast(B) ButtonSouth(A) ButtonWest(X) LeftStickButton RightStickButton LeftShoulder RightShoulder Start(Menu) Select(View) LeftTrigger RightTrigger.");
 		SteamPadSticks = Config.Bind("SteamPad", "Sticks", false, "Also take the thumbsticks from the Steam pad (normally they come from the VR controllers, which keeps hand-relative walking and turning).");
-		SteamPadSettingsCombo = Config.Bind("SteamPad", "SettingsCombo", "Select+Start", "Pad buttons held together to open/close the VR settings menu (default View + Menu). Empty = off. The old Y + left stick click hold still works.");
-		SteamPadComboHold = Config.Bind("SteamPad", "SettingsComboHold", 0.6f, "Seconds the settings combo must be held.");
 		LooseToolReach = Config.Bind("Hands", "LooseToolReach", 1.2f, "Tools that are not on the hand bone (the fishing rod is on its own bone) follow your hand when the game's animation has them within this distance of the hand (metres, measured at the tool's grip). 0 = off.");
+		CharacterHands = Config.Bind("Hands", "CharacterHands", defaultValue: false, "First person: your character's own hands (animated by the game: open, gripping tools) follow the controllers instead of the VR hand models; held tools sit where the game puts them in the hand.");
+		ToolsHand = Config.Bind("Hands", "ToolsHand", "Right", new ConfigDescription("CharacterHands: which of your hands holds tools. The game holds them in the character's left hand: Left = each hand on its own controller; Right = the hands swap controllers and are drawn mirrored.", new AcceptableValueList<string>("Left", "Right")));
+		GrabTools = Config.Bind("Hands", "GrabTools", defaultValue: true, "CharacterHands: a tool you pick floats in front of you; grip near it to take it, exactly where and how you grab it (grab it again with either hand any time). Off = it sits in the character's hand.");
+		PhysicalSwing = Config.Bind("Hands", "PhysicalSwing", defaultValue: true, "First person: swing the pickaxe or shovel (a fast downward swing) to use it, like pressing the use-tool button.");
+		SwingSpeed = Config.Bind("Hands", "SwingSpeed", 2.5f, "PhysicalSwing: how fast the tool head must move (metres per second, relative to your head).");
+		AimWithTool = Config.Bind("Hands", "AimWithTool", defaultValue: true, "First person: the pickaxe and shovel are used where the tool head is (where a swing stops, or the ground under the head when you press the button): the character turns to face that spot and the shovel digs there. Off = in front of the character, as in the game.");
+		PhysicalPour = Config.Bind("Hands", "PhysicalPour", defaultValue: true, "First person: tilt the watering can (spout down) to water where the spout is, like pressing the use-tool button; keep it tilted to keep watering.");
+		PhysicalCast = Config.Bind("Hands", "PhysicalCast", defaultValue: true, "First person: hold the fishing rod back (tip behind your head) to move the cast circle out, fling it forward to cast; pull it up quickly to hook a fish / reel.");
+		CastSpeed = Config.Bind("Hands", "CastSpeed", 2f, "PhysicalCast: how fast the rod tip must move forward to cast (metres per second, relative to your head).");
+		YankSpeed = Config.Bind("Hands", "YankSpeed", 2f, "PhysicalCast: how fast the rod tip must move up to hook / reel (metres per second, relative to your head).");
+		ToolHeadEnds = Config.Bind("Hands", "ToolHeadEnds", "", "Which end of each tool is its head (A / B), learned from the game's own animation the first time you use the tool. Empty = learn again.");
+		HandOffsets = Config.Bind("Hands", "HandOffsets", "", "CharacterHands: the hands line up with the controllers by themselves; this fine-tunes where the grip sits on each controller (right=px,py,pz metres, rx,ry,rz degrees;left=...). Set with \"Calibrate left / right hand\" in the VR settings menu. A controller without its own entry uses the mirror image of the other. Empty = defaults.");
 		RodInHand = Config.Bind("Hands", "RodInHand", defaultValue: true, "The fishing rod stays in your hand while fishing (cast, wait, catch). Off = it follows the game's fishing animation like the other tools (ItemAnimDetach).");
 		BuildModeGamepad = Config.Bind("Controls", "BuildModeGamepad", defaultValue: true, "Build mode: the VR controllers are a plain gamepad (left stick moves the cursor smoothly, right stick turns / tilts / zooms the camera) instead of the menu controls.");
 		EyeFromHeadBone = Config.Bind("View", "EyeFromHeadBone", defaultValue: true, "First person: eye height follows the character's head (crouching etc.). false = fixed EyeHeight.");
 		EyeHeight = Config.Bind("View", "EyeHeight", 0.8f, "First person: eye height above the character's feet when the head is not used (metres).");
 		EyeHeightSmoothing = Config.Bind("View", "EyeHeightSmoothing", 4f, "First person: how quickly your eye height follows the character's head (0 = no smoothing).");
+		BodyFacesHead = Config.Bind("View", "BodyFacesHead", defaultValue: true, "First person: the character faces where your headset faces, also when walking sideways or backwards. Off = it turns to the walking direction, as in the game.");
 		HideBodyInFirstPerson = Config.Bind("View", "HideBodyInFirstPerson", defaultValue: true, "First person: hide the character's body (so you don't look out of its head).");
 		DisabledRenderFeatures = Config.Bind("Camera", "DisabledRenderFeatures", "DepthOfField,MotionBlur,AmbientOcclusion", "Game render effects switched off in VR (post-processing effect names like DepthOfField, MotionBlur, Bloom, Vignette, Grain, ChromaticAberration, AmbientOcclusion, ColorGrading, and Fog; comma separated). The log lists the effects the game uses.");
 		WorldScale = Config.Bind("Camera", "WorldScale", 1f, "Scales your real movement / eye distance. >1 = you feel bigger (the world looks like a model / diorama), <1 = smaller.");
@@ -431,7 +465,7 @@ public class Plugin : BasePlugin
 		WeaponRotationOffset = Config.Bind("Hands", "HeldItemRotation", "-15,150,-15", "How the character's hand is turned on your controller (degrees x,y,z). Change in the VR settings menu.");
 		PointerInteract = Config.Bind("Controls", "PointerInteract", defaultValue: true, "Right grip + A switches the pointer on / off. While on, a beam comes from the right controller and A interacts with what it points at (the character walks there and does it); pointing at the ground walks there.");
 		PointerTapMode = Config.Bind("Controls", "PointerTapMode", defaultValue: false, "Pointer interactions are sent like a tap on the mobile version (true) or like walking up and pressing A (false).");
-		RewardsInHand = Config.Bind("Hands", "RewardsInHand", defaultValue: true, "First person: what the character holds up to show (a caught fish, rewards, recipe books, food) floats above your right controller.");
+		RewardsInHand = Config.Bind("Hands", "RewardsInHand", defaultValue: true, "First person: what the character holds up to show (a caught fish, rewards, recipe books, food) floats above your free controller (the one not holding a tool, e.g. the fishing rod).");
 		RewardHeight = Config.Bind("Hands", "RewardHeight", 0.15f, "How high above the right controller those float (metres).");
 		RewardFollowHand = Config.Bind("Hands", "RewardFollowHand", defaultValue: true, "The caught fish / reward turns with your right controller (twist your hand to look at it from every side).");
 		RewardRotation = Config.Bind("Hands", "RewardRotation", "0,0,0", "Extra turn of the fish / reward in your hand (degrees x,y,z).");

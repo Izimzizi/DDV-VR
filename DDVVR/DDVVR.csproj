@@ -54,6 +54,9 @@
     <Reference Include="UnityEngine.PhysicsModule">
       <HintPath>$(GameDir)\BepInEx\interop\UnityEngine.PhysicsModule.dll</HintPath>
     </Reference>
+    <Reference Include="UnityEngine.AIModule">
+      <HintPath>$(GameDir)\BepInEx\interop\UnityEngine.AIModule.dll</HintPath>
+    </Reference>
     <Reference Include="BepInEx.Core">
       <HintPath>$(GameDir)\BepInEx\core\BepInEx.Core.dll</HintPath>
     </Reference>
