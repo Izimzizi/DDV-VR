@@ -17,7 +17,6 @@ public class VRBehaviour(IntPtr ptr) : MonoBehaviour(ptr)
 
 	private void Update()
 	{
-		StartupSkip.Tick();
 		try
 		{
 			if (!started)
