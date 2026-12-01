@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
 
@@ -25,7 +26,7 @@ internal static class StartupSkip
 
 	private const string Sep = "\n    ";
 
-	// Startup diagnostic (SkipIntros on, first 3 minutes, until the start menu): which UI screens are up and
+	// Startup diagnostic (SkipIntros on, first 3 minutes): which UI screens are up and
 	// when, to find the ones the skip doesn't reach yet.
 	public static void Tick()
 	{
@@ -57,7 +58,17 @@ internal static class StartupSkip
 					chain.Insert(0, x);
 					x = x.parent;
 				}
-				Transform scr = chain[Math.Min(3, chain.Count - 1)];
+				// the screen: 3 levels under the canvas root, or the panel inside the start menu
+				int depth = 3;
+				for (int ci = 0; ci < chain.Count; ci++)
+				{
+					if (chain[ci].name.StartsWith("NewStartMenu"))
+					{
+						depth = ci + 1;
+						break;
+					}
+				}
+				Transform scr = chain[Math.Min(depth, chain.Count - 1)];
 				string comps = "";
 				foreach (Component c in scr.GetComponents<Component>())
 				{
@@ -79,10 +90,6 @@ internal static class StartupSkip
 				lastScreens = now;
 				scanLogs++;
 				Plugin.L.LogInfo("Intros: at " + t.ToString("0.0") + " s on screen:" + Sep +(now.Length > 0 ? now : "(nothing)"));
-				if (now.Contains("NewStartMenu"))
-				{
-					scanLogs = 99;
-				}
 			}
 		}
 		catch (Exception ex)
@@ -111,6 +118,13 @@ internal static class StartupSkip
 			h.Patch(AccessTools.Method(typeof(SplashScreenManager), "Start"), prefix: new HarmonyMethod(typeof(StartupSkip), nameof(SplashStartPre)));
 			h.Patch(AccessTools.Method(typeof(SplashScreenManager), "Update"), postfix: new HarmonyMethod(typeof(StartupSkip), nameof(SplashUpdatePost)));
 			h.Patch(AccessTools.Method(typeof(IntroVideoMenu), "PlayVideo"), postfix: new HarmonyMethod(typeof(StartupSkip), nameof(IntroVideoPost)));
+			// the start menu's own steps before "press any key": the copyright / warning screen is skipped, the
+			// others are only logged (the disclaimer may need an answer)
+			h.Patch(AccessTools.Method(typeof(Mdl.Ui.NewStartMenu), "ShowCopyright"), prefix: new HarmonyMethod(typeof(StartupSkip), nameof(CopyrightPre)));
+			foreach (string m in new string[] { "ShowDisclaimer", "ShowInitialCutscene", "ShowCutscene", "ShowNotificationsOptIn", "ShowDLCDownloader", "ShowStart" })
+			{
+				h.Patch(AccessTools.Method(typeof(Mdl.Ui.NewStartMenu), m), prefix: new HarmonyMethod(typeof(StartupSkip), nameof(StepPre)));
+			}
 		}
 		catch (Exception ex)
 		{
@@ -168,6 +182,31 @@ internal static class StartupSkip
 		catch (Exception ex)
 		{
 			Plugin.L.LogWarning("Intros: could not skip the splash screens: " + ex.Message);
+		}
+	}
+
+	private static bool CopyrightPre(ref Il2CppSystem.Threading.Tasks.Task __result)
+	{
+		if (!Plugin.SkipIntros.Value)
+		{
+			StepLog("ShowCopyright");
+			return true;
+		}
+		Plugin.L.LogInfo("Intros: at " + Time.realtimeSinceStartup.ToString("0.0") + " s start menu copyright / warning screen skipped");
+		__result = Il2CppSystem.Threading.Tasks.Task.CompletedTask;
+		return false;
+	}
+
+	private static void StepPre(MethodBase __originalMethod)
+	{
+		StepLog(__originalMethod.Name);
+	}
+
+	private static void StepLog(string step)
+	{
+		if (logs++ < 40)
+		{
+			Plugin.L.LogInfo("Intros: at " + Time.realtimeSinceStartup.ToString("0.0") + " s start menu step " + step);
 		}
 	}
 
