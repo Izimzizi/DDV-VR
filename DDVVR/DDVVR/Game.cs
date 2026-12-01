@@ -162,7 +162,7 @@ internal static class Game
 		VRRig i = VRRig.I;
 		Driving = ((VRRig.Ready && i != null && i.TrackingValid) & flag2 & flag3) && !flag8;
 		HasGameYaw = haveCamPos;
-		if (VRRig.Ready && VRInput.ViewTogglePressed())
+		if (VRRig.Ready && !ItemCalibration.Active && !ItemCalibration.WaitRelease && VRInput.ViewTogglePressed())
 		{
 			Plugin.ViewMode.Value = ((Plugin.ViewMode.Value == "FirstPerson") ? "Normal" : "FirstPerson");
 			VRInput.Haptic(mainHand: true, 0.4f, 0.05f);
@@ -200,6 +200,7 @@ internal static class Game
 		WorldIcons.Tick();
 		HandHud.Tick();
 		HeldItem.Tick();
+		CharacterHands.Tick();
 		ToolDiag.Tick();
 		if (!diagDone && PlayerT != null && VRRig.Ready)
 		{

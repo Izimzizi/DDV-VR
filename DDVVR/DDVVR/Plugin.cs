@@ -74,6 +74,10 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> RodInHand;
 
+	internal static ConfigEntry<bool> CharacterHands;
+
+	internal static ConfigEntry<string> OffHandOffset;
+
 	internal static ConfigEntry<bool> FrameBindings;
 
 	internal static ConfigEntry<bool> FrameLayout;
@@ -400,6 +404,8 @@ public class Plugin : BasePlugin
 		SteamPadSettingsCombo = Config.Bind("SteamPad", "SettingsCombo", "Select+Start", "Pad buttons held together to open/close the VR settings menu (default View + Menu). Empty = off. The old Y + left stick click hold still works.");
 		SteamPadComboHold = Config.Bind("SteamPad", "SettingsComboHold", 0.6f, "Seconds the settings combo must be held.");
 		LooseToolReach = Config.Bind("Hands", "LooseToolReach", 1.2f, "Tools that are not on the hand bone (the fishing rod is on its own bone) follow your hand when the game's animation has them within this distance of the hand (metres, measured at the tool's grip). 0 = off.");
+		CharacterHands = Config.Bind("Hands", "CharacterHands", defaultValue: false, "Test - first person: your character's own hands (animated by the game: open, gripping tools) follow the controllers instead of the VR hand models.");
+		OffHandOffset = Config.Bind("Hands", "OffHandOffset", "0,-0.1,0.02,-15,-150,15", "CharacterHands: where the character's other hand sits on your left controller (px,py,pz metres, rx,ry,rz degrees). Set with \"Calibrate left hand\" in the VR settings menu.");
 		RodInHand = Config.Bind("Hands", "RodInHand", defaultValue: true, "The fishing rod stays in your hand while fishing (cast, wait, catch). Off = it follows the game's fishing animation like the other tools (ItemAnimDetach).");
 		BuildModeGamepad = Config.Bind("Controls", "BuildModeGamepad", defaultValue: true, "Build mode: the VR controllers are a plain gamepad (left stick moves the cursor smoothly, right stick turns / tilts / zooms the camera) instead of the menu controls.");
 		EyeFromHeadBone = Config.Bind("View", "EyeFromHeadBone", defaultValue: true, "First person: eye height follows the character's head (crouching etc.). false = fixed EyeHeight.");

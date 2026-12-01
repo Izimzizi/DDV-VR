@@ -900,10 +900,59 @@ internal static class HeldItem
 			{
 				ApplyLooseTools();
 			}
+			if (CharacterHands.On)
+			{
+				PlaceOffHand(i.OffHand);
+			}
 		}
 		catch
 		{
 		}
+	}
+
+	// ---------- the other hand (character hands test): the character's other hand bone follows the other controller
+
+	private static string offHandCfg;
+
+	private static readonly float[] offHand = new float[6];
+
+	internal static float[] OffHandOffsets()
+	{
+		string cfg = Plugin.OffHandOffset.Value ?? "";
+		if (cfg != offHandCfg)
+		{
+			offHandCfg = cfg;
+			string[] parts = cfg.Split(',');
+			for (int i = 0; i < 6; i++)
+			{
+				offHand[i] = (i < parts.Length && float.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out float f)) ? f : 0f;
+			}
+		}
+		return offHand;
+	}
+
+	internal static Transform OtherHandBone
+	{
+		get
+		{
+			Transform other = (hand != null && lHand != null && hand.Pointer == lHand.Pointer) ? rHand : lHand;
+			if (other == null || other.WasCollected || (hand != null && other.Pointer == hand.Pointer))
+			{
+				return null;
+			}
+			return other;
+		}
+	}
+
+	private static void PlaceOffHand(Transform controller)
+	{
+		Transform other = OtherHandBone;
+		if (other == null || controller == null)
+		{
+			return;
+		}
+		float[] o = ItemCalibration.OffOverride ?? OffHandOffsets();
+		other.SetPositionAndRotation(controller.position + controller.rotation * new Vector3(o[0], o[1], o[2]), controller.rotation * Quaternion.Euler(o[3], o[4], o[5]));
 	}
 
 	private static readonly List<Transform> looseT = new List<Transform>();

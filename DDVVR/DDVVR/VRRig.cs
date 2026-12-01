@@ -633,7 +633,7 @@ internal class VRRig
 		HandModels.Update();
 		leftHandModel = HandModels.Left;
 		rightHandModel = HandModels.Right;
-		bool flag = Ready && TrackingValid && Plugin.HandModel.Value != "None";
+		bool flag = Ready && TrackingValid && Plugin.HandModel.Value != "None" && !CharacterHands.On;
 		bool flag2 = false;
 		bool adjusting = HandModels.Adjusting;
 		SetActive(leftHandModel, (flag | adjusting) && (adjusting || !flag2 || !(MainHand == LeftHand)));
