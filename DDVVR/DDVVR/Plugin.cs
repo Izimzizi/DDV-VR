@@ -338,7 +338,6 @@ public class Plugin : BasePlugin
 		Patches.Install(Harmony);
 		global::DDVVR.ToolDiag.Install(Harmony);
 		global::DDVVR.ToolSwing.Install(Harmony);
-		global::DDVVR.BodyFacing.Install(Harmony);
 		SpawnHost();
 		L.LogInfo("Disney Dreamlight Valley VR " + Version + " (DDV-VR fork) loaded (Unity " + Application.unityVersion + ", " + SystemInfo.graphicsDeviceType.ToString() + ")");
 		try

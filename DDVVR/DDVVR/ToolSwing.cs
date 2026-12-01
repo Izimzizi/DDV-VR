@@ -1,7 +1,9 @@
 using System;
 using System.Reflection;
 using HarmonyLib;
+using Mdl.Activities;
 using Mdl.Avatar;
+using UnityEngine.AI;
 using UnityEngine;
 
 namespace DDVVR;
@@ -34,7 +36,12 @@ internal static class ToolSwing
 
 	private static Vector3 prevTipWorld;
 
-	private static readonly Collider[] hits = new Collider[16];
+	private static readonly Collider[] hits = new Collider[32];
+
+	// rocks and blockers near you, found when a pickaxe swing starts
+	private static readonly System.Collections.Generic.List<Transform> rocks = new System.Collections.Generic.List<Transform>();
+
+	private static float nearestMiss;
 
 	private static Transform lastController;
 
@@ -130,6 +137,10 @@ internal static class ToolSwing
 				return;
 			}
 			ply.ForceAvatarRotation(Quaternion.LookRotation(d.normalized, Vector3.up));
+			if (__instance.TryCast<GardeningShovel>() != null)
+			{
+				StepTowards(ply, p, d.magnitude);
+			}
 			if (logs++ < 40)
 			{
 				Plugin.L.LogInfo("Aim: " + __instance.GetIl2CppType().Name + " at " + d.magnitude.ToString("0.00") + " m, turned to face it");
@@ -240,7 +251,7 @@ internal static class ToolSwing
 					cooldownUntil = now;
 					if (logs++ < 40)
 					{
-						Plugin.L.LogInfo("Swing: pickaxe hit nothing to mine");
+						Plugin.L.LogInfo("Swing: pickaxe hit nothing to mine (" + rocks.Count + " rocks / blockers within 4 m" + (rocks.Count > 0 ? ", the nearest " + nearestMiss.ToString("0.00") + " m from the head's path" : "") + ")");
 					}
 				}
 				return;
@@ -266,6 +277,10 @@ internal static class ToolSwing
 		{
 			armed = false;
 			swinging = true;
+			if (pickaxe)
+			{
+				FindRocks();
+			}
 			swingStart = now;
 			peak = speed;
 		}
@@ -300,8 +315,36 @@ internal static class ToolSwing
 		}
 	}
 
-	// Does the pickaxe head's path this frame (a 25 cm ball from last frame's spot to this one) touch something
-	// the game's pickaxe would mine? at = the point on it nearest the head.
+	private static void FindRocks()
+	{
+		rocks.Clear();
+		nearestMiss = float.MaxValue;
+		Vector3 me = Game.PlayerT.position;
+		try
+		{
+			foreach (MiningRock r in UnityEngine.Object.FindObjectsOfType<MiningRock>())
+			{
+				if (r != null && (r.transform.position - me).sqrMagnitude < 16f)
+				{
+					rocks.Add(r.transform);
+				}
+			}
+			foreach (Blocker r in UnityEngine.Object.FindObjectsOfType<Blocker>())
+			{
+				if (r != null && (r.transform.position - me).sqrMagnitude < 16f)
+				{
+					rocks.Add(r.transform);
+				}
+			}
+		}
+		catch
+		{
+		}
+	}
+
+	// Does the pickaxe head's path this frame (from last frame's spot to this one) go into a rock or a blocker the
+	// pickaxe breaks? Their colliders (25 cm around the path), or else what is drawn of them (15 cm around it).
+	// at = where the rock is.
 	private static bool HitRock(Vector3 from, Vector3 to, out Vector3 at)
 	{
 		at = to;
@@ -311,10 +354,53 @@ internal static class ToolSwing
 			Collider col = hits[i];
 			try
 			{
-				if (col != null && (Pickaxe.IsValidMiningRock(col) || Pickaxe.IsValidBlocker(col)))
+				if (col == null)
 				{
-					at = col.ClosestPoint(to);
+					continue;
+				}
+				Component rock = col.GetComponentInParent<MiningRock>();
+				if (rock == null)
+				{
+					rock = col.GetComponentInParent<Blocker>();
+				}
+				if (rock != null)
+				{
+					at = rock.transform.position;
 					return true;
+				}
+				if (Pickaxe.IsValidMiningRock(col) || Pickaxe.IsValidBlocker(col))
+				{
+					at = col.bounds.center;
+					return true;
+				}
+			}
+			catch
+			{
+			}
+		}
+		Vector3 mid = (from + to) * 0.5f;
+		foreach (Transform r in rocks)
+		{
+			try
+			{
+				if (r == null || r.WasCollected)
+				{
+					continue;
+				}
+				foreach (Renderer rd in r.GetComponentsInChildren<Renderer>(false))
+				{
+					if (rd == null || !rd.enabled || rd.TryCast<ParticleSystemRenderer>() != null)
+					{
+						continue;
+					}
+					Bounds b = rd.bounds;
+					float d = Mathf.Sqrt(Mathf.Min(b.SqrDistance(to), b.SqrDistance(mid)));
+					if (d < 0.15f)
+					{
+						at = r.position;
+						return true;
+					}
+					nearestMiss = Mathf.Min(nearestMiss, d);
 				}
 			}
 			catch
@@ -324,15 +410,50 @@ internal static class ToolSwing
 		return false;
 	}
 
-	// no further than 2 m from the character
+	// The shovel only digs next to the character: for a spot further away, the character first steps towards
+	// it (to 0.8 m from it), along the walkable ground.
+	private static void StepTowards(PlayerAvatar ply, Vector3 spot, float dist)
+	{
+		if (dist <= 1.1f)
+		{
+			return;
+		}
+		Vector3 me = ply.transform.position;
+		Vector3 dir = spot - me;
+		dir.y = 0f;
+		Vector3 to = me + dir.normalized * (dist - 0.8f);
+		if (!NavMesh.SamplePosition(to, out NavMeshHit hit, 0.6f, NavMesh.AllAreas))
+		{
+			if (logs++ < 40)
+			{
+				Plugin.L.LogInfo("Aim: no walkable ground towards the spot, digging next to you");
+			}
+			return;
+		}
+		NavMeshAgent agent = ply.GetComponentInChildren<NavMeshAgent>();
+		if (agent != null && agent.enabled && agent.isOnNavMesh)
+		{
+			agent.Warp(hit.position);
+		}
+		else
+		{
+			ply.transform.position = hit.position;
+		}
+		if (logs++ < 40)
+		{
+			Plugin.L.LogInfo("Aim: stepped " + (dist - 0.8f).ToString("0.00") + " m towards the spot");
+		}
+	}
+
+	// no further than 3 m from the character
 	private static Vector3 Clamp(Vector3 p)
 	{
 		Vector3 o = Game.PlayerT.position;
 		Vector3 d = p - o;
 		d.y = 0f;
-		if (d.magnitude > 2f)
+		if (d.magnitude > 3f)
 		{
-			d = d.normalized * 2f;
+			d = d.normalized * 3f;
 		}
 		return new Vector3(o.x + d.x, p.y, o.z + d.z);
 	}

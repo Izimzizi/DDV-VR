@@ -1,57 +1,76 @@
 using System;
-using System.Reflection;
-using HarmonyLib;
-using Mdl.Navigation;
 using UnityEngine;
 
 namespace DDVVR;
 
-// First person ([Movement] BodyFacesHead): the character faces where your headset faces, also when you walk
-// sideways or backwards (the game would turn it to the walking direction). Right after the game moves the
-// character each frame. Not while the character is busy (using a tool, talking, sitting, ...), where the game
-// turns it to what it is doing.
+// First person ([View] BodyFacesHead): the character's body faces where your headset faces, also when you walk
+// sideways or backwards. Only the drawn body (avatarFull) is turned; the character itself keeps the game's
+// facing, so walking is unchanged (turning the character itself stopped it when walking backwards). Not while
+// the character is busy (using a tool, talking, sitting, ...): the body eases back to the game's facing.
 internal static class BodyFacing
 {
+	private static Transform player;
+
+	private static Transform body;
+
+	private static Quaternion bodyRest;
+
+	private static bool turned;
+
 	private static int logs;
 
-	public static void Install(Harmony h)
+	public static void Tick()
 	{
 		try
 		{
-			MethodInfo m = AccessTools.Method(typeof(PlayerNavigation), "MoveCharacter");
-			if (m == null)
+			Transform p = Game.PlayerT;
+			if (p != player)
 			{
-				Plugin.L.LogWarning("BodyFacing: PlayerNavigation.MoveCharacter not found - the body follows the game's facing");
+				// a new character: put the old body back and find the new one
+				Restore();
+				player = p;
+				body = (p != null) ? FindBody(p) : null;
+				if (body != null)
+				{
+					bodyRest = body.localRotation;
+					Plugin.L.LogInfo("BodyFacing: body " + Util.Path(body));
+				}
+			}
+			if (body == null || body.WasCollected)
+			{
+				body = null;
 				return;
 			}
-			h.Patch(m, null, new HarmonyMethod(typeof(BodyFacing), nameof(MovePost)));
-		}
-		catch (Exception ex)
-		{
-			Plugin.L.LogWarning("BodyFacing: patch failed: " + ex.Message);
-		}
-	}
-
-	private static void MovePost()
-	{
-		try
-		{
 			VRRig rig = VRRig.I;
-			if (!Plugin.BodyFacesHead.Value || rig == null || !rig.TrackingValid || !Game.FirstPerson || !Game.Driving || Game.MenuContext || Game.BuildMode || Game.InCutscene || Game.Ply == null || HeldItem.PlayerBusy())
+			bool on = Plugin.BodyFacesHead.Value && rig != null && rig.TrackingValid && Game.FirstPerson && Game.Driving && !Game.MenuContext && !Game.BuildMode && !Game.InCutscene && !HeldItem.PlayerBusy();
+			Quaternion want = bodyRest;
+			if (on)
+			{
+				Vector3 f = rig.Head.forward;
+				f.y = 0f;
+				if (f.sqrMagnitude > 0.01f)
+				{
+					// turn the body by the angle between the character's facing and your headset's (about the up axis)
+					Vector3 pf = player.forward;
+					pf.y = 0f;
+					if (pf.sqrMagnitude > 0.01f)
+					{
+						float yaw = Vector3.SignedAngle(pf, f, Vector3.up);
+						Quaternion parent = body.parent.rotation;
+						want = Quaternion.Inverse(parent) * Quaternion.AngleAxis(yaw, Vector3.up) * parent * bodyRest;
+					}
+				}
+			}
+			if (!on && !turned)
 			{
 				return;
 			}
-			Vector3 f = rig.Head.forward;
-			f.y = 0f;
-			if (f.sqrMagnitude < 0.01f)
+			float a = 1f - Mathf.Exp(-15f * Time.unscaledDeltaTime);
+			body.localRotation = Quaternion.Slerp(body.localRotation, want, a);
+			turned = on || Quaternion.Angle(body.localRotation, bodyRest) > 0.5f;
+			if (!turned)
 			{
-				// looking straight up or down: keep the facing
-				return;
-			}
-			Quaternion want = Quaternion.LookRotation(f.normalized, Vector3.up);
-			if (Quaternion.Angle(Game.Ply.transform.rotation, want) > 0.5f)
-			{
-				Game.Ply.ForceAvatarRotation(want);
+				body.localRotation = bodyRest;
 			}
 		}
 		catch (Exception ex)
@@ -61,5 +80,32 @@ internal static class BodyFacing
 				Plugin.L.LogWarning("BodyFacing: " + ex.Message);
 			}
 		}
+	}
+
+	private static void Restore()
+	{
+		try
+		{
+			if (body != null && !body.WasCollected && turned)
+			{
+				body.localRotation = bodyRest;
+			}
+		}
+		catch
+		{
+		}
+		turned = false;
+	}
+
+	private static Transform FindBody(Transform root)
+	{
+		foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+		{
+			if (t != null && t.name == "avatarFull")
+			{
+				return t;
+			}
+		}
+		return null;
 	}
 }

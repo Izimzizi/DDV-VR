@@ -202,6 +202,7 @@ internal static class Game
 		HeldItem.Tick();
 		CharacterHands.Tick();
 		ToolSwing.Tick();
+		BodyFacing.Tick();
 		ToolDiag.Tick();
 		if (!diagDone && PlayerT != null && VRRig.Ready)
 		{
