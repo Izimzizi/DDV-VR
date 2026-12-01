@@ -113,6 +113,7 @@ internal static class Game
 
 	public static void Tick()
 	{
+		StartupSkip.Tick();
 		if (Time.unscaledTime > nextFind || (Ply != null && Ply.WasCollected) || (MainCam != null && MainCam.WasCollected))
 		{
 			nextFind = Time.unscaledTime + 1f;

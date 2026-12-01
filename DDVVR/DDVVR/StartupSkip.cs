@@ -17,6 +17,81 @@ internal static class StartupSkip
 
 	private static int logs;
 
+	private static float nextScan;
+
+	private static string lastScreens = "";
+
+	private static int scanLogs;
+
+	private const string Sep = "\n    ";
+
+	// Startup diagnostic (SkipIntros on, first 3 minutes, until the start menu): which UI screens are up and
+	// when, to find the ones the skip doesn't reach yet.
+	public static void Tick()
+	{
+		float t = Time.realtimeSinceStartup;
+		if (!Plugin.SkipIntros.Value || t > 180f || scanLogs >= 40 || Time.unscaledTime < nextScan)
+		{
+			return;
+		}
+		nextScan = Time.unscaledTime + 0.5f;
+		try
+		{
+			System.Collections.Generic.SortedSet<string> set = new System.Collections.Generic.SortedSet<string>();
+			foreach (UnityEngine.UI.Graphic g in UnityEngine.Object.FindObjectsOfType<UnityEngine.UI.Graphic>())
+			{
+				if (g == null || !g.isActiveAndEnabled || g.canvasRenderer == null || g.canvasRenderer.GetAlpha() < 0.05f)
+				{
+					continue;
+				}
+				Rect r = g.rectTransform.rect;
+				if (r.width * r.height < 200f * 100f)
+				{
+					continue;
+				}
+				// the screen: the object 3 levels under the canvas root
+				Transform x = g.transform;
+				System.Collections.Generic.List<Transform> chain = new System.Collections.Generic.List<Transform>();
+				while (x != null)
+				{
+					chain.Insert(0, x);
+					x = x.parent;
+				}
+				Transform scr = chain[Math.Min(3, chain.Count - 1)];
+				string comps = "";
+				foreach (Component c in scr.GetComponents<Component>())
+				{
+					string n = c != null ? c.GetIl2CppType().Name : "";
+					if (n.Length > 0 && n != "RectTransform" && n != "CanvasRenderer" && n != "Image" && n != "CanvasGroup")
+					{
+						comps += " " + n;
+					}
+				}
+				set.Add(Util.Path(scr) + " [" + comps.Trim() + "]");
+				if (set.Count > 12)
+				{
+					break;
+				}
+			}
+			string now = string.Join(Sep, set);
+			if (now != lastScreens)
+			{
+				lastScreens = now;
+				scanLogs++;
+				Plugin.L.LogInfo("Intros: at " + t.ToString("0.0") + " s on screen:" + Sep +(now.Length > 0 ? now : "(nothing)"));
+				if (now.Contains("NewStartMenu"))
+				{
+					scanLogs = 99;
+				}
+			}
+		}
+		catch (Exception ex)
+		{
+			scanLogs++;
+			Plugin.L.LogWarning("Intros scan: " + ex.Message);
+		}
+	}
+
 	public static void Install(Harmony h)
 	{
 		try
@@ -80,7 +155,7 @@ internal static class StartupSkip
 				nextSkip = 0f;
 				if (logs++ < 20)
 				{
-					Plugin.L.LogInfo("Intros: splash screen now " + (n.Length > 0 ? n : "(none)"));
+					Plugin.L.LogInfo("Intros: at " + Time.realtimeSinceStartup.ToString("0.0") + " s splash screen now " + (n.Length > 0 ? n : "(none)"));
 				}
 			}
 			if (Time.unscaledTime < nextSkip)
