@@ -172,7 +172,7 @@ internal static class HeldItem
 		}
 	}
 
-	private static float[] Defaults()
+	internal static float[] Defaults()
 	{
 		Vector3 vector = Plugin.Vec(Plugin.WeaponPositionOffset.Value);
 		Vector3 vector2 = Plugin.Vec(Plugin.WeaponRotationOffset.Value);
@@ -181,6 +181,11 @@ internal static class HeldItem
 
 	public static float[] Current()
 	{
+		float[] cal = ItemCalibration.Override;
+		if (cal != null)
+		{
+			return cal;
+		}
 		LoadOffs();
 		if (CurrentItem.Length <= 0 || !offs.TryGetValue(CurrentItem, out var value))
 		{
@@ -210,6 +215,19 @@ internal static class HeldItem
 				value[idx] += 360f;
 			}
 		}
+		Save();
+	}
+
+	// Stores an item's placement (from the calibration mode) in [Hands] HeldItemOffsets.
+	internal static void SetOffsets(string key, float[] value)
+	{
+		LoadOffs();
+		offs[key] = (float[])value.Clone();
+		Save();
+	}
+
+	private static void Save()
+	{
 		StringBuilder stringBuilder = new StringBuilder();
 		CultureInfo invariantCulture = CultureInfo.InvariantCulture;
 		foreach (KeyValuePair<string, float[]> off in offs)
@@ -325,6 +343,7 @@ internal static class HeldItem
 
 	public static void Tick()
 	{
+		ItemCalibration.Tick();
 		if (!hooked && VRRig.I != null)
 		{
 			hooked = true;
@@ -860,7 +879,7 @@ internal static class HeldItem
 			Vector3 vector2 = mainHand.position + mainHand.rotation * vector;
 			// While fishing the rod stays on the controller ([Hands] RodInHand): the game's fishing animation
 			// would otherwise hold the hand (and the rod) for the whole cast / wait / catch.
-			float num = ((Plugin.ItemAnimDetach.Value && Using() && !(Plugin.RodInHand.Value && usingTool != null && usingTool.TryCast<FishingRod>() != null)) ? 0f : 1f);
+			float num = ((!ItemCalibration.Active && Plugin.ItemAnimDetach.Value && Using() && !(Plugin.RodInHand.Value && usingTool != null && usingTool.TryCast<FishingRod>() != null)) ? 0f : 1f);
 			// Local fix: some tools (fishing rod = avatarFull/root_rod) are not under the hand bone but on their
 			// own animated bone next to the skeleton. Remember where they sit relative to the hand (as animated)...
 			int carried = CaptureLooseTools();
@@ -1051,6 +1070,13 @@ internal static class HeldItem
 				if (rod != null)
 				{
 					PinFishing(rod);
+					// the rod isn't under the hand bone, so it never shows up as the held item by name; give it
+					// its own entry so it gets (and can be calibrated to) its own placement
+					if (CurrentItem != "FishingRod")
+					{
+						CurrentItem = "FishingRod";
+						Plugin.L.LogInfo("Held item: FishingRod");
+					}
 				}
 				string n = tool.GetIl2CppType().Name;
 				if (looseLogged.Add(n))

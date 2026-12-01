@@ -539,12 +539,12 @@ internal static class VRInput
 		{
 			Plugin.L.LogWarning("SteamPad merge failed: " + exSp.Message);
 		}
-		if (HandModels.Adjusting || HandModels.WaitRelease)
+		if (HandModels.Adjusting || HandModels.WaitRelease || ItemCalibration.Active || ItemCalibration.WaitRelease)
 		{
 			PadButtons = 0u;
 			PadRightStick = Vector2.zero;
 			PadLeftTrigger = (PadRightTrigger = 0f);
-			if (HandModels.Adjusting)
+			if (HandModels.Adjusting || ItemCalibration.Active)
 			{
 				PadLeftStick = Vector2.zero;
 			}
