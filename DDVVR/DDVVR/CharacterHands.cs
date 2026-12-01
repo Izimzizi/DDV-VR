@@ -15,8 +15,8 @@ namespace DDVVR;
 // In play HeldItem puts the hand bones on the controllers ([Hands] ToolsHand) and the meshes follow the bones.
 // In the game's menus the skeleton is left alone and the meshes are drawn on the controllers instead.
 // A hand on the other side's controller (tools in your right hand: the game holds them in the character's
-// left) is drawn mirrored across the plane through its thumb-to-little-finger axis, so a fist still wraps
-// the tool.
+// left) is drawn mirrored across the plane through its handle axis (little finger to index), and HeldItem
+// mirrors the tool with it.
 internal static class CharacterHands
 {
 	private sealed class HandMesh
@@ -24,8 +24,6 @@ internal static class CharacterHands
 		public Transform Bone;
 
 		public bool LeftBone;
-
-		public Vector3 MirrorAxis;
 
 		// Inf influences per vertex: bone index, weight, and the vertex in that bone's space
 		public int[] InfBone;
@@ -229,7 +227,7 @@ internal static class CharacterHands
 			}
 			foreach (HandMesh h in hands)
 			{
-				bool mirror = h.LeftBone != HeldItem.OnLeftController(h.Bone);
+				bool mirror = HeldItem.Mirrored(h.Bone);
 				if (mirror != h.Mirrored)
 				{
 					h.Mirrored = mirror;
@@ -246,12 +244,16 @@ internal static class CharacterHands
 						h.Renderer.forceRenderingOff = true;
 						continue;
 					}
-					float[] o = HeldItem.HandOffset(h.Bone);
-					Matrix4x4 target = Matrix4x4.TRS(c.position + c.rotation * new Vector3(o[0], o[1], o[2]), c.rotation * Quaternion.Euler(o[3], o[4], o[5]), h.Bone.lossyScale);
+					if (!HeldItem.HandTarget(h.Bone, out Vector3 tp, out Quaternion tr))
+					{
+						h.Renderer.forceRenderingOff = true;
+						continue;
+					}
+					Matrix4x4 target = Matrix4x4.TRS(tp, tr, h.Bone.lossyScale);
 					to = target * h.Bone.worldToLocalMatrix;
 				}
 				Vector3 p = h.Bone.position;
-				Vector3 n = h.Bone.TransformDirection(h.MirrorAxis).normalized;
+				Vector3 n = HeldItem.HandleAxis(h.Bone).normalized;
 				int count = h.Count;
 				for (int v = 0; v < count; v++)
 				{
@@ -484,12 +486,10 @@ internal static class CharacterHands
 		{
 			worldToBone[i] = (bones[i] != null) ? bones[i].worldToLocalMatrix : Matrix4x4.identity;
 		}
-		Vector3[] axisLocal = new Vector3[roots.Count];
 		Vector3[] rootPos = new Vector3[roots.Count];
 		int[] rootIdx = new int[roots.Count];
 		for (int r = 0; r < roots.Count; r++)
 		{
-			axisLocal[r] = MirrorAxis(roots[r]);
 			rootPos[r] = roots[r].position;
 			rootIdx[r] = Array.IndexOf(bones, roots[r]);
 		}
@@ -607,7 +607,7 @@ internal static class CharacterHands
 		List<string> report = new List<string>();
 		for (int r = 0; r < roots.Count; r++)
 		{
-			HandMesh h = MakeHand(r, roots[r], axisLocal[r], vSide, infl, world, bn, bt, buv, bc, subTris, worldToBone, rq, nv);
+			HandMesh h = MakeHand(r, roots[r], vSide, infl, world, bn, bt, buv, bc, subTris, worldToBone, rq, nv);
 			if (h != null)
 			{
 				hands.Add(h);
@@ -672,7 +672,7 @@ internal static class CharacterHands
 		UnityEngine.Object.Destroy(moved);
 	}
 
-	private static HandMesh MakeHand(int r, Transform handRoot, Vector3 axis, int[] vSide, List<KeyValuePair<int, float>>[] infl, Vector3[] world, Il2CppStructArray<Vector3> bn, Il2CppStructArray<Vector4> bt, Il2CppStructArray<Vector2> buv, Il2CppStructArray<Color> bc, Il2CppStructArray<int>[] subTris, Matrix4x4[] worldToBone, Quaternion rq, int nv)
+	private static HandMesh MakeHand(int r, Transform handRoot, int[] vSide, List<KeyValuePair<int, float>>[] infl, Vector3[] world, Il2CppStructArray<Vector3> bn, Il2CppStructArray<Vector4> bt, Il2CppStructArray<Vector2> buv, Il2CppStructArray<Color> bc, Il2CppStructArray<int>[] subTris, Matrix4x4[] worldToBone, Quaternion rq, int nv)
 	{
 		int[] remap = new int[nv];
 		List<int> verts = new List<int>();
@@ -723,7 +723,6 @@ internal static class CharacterHands
 		{
 			Bone = handRoot,
 			LeftBone = IsLeftName(handRoot.name),
-			MirrorAxis = axis,
 			InfBone = new int[n * Inf],
 			InfW = new float[n * Inf],
 			InfPos = new Vector3[n * Inf],
@@ -775,44 +774,6 @@ internal static class CharacterHands
 		h.Renderer.sharedMaterials = src.sharedMaterials;
 		h.Renderer.forceRenderingOff = true;
 		return h;
-	}
-
-	// The axis a hand is mirrored across (in the hand bone's space): from the thumb side to the little-finger
-	// side, at right angles to the fingers.
-	private static Vector3 MirrorAxis(Transform hand)
-	{
-		Vector3 fingers = Vector3.zero;
-		Vector3 thumb = Vector3.zero;
-		int n = 0;
-		for (int c = 0; c < hand.childCount; c++)
-		{
-			Transform ch = hand.GetChild(c);
-			string lower = ch.name.ToLowerInvariant();
-			if (!lower.Contains("finger"))
-			{
-				continue;
-			}
-			Vector3 d = ch.position - hand.position;
-			if (lower.EndsWith("finger0") || lower.Contains("thumb"))
-			{
-				thumb = d;
-			}
-			else
-			{
-				fingers += d;
-				n++;
-			}
-		}
-		if (n > 0 && thumb != Vector3.zero)
-		{
-			Vector3 f = (fingers / n).normalized;
-			Vector3 side = thumb - Vector3.Dot(thumb, f) * f;
-			if (side.sqrMagnitude > 1e-8f)
-			{
-				return hand.InverseTransformDirection(side.normalized);
-			}
-		}
-		return Vector3.forward;
 	}
 
 	// If nothing works: which of the avatar's meshes could be read instead (for the next try)?

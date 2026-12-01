@@ -358,6 +358,8 @@ internal static class HeldItem
 			}
 			fixSearches++;
 			owner = playerT.Pointer;
+			grips.Clear();
+			locks.Clear();
 			hand = null;
 			rHand = null;
 			lHand = null;
@@ -848,23 +850,33 @@ internal static class HeldItem
 		}
 		try
 		{
-			// Character hands: the hand holding the item sits on its own controller with that hand's offset and
-			// the item stays where the game put it in the hand. Otherwise the item is placed by its own offset.
+			// Character hands: the hand holding the item is lined up with its own controller (HandTarget) and the
+			// item stays in the fist. Otherwise the item is placed by its own offset.
 			bool own = CharacterHands.On;
-			Transform mainHand = own ? ControllerFor(hand) : i.MainHand;
-			float[] array = own ? HandOffset(hand) : Current();
-			if (mainHand == null)
+			Quaternion quaternion;
+			Vector3 vector2;
+			if (own)
 			{
-				return;
+				if (!HandTarget(hand, out vector2, out quaternion))
+				{
+					return;
+				}
 			}
-			Quaternion quaternion = mainHand.rotation * Quaternion.Euler(array[3], array[4], array[5]);
-			Vector3 vector = new Vector3(array[0], array[1], array[2]);
-			Vector3 vector2 = mainHand.position + mainHand.rotation * vector;
+			else
+			{
+				Transform mainHand = i.MainHand;
+				float[] array = Current();
+				quaternion = mainHand.rotation * Quaternion.Euler(array[3], array[4], array[5]);
+				vector2 = mainHand.position + mainHand.rotation * new Vector3(array[0], array[1], array[2]);
+			}
 			// While fishing the rod stays on the controller ([Hands] RodInHand): the game's fishing animation
 			// would otherwise hold the hand (and the rod) for the whole cast / wait / catch.
-			float num = ((!ItemCalibration.Active && Plugin.ItemAnimDetach.Value && Using() && !(Plugin.RodInHand.Value && usingTool != null && usingTool.TryCast<FishingRod>() != null)) ? 0f : 1f);
+			usingNow = Using();
+			float num = ((!ItemCalibration.Active && Plugin.ItemAnimDetach.Value && usingNow && !(Plugin.RodInHand.Value && usingTool != null && usingTool.TryCast<FishingRod>() != null)) ? 0f : 1f);
+			animatedGrip = num < 0.5f;
 			// Local fix: some tools (fishing rod = avatarFull/root_rod) are not under the hand bone but on their
-			// own animated bone next to the skeleton. Remember where they sit relative to the hand (as animated)...
+			// own animated bone next to the skeleton. Remember where they sit relative to the hand (as animated,
+			// or with character hands where they settled in the fist)...
 			int carried = CaptureLooseTools();
 			float a = 1f - Mathf.Exp(-12f * Time.unscaledDeltaTime);
 			weight = Mathf.MoveTowards(weight, num, Mathf.Max(a, 0.02f) * ((num < weight) ? 1.5f : 1f));
@@ -883,6 +895,15 @@ internal static class HeldItem
 			{
 				ApplyLooseTools();
 			}
+			// a hand drawn mirrored holds a mirrored tool, so the tool sits in it as the game holds it
+			if (own && Mirrored(hand))
+			{
+				MirrorHeld();
+			}
+			if (carried > 0)
+			{
+				ApplyPins();
+			}
 			if (own)
 			{
 				PlaceOtherHand();
@@ -896,15 +917,33 @@ internal static class HeldItem
 	// ---------- character hands: each hand bone on a controller ----------
 	// The game holds tools in one hand (the character's left). [Hands] ToolsHand picks the controller for that
 	// hand; the other hand goes on the other controller. A hand on the other side's controller is drawn mirrored
-	// (CharacterHands). Each hand / controller pair has its own offset in [Hands] HandOffsets.
+	// (CharacterHands).
+	// Each hand is lined up with its controller automatically: its grip (the point inside the fist, the line
+	// from the little finger to the index knuckle, the way the knuckles point) comes from where the finger
+	// bases sit on the hand bone, which the animation doesn't change. That grip frame is put on the controller's
+	// grip frame: [Hands] HandOffsets "right" / "left" (position + turn in the controller's space; "Calibrate
+	// right / left hand" fine-tunes it). Without its own entry a controller uses the mirror image of the other.
+
+	internal sealed class GripFrame
+	{
+		public bool Ok;
+
+		// in the hand bone's rotation space (no scale): knuckle direction, thumb side (handle axis), grip point
+		public Vector3 F;
+
+		public Vector3 T;
+
+		public Vector3 G;
+	}
+
+	private static readonly Dictionary<IntPtr, GripFrame> grips = new Dictionary<IntPtr, GripFrame>();
 
 	private static string handCfg;
 
 	private static readonly Dictionary<string, float[]> handOffs = new Dictionary<string, float[]>();
 
-	// The default for the left hand on the right controller is the mod's item offset; the right hand on the
-	// left controller has its own; the natural pairs start as mirror images of those.
-	private static readonly float[] defRonL = new float[6] { 0f, -0.1f, 0.02f, -15f, -150f, 15f };
+	// the grip frame on the controller: a little below its origin, tilted forward like a held handle
+	private static readonly float[] defGrip = new float[6] { 0f, -0.05f, 0f, 25f, 0f, 0f };
 
 	internal static Transform OtherHandBone
 	{
@@ -934,6 +973,12 @@ internal static class HeldItem
 		return swap ? !boneLeft : boneLeft;
 	}
 
+	// The hand is drawn mirrored (it is on the other side's controller).
+	internal static bool Mirrored(Transform bone)
+	{
+		return IsLeftBone(bone) != OnLeftController(bone);
+	}
+
 	internal static Transform ControllerFor(Transform bone)
 	{
 		VRRig rig = VRRig.I;
@@ -961,7 +1006,7 @@ internal static class HeldItem
 
 	internal static string HandKey(Transform bone)
 	{
-		return (IsLeftBone(bone) ? "L" : "R") + ">" + (OnLeftController(bone) ? "left" : "right");
+		return OnLeftController(bone) ? "left" : "right";
 	}
 
 	private static float[] Mirror(float[] o)
@@ -971,17 +1016,7 @@ internal static class HeldItem
 
 	internal static float[] DefaultHandOffset(string key)
 	{
-		switch (key)
-		{
-		case "L>right":
-			return Defaults();
-		case "R>left":
-			return (float[])defRonL.Clone();
-		case "L>left":
-			return Mirror(Defaults());
-		default:
-			return Mirror(defRonL);
-		}
+		return (float[])defGrip.Clone();
 	}
 
 	private static void LoadHandOffs()
@@ -1011,13 +1046,15 @@ internal static class HeldItem
 			{
 				ok &= float.TryParse(v[i], NumberStyles.Float, CultureInfo.InvariantCulture, out o[i]);
 			}
-			if (ok)
+			string key = part.Substring(0, eq).Trim();
+			if (ok && (key == "left" || key == "right"))
 			{
-				handOffs[part.Substring(0, eq).Trim()] = o;
+				handOffs[key] = o;
 			}
 		}
 	}
 
+	// The grip frame on a controller (px,py,pz, rx,ry,rz in the controller's space).
 	internal static float[] HandOffset(Transform bone)
 	{
 		string key = HandKey(bone);
@@ -1031,7 +1068,12 @@ internal static class HeldItem
 		{
 			return o;
 		}
-		return DefaultHandOffset(key);
+		// the controllers are mirror images of each other
+		if (handOffs.TryGetValue((key == "left") ? "right" : "left", out o))
+		{
+			return Mirror(o);
+		}
+		return defGrip;
 	}
 
 	internal static void SetHandOffset(string key, float[] value)
@@ -1047,16 +1089,258 @@ internal static class HeldItem
 		Plugin.HandOffsets.Value = handCfg;
 	}
 
+	internal static GripFrame Grip(Transform bone)
+	{
+		if (bone == null)
+		{
+			return null;
+		}
+		if (grips.TryGetValue(bone.Pointer, out GripFrame g))
+		{
+			return g;
+		}
+		g = new GripFrame();
+		grips[bone.Pointer] = g;
+		try
+		{
+			Vector3 wrist = bone.position;
+			Quaternion inv = Quaternion.Inverse(bone.rotation);
+			Vector3 knuckles = Vector3.zero;
+			Vector3 thumb = Vector3.zero;
+			bool hasThumb = false;
+			int count = 0;
+			int lo = int.MaxValue;
+			int hi = int.MinValue;
+			Vector3 index = Vector3.zero;
+			Vector3 pinky = Vector3.zero;
+			for (int c = 0; c < bone.childCount; c++)
+			{
+				Transform ch = bone.GetChild(c);
+				string lower = ch.name.ToLowerInvariant();
+				int at = lower.LastIndexOf("finger");
+				if (at < 0)
+				{
+					continue;
+				}
+				string num = lower.Substring(at + 6).Trim();
+				int n = (num.Length > 0 && char.IsDigit(num[0])) ? (num[0] - '0') : (-1);
+				Vector3 d = inv * (ch.position - wrist);
+				if (n == 0 || lower.Contains("thumb"))
+				{
+					thumb = d;
+					hasThumb = true;
+					continue;
+				}
+				knuckles += d;
+				count++;
+				if (n >= 0 && n < lo)
+				{
+					lo = n;
+					index = d;
+				}
+				if (n >= 0 && n > hi)
+				{
+					hi = n;
+					pinky = d;
+				}
+			}
+			if (count == 0)
+			{
+				Plugin.L.LogInfo("Hand grip: no finger bones under " + bone.name + " - the controller offset is used as it is");
+				return g;
+			}
+			knuckles /= count;
+			float len = knuckles.magnitude;
+			Vector3 f = knuckles / len;
+			// the handle axis: from the little finger to the index knuckle (or toward the thumb)
+			Vector3 side = (hi > lo) ? (index - pinky) : (hasThumb ? thumb : Vector3.zero);
+			side -= Vector3.Dot(side, f) * f;
+			if (side.sqrMagnitude < 1e-10f)
+			{
+				Plugin.L.LogInfo("Hand grip: can't tell the sides of " + bone.name + " - the controller offset is used as it is");
+				return g;
+			}
+			Vector3 t = side.normalized;
+			// palm: a right hand's is Cross(knuckles, thumb side), a left hand's the other way
+			Vector3 palm = IsLeftBone(bone) ? Vector3.Cross(t, f) : Vector3.Cross(f, t);
+			g.F = f;
+			g.T = t;
+			g.G = f * (0.7f * len) + palm * (0.35f * len);
+			g.Ok = true;
+			Plugin.L.LogInfo("Hand grip of " + bone.name + ": " + len.ToString("0.000") + " m to the knuckles, " + count + " fingers");
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("Hand grip: " + ex.Message);
+		}
+		return g;
+	}
+
+	// The thumb-side axis in world space (the mirror plane's normal for CharacterHands).
+	internal static Vector3 HandleAxis(Transform bone)
+	{
+		GripFrame g = Grip(bone);
+		return (g != null && g.Ok) ? (bone.rotation * g.T) : (bone.rotation * Vector3.forward);
+	}
+
+	// Where a hand bone goes so that its grip - as drawn, mirrored or not - sits on its controller's grip frame.
+	internal static bool HandTarget(Transform bone, out Vector3 pos, out Quaternion rot)
+	{
+		pos = Vector3.zero;
+		rot = Quaternion.identity;
+		Transform c = ControllerFor(bone);
+		if (c == null)
+		{
+			return false;
+		}
+		float[] o = HandOffset(bone);
+		Quaternion w = c.rotation * Quaternion.Euler(o[3], o[4], o[5]);
+		Vector3 p = c.position + c.rotation * new Vector3(o[0], o[1], o[2]);
+		GripFrame g = Grip(bone);
+		if (g == null || !g.Ok)
+		{
+			pos = p;
+			rot = w;
+			return true;
+		}
+		Vector3 t = g.T;
+		Vector3 gp = g.G;
+		if (Mirrored(bone))
+		{
+			// drawn mirrored across the plane through the bone, normal = thumb side
+			gp -= 2f * Vector3.Dot(gp, t) * t;
+			t = -t;
+		}
+		// knuckles -> the controller's forward, thumb side -> its up
+		rot = w * Quaternion.Inverse(Quaternion.LookRotation(g.F, t));
+		pos = p - rot * gp;
+		return true;
+	}
+
 	private static void PlaceOtherHand()
 	{
 		Transform other = OtherHandBone;
-		Transform controller = ControllerFor(other);
-		if (other == null || controller == null)
+		if (other == null || !HandTarget(other, out Vector3 p, out Quaternion r))
 		{
 			return;
 		}
-		float[] o = HandOffset(other);
-		other.SetPositionAndRotation(controller.position + controller.rotation * new Vector3(o[0], o[1], o[2]), controller.rotation * Quaternion.Euler(o[3], o[4], o[5]));
+		other.SetPositionAndRotation(p, r);
+	}
+
+	// ---------- the held tool, mirrored with the hand ----------
+
+	private static readonly List<Transform> mirrorList = new List<Transform>();
+
+	private static void MirrorHeld()
+	{
+		Vector3 p = hand.position;
+		Vector3 n = HandleAxis(hand).normalized;
+		mirrorList.Clear();
+		mirrorList.AddRange(looseT);
+		// items on the hand bone itself (not the fingers)
+		for (int c = 0; c < hand.childCount; c++)
+		{
+			Transform ch = hand.GetChild(c);
+			if (ch != null && !ch.name.ToLowerInvariant().Contains("finger") && !CharacterHands.IsOurs(ch) && ch.GetComponentInChildren<Renderer>() != null)
+			{
+				mirrorList.Add(ch);
+			}
+		}
+		for (int k = 0; k < mirrorList.Count; k++)
+		{
+			Transform t = mirrorList[k];
+			try
+			{
+				if (t == null || t.WasCollected)
+				{
+					continue;
+				}
+				if (k >= looseT.Count)
+				{
+					Remember(t);
+				}
+				// a reflection = a turn plus flipping the local x axis
+				Vector3 pos = t.position;
+				Vector3 fwd = t.forward;
+				Vector3 up = t.up;
+				pos -= 2f * Vector3.Dot(pos - p, n) * n;
+				fwd -= 2f * Vector3.Dot(fwd, n) * n;
+				up -= 2f * Vector3.Dot(up, n) * n;
+				t.SetPositionAndRotation(pos, Quaternion.LookRotation(fwd, up));
+				Vector3 s = t.localScale;
+				t.localScale = new Vector3(0f - s.x, s.y, s.z);
+			}
+			catch
+			{
+			}
+		}
+	}
+
+	// ---------- the tool stays where it settled in the fist ----------
+	// The game moves a carried tool around in the hand as the character changes pose (standing, walking,
+	// getting ready). With character hands the tool's place in the hand is taken once it has held still for
+	// half a second after coming into the hand, and kept until it leaves the hand (while it is used with
+	// ItemAnimDetach the game's animation shows instead).
+
+	private sealed class ToolLock
+	{
+		public Vector3 P;
+
+		public Quaternion R;
+
+		public bool Locked;
+
+		public float StillSince;
+
+		public float LastSeen;
+
+		public Vector3 LastP;
+
+		public Quaternion LastR;
+	}
+
+	private static readonly Dictionary<IntPtr, ToolLock> locks = new Dictionary<IntPtr, ToolLock>();
+
+	private static bool usingNow;
+
+	private static bool animatedGrip;
+
+	private static void LockTool(Transform t, ref Vector3 relP, ref Quaternion relR)
+	{
+		float now = Time.unscaledTime;
+		if (!locks.TryGetValue(t.Pointer, out ToolLock l) || now - l.LastSeen > 1f)
+		{
+			l = new ToolLock
+			{
+				StillSince = now,
+				LastP = relP,
+				LastR = relR
+			};
+			locks[t.Pointer] = l;
+		}
+		l.LastSeen = now;
+		if (!l.Locked)
+		{
+			if (usingNow || Vector3.Distance(relP, l.LastP) > 0.004f || Quaternion.Angle(relR, l.LastR) > 1.5f)
+			{
+				l.StillSince = now;
+			}
+			l.LastP = relP;
+			l.LastR = relR;
+			if (now - l.StillSince > 0.5f)
+			{
+				l.Locked = true;
+				l.P = relP;
+				l.R = relR;
+				Plugin.L.LogInfo("Held item: " + t.name + " settled in the hand - kept there");
+			}
+			return;
+		}
+		if (!animatedGrip)
+		{
+			relP = l.P;
+			relR = l.R;
+		}
 	}
 
 	private static readonly List<Transform> looseT = new List<Transform>();
@@ -1086,11 +1370,14 @@ internal static class HeldItem
 
 	private static readonly List<Quaternion> undoR = new List<Quaternion>();
 
+	private static readonly List<Vector3> undoS = new List<Vector3>();
+
 	private static void Remember(Transform t)
 	{
 		undoT.Add(t);
 		undoP.Add(t.localPosition);
 		undoR.Add(t.localRotation);
+		undoS.Add(t.localScale);
 	}
 
 	internal static void EndOfFrame()
@@ -1104,6 +1391,7 @@ internal static class HeldItem
 				{
 					t.localPosition = undoP[i];
 					t.localRotation = undoR[i];
+					t.localScale = undoS[i];
 				}
 			}
 			catch
@@ -1113,6 +1401,7 @@ internal static class HeldItem
 		undoT.Clear();
 		undoP.Clear();
 		undoR.Clear();
+		undoS.Clear();
 	}
 
 	// The point that sits in the character's hand: the tool's visual root when it is inside the tool
@@ -1216,9 +1505,15 @@ internal static class HeldItem
 				{
 					continue;
 				}
+				Vector3 relP = inv * (t.position - hand.position);
+				Quaternion relR = inv * t.rotation;
+				if (CharacterHands.On)
+				{
+					LockTool(t, ref relP, ref relR);
+				}
 				looseT.Add(t);
-				looseP.Add(inv * (t.position - hand.position));
-				looseR.Add(inv * t.rotation);
+				looseP.Add(relP);
+				looseR.Add(relR);
 				FishingRod rod = tool.TryCast<FishingRod>();
 				if (rod != null)
 				{
@@ -1261,6 +1556,10 @@ internal static class HeldItem
 			{
 			}
 		}
+	}
+
+	private static void ApplyPins()
+	{
 		for (int i = 0; i < pinT.Count; i++)
 		{
 			try
