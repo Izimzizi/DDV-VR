@@ -60,7 +60,7 @@ internal static class ToolCast
 
 	private static float crankWhy;
 
-	// a fish bit on this cast (the reeling minigame runs while the line just waits too, so it can't tell)
+	// a fish bit on this cast (the reeling minigame runs while the line just waits too, so it can't tell) - for the log
 	private static bool hooked;
 
 	private static float flingSpeed;
@@ -270,7 +270,9 @@ internal static class ToolCast
 		{
 			hooked = true;
 		}
-		bool cancelWindow = !bite && !hooked && state == FishingRod.BobberState.WaitingForBite && now - answeredAt > 1f && now - castAt > 1f && now > yankReady && ToolReel.Held;
+		// also with a fish on: a crank outside the bite's zone presses like a mistimed button (the fish gets away),
+		// so the cranks have to be timed to the zone
+		bool cancelWindow = !bite && state == FishingRod.BobberState.WaitingForBite && now - answeredAt > 1f && now - castAt > 1f && now > yankReady && ToolReel.Held;
 		if (!cancelWindow)
 		{
 			crankFrom = ToolReel.Cranked;
@@ -283,7 +285,7 @@ internal static class ToolCast
 				crankWhy = ToolReel.Cranked;
 				if (logs++ < 60)
 				{
-					Plugin.L.LogInfo("Cast: reel cranked with no bite, not reeled in: line " + state + (hooked ? ", a fish is on (it bit on this cast)" : "") + ((now - answeredAt <= 1f) ? ", a bite was just answered" : "") + ((now - castAt <= 1f) ? ", just cast" : "") + ((now <= yankReady) ? ", just pressed" : ""));
+					Plugin.L.LogInfo("Cast: reel cranked with no bite, not reeled in: line " + state + ((now - answeredAt <= 1f) ? ", a bite was just answered" : "") + ((now - castAt <= 1f) ? ", just cast" : "") + ((now <= yankReady) ? ", just pressed" : ""));
 				}
 			}
 		}
@@ -295,7 +297,7 @@ internal static class ToolCast
 			VRInput.Haptic(c == rig.MainHand, 0.5f, 0.1f);
 			if (logs++ < 40)
 			{
-				Plugin.L.LogInfo("Cast: reel cranked with no bite - reel in (cancel)");
+				Plugin.L.LogInfo("Cast: reel cranked with no bite - press (" + (hooked ? "outside the zone: the fish gets away" : "reel in / cancel") + ")");
 			}
 			return;
 		}

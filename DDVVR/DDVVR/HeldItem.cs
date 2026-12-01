@@ -1275,12 +1275,10 @@ internal static class HeldItem
 		return true;
 	}
 
-	// the cranking hand on the reel's handle, in the reel's frame (taken when the reel was taken)
+	// the cranking hand: which way along the crank handle its thumb points (set when the reel is taken)
 	private static int handHoldId = -1;
 
-	private static Vector3 handOnKnobP;
-
-	private static Quaternion handOnKnobR = Quaternion.identity;
+	private static float handAlong = 1f;
 
 	// The hand's grip point (inside the fist) and grip line (thumb side), in the hand bone's rotation space, as the
 	// hand is drawn (mirrored or not).
@@ -1309,38 +1307,29 @@ internal static class HeldItem
 		{
 			return;
 		}
-		// cranking the reel: the hand is on the crank handle, fixed there as it was when you took the reel (on the
-		// handle, turned as your hand was). From then on it only goes round with the reel and moves with the rod -
-		// twisting your wrist doesn't turn it on the handle.
+		// cranking the reel: the fist is closed round the crank handle - its grip line (little finger to index,
+		// inside the fist) along the handle's length, the middle of the fist on the handle. The handle turns freely
+		// in the hand, as a real one does: the hand keeps your wrist's roll round the handle (it doesn't go round
+		// with the reel and end up upside down), but can't twist off the handle's line.
 		Transform rc = ToolReel.Hand;
-		if (rc != null && reelHandleT != null && !reelHandleT.WasCollected && RodModel.Knob(out Vector3 knob))
+		if (rc != null && RodModel.Knob(out Vector3 knob))
 		{
-			Quaternion frame = Quaternion.AngleAxis(ToolReel.Angle, ToolReel.AxleW) * reelHandleT.rotation;
-			if (ToolReel.HoldId != handHoldId)
+			if (RodModel.KnobAxis(out Vector3 kAxis) && GripIn(other, out Vector3 gp, out Vector3 tAxis))
 			{
-				handHoldId = ToolReel.HoldId;
-				// the fist closes round the handle: its grip line (little finger to index, inside the fist) turned
-				// onto the handle's length, the middle of the fist on the handle
-				if (RodModel.KnobAxis(out Vector3 kAxis) && GripIn(other, out Vector3 gp, out Vector3 tAxis))
+				Vector3 tW = r * tAxis;
+				// which way along the handle the thumb points: kept from when you took the reel
+				if (ToolReel.HoldId != handHoldId)
 				{
-					Vector3 tW = r * tAxis;
-					if (Vector3.Dot(tW, kAxis) < 0f)
-					{
-						kAxis = -kAxis;
-					}
-					r = Quaternion.FromToRotation(tW, kAxis) * r;
-					p = knob - r * gp;
+					handHoldId = ToolReel.HoldId;
+					handAlong = (Vector3.Dot(tW, kAxis) < 0f) ? -1f : 1f;
 				}
-				else
-				{
-					p += knob - rc.position;
-				}
-				Quaternion inv = Quaternion.Inverse(frame);
-				handOnKnobP = inv * (p - knob);
-				handOnKnobR = inv * r;
+				r = Quaternion.FromToRotation(tW, kAxis * handAlong) * r;
+				p = knob - r * gp;
 			}
-			p = knob + frame * handOnKnobP;
-			r = frame * handOnKnobR;
+			else
+			{
+				p += knob - rc.position;
+			}
 		}
 		other.SetPositionAndRotation(p, r);
 	}
@@ -1770,16 +1759,12 @@ internal static class HeldItem
 
 	private static Vector3 rodAxisLocal;
 
-	// the grabbed rod's handle (the cranking hand moves with it)
-	private static Transform reelHandleT;
-
 	private static void ReelTick(VRRig rig)
 	{
 		if (!GrabbedRod(out FishingRod rod, out Transform handle))
 		{
 			return;
 		}
-		reelHandleT = handle;
 		if (reelHandle != handle.Pointer || reelVersion != GrabVersion)
 		{
 			reelHandle = handle.Pointer;

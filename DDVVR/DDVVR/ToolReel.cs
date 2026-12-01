@@ -61,9 +61,6 @@ internal static class ToolReel
 	// Counts every time the reel is taken (the hand is fixed on the handle anew).
 	public static int HoldId;
 
-	// The spool's axle (world) this frame, with the rod model.
-	public static Vector3 AxleW;
-
 	// The controller cranking the reel (null when nobody is).
 	public static Transform Hand => Held ? hand : null;
 
@@ -176,7 +173,6 @@ internal static class ToolReel
 		{
 			reelPoint = modelCenter;
 			axle = modelAxle.normalized;
-			AxleW = axle;
 		}
 		// the crank's plane, square to the axle
 		Vector3 pu = Vector3.Cross(axle, Mathf.Abs(Vector3.Dot(axle, axis)) < 0.9f ? axis : side).normalized;
