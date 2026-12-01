@@ -104,16 +104,27 @@ internal static class StartupSkip
 		}
 	}
 
-	private static bool CopyrightPre(ref Il2CppSystem.Threading.Tasks.Task __result)
+	// The copyright / warning screen still runs (it sets up the start menu: not running it at all crashed the game
+	// at times on the next step), but with no delay, display or fade time.
+	private static void CopyrightPre(Mdl.Ui.NewStartMenu __instance)
 	{
-		if (!Plugin.SkipIntros.Value)
+		if (!Plugin.SkipIntros.Value || __instance == null)
 		{
 			StepLog("ShowCopyright");
-			return true;
+			return;
 		}
-		Plugin.L.LogInfo("Intros: at " + Time.realtimeSinceStartup.ToString("0.0") + " s start menu copyright / warning screen skipped");
-		__result = Il2CppSystem.Threading.Tasks.Task.CompletedTask;
-		return false;
+		try
+		{
+			Plugin.L.LogInfo("Intros: at " + Time.realtimeSinceStartup.ToString("0.0") + " s start menu copyright / warning screen (delay " + __instance._copyrightDelay + " s, shown " + __instance._copyrightShowDuration + " s, fades " + __instance._copyrightFadeInDuration + " / " + __instance._copyrightFadeOutDuration + " s) - no display time");
+			__instance._copyrightDelay = 0f;
+			__instance._copyrightShowDuration = 0.01f;
+			__instance._copyrightFadeInDuration = 0.01f;
+			__instance._copyrightFadeOutDuration = 0.01f;
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("Intros: " + ex.Message);
+		}
 	}
 
 	private static void StepPre(MethodBase __originalMethod)
