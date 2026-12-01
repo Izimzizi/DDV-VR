@@ -1282,6 +1282,12 @@ internal static class HeldItem
 		{
 			return;
 		}
+		// cranking the reel: the hand is on the crank handle (it goes round with the reel, under your hand)
+		Transform rc = ToolReel.Hand;
+		if (rc != null && RodModel.Knob(out Vector3 knob))
+		{
+			p += knob - rc.position;
+		}
 		other.SetPositionAndRotation(p, r);
 	}
 
@@ -1733,6 +1739,10 @@ internal static class HeldItem
 		Vector3 reelC = Vector3.zero, reelA = Vector3.zero;
 		bool model = Plugin.TwoHandedReel.Value && RodModel.Tick(rod, handle, rodAxisLocal, ToolReel.Angle, out reelC, out reelA);
 		ToolReel.Tick(rig, heldLeft, handle, handle.TransformVector(rodAxisLocal), handle.TransformVector(reelSideLocal), model, reelC, reelA);
+		if (model)
+		{
+			RodModel.SetAngle(ToolReel.Angle);
+		}
 	}
 
 	private static IntPtr mirrorHandle;

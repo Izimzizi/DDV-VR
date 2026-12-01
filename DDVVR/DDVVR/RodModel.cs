@@ -147,10 +147,9 @@ internal static class RodModel
 		reelRoot.transform.SetPositionAndRotation(handle.position, handle.rotation);
 		Vector3 hs = handle.lossyScale;
 		reelRoot.transform.localScale = hs;
-		// a mirrored handle (rod in the right hand) turns the reel the other way round as seen
-		float sign = (hs.x * hs.y * hs.z < 0f) ? -1f : 1f;
+		spinSign = (hs.x * hs.y * hs.z < 0f) ? -1f : 1f;
 		spinner.localPosition = reelCenter;
-		spinner.localRotation = Quaternion.AngleAxis(sign * angle, reelAxle);
+		SetAngle(angle);
 		block = block ?? new MaterialPropertyBlock();
 		src.GetPropertyBlock(block);
 		copy.SetPropertyBlock(block);
@@ -165,6 +164,45 @@ internal static class RodModel
 		reelR.forceRenderingOff = !drawn;
 		src.forceRenderingOff = true;
 		shownFrame = Time.frameCount;
+	}
+
+	// a mirrored handle (rod in the right hand) turns the reel the other way round as seen
+	private static float spinSign = 1f;
+
+	private static bool haveKnob;
+
+	// the crank handle, on the turning reel (its own space)
+	private static Vector3 knobSpin;
+
+	// Turns the reel (after ToolReel has followed your hand this frame).
+	internal static void SetAngle(float angle)
+	{
+		if (spinner != null && !spinner.WasCollected)
+		{
+			spinner.localRotation = Quaternion.AngleAxis(spinSign * angle, reelAxle);
+		}
+	}
+
+	// Where the crank handle is now.
+	internal static bool Knob(out Vector3 at)
+	{
+		at = Vector3.zero;
+		if (!haveKnob || spinner == null || spinner.WasCollected || Time.frameCount - shownFrame > 1)
+		{
+			return false;
+		}
+		at = spinner.TransformPoint(knobSpin);
+		return true;
+	}
+
+	// Near the drawn reel (within margin of its box).
+	internal static bool NearReel(Vector3 p, float margin)
+	{
+		if (reelR == null || reelR.WasCollected || Time.frameCount - shownFrame > 1)
+		{
+			return false;
+		}
+		return reelR.bounds.SqrDistance(p) < margin * margin;
 	}
 
 	// End of every frame: once the rod is no longer held, the game's own rod is drawn again.
@@ -585,9 +623,22 @@ internal static class RodModel
 			}
 			l.Add(rq3[i]);
 		}
-		Vector3 axleSum = Vector3.zero, discCentres = Vector3.zero;
-		int discs = 0;
+		// The spool is the biggest piece; it turns round its own axis through its middle: a round section (a
+		// cylinder) turns round its length, a flat round one (a disc) round its face. The crank handle is the piece
+		// furthest off that axis.
+		int spoolKey = -1;
+		foreach (KeyValuePair<int, List<Vector3>> kv in piecePts)
+		{
+			if (spoolKey < 0 || kv.Value.Count > piecePts[spoolKey].Count)
+			{
+				spoolKey = kv.Key;
+			}
+		}
 		List<string> pieceLog = new List<string>();
+		Dictionary<int, Vector3> centres = new Dictionary<int, Vector3>();
+		string how = "square to the rod";
+		reelAxle = e3;
+		reelCenter = BoxCentre(rq3, e1, e2, e3);
 		foreach (KeyValuePair<int, List<Vector3>> kv in piecePts)
 		{
 			Vector3[] pts = kv.Value.ToArray();
@@ -599,31 +650,47 @@ internal static class RodModel
 			pm /= pts.Length;
 			Axes(pts, pm, out Vector3 a1, out Vector3 a2, out Vector3 a3);
 			Vector3 pc = BoxCentre(pts, a1, a2, a3);
+			centres[kv.Key] = pc;
 			float w1 = Spread(pts, pc, a1), w2 = Spread(pts, pc, a2), w3 = Spread(pts, pc, a3);
-			bool flat = w3 < 0.35f * w2 && pts.Length >= 8;
-			pieceLog.Add(pts.Length + " vertices " + (w1 * 200f).ToString("0.0") + " x " + (w2 * 200f).ToString("0.0") + " x " + (w3 * 200f).ToString("0.0") + " cm" + (flat ? " (flat: a disc)" : ""));
-			if (flat)
+			bool spool = kv.Key == spoolKey;
+			pieceLog.Add(pts.Length + " vertices " + (w1 * 200f).ToString("0.0") + " x " + (w2 * 200f).ToString("0.0") + " x " + (w3 * 200f).ToString("0.0") + " cm" + (spool ? " (the spool)" : ""));
+			if (!spool)
 			{
-				if (discs > 0 && Vector3.Dot(a3, axleSum) < 0f)
-				{
-					a3 = -a3;
-				}
-				axleSum += a3;
-				discCentres += pc;
-				discs++;
+				continue;
+			}
+			if (w3 > 0.75f * w2)
+			{
+				reelAxle = a1;
+				reelCenter = pc;
+				how = "the spool's length";
+			}
+			else if (w2 > 0.75f * w1)
+			{
+				reelAxle = a3;
+				reelCenter = pc;
+				how = "the spool's face";
 			}
 		}
-		if (discs > 0)
+		reelAxle.Normalize();
+		haveKnob = false;
+		float knobOff = 0f;
+		foreach (KeyValuePair<int, Vector3> kv in centres)
 		{
-			reelAxle = axleSum.normalized;
-			reelCenter = discCentres / discs;
+			if (kv.Key == spoolKey)
+			{
+				continue;
+			}
+			Vector3 o = kv.Value - reelCenter;
+			o -= Vector3.Dot(o, reelAxle) * reelAxle;
+			float off = builtHandle.TransformVector(o).magnitude;
+			if (off > knobOff)
+			{
+				knobOff = off;
+				knobSpin = kv.Value - reelCenter;
+				haveKnob = true;
+			}
 		}
-		else
-		{
-			reelAxle = e3;
-			reelCenter = BoxCentre(rq3, e1, e2, e3);
-		}
-		Log("reel pieces: " + string.Join("; ", pieceLog) + " - " + (discs > 0 ? "turns round the " + discs + " disc(s)" : "no disc: turns square to the rod"));
+		Log("reel pieces: " + string.Join("; ", pieceLog) + " - turns round " + how + (haveKnob ? ", crank handle " + (knobOff * 100f).ToString("0.0") + " cm off its axis" : ", no crank handle found"));
 		float s1 = Spread(rq3, reelCenter, e1), s2 = Spread(rq3, reelCenter, e2), s3 = Spread(rq3, reelCenter, e3);
 		// the rod copy: the game's bones, bind poses and materials, the measured weights, without the reel
 		copyMesh = new Mesh();

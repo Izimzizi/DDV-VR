@@ -51,6 +51,13 @@ internal static class ToolReel
 
 	private static bool haveModel;
 
+	private static bool align;
+
+	private static Transform hand;
+
+	// The controller cranking the reel (null when nobody is).
+	public static Transform Hand => Held ? hand : null;
+
 	private static GameObject marker;
 
 	private static Renderer markerR;
@@ -100,13 +107,16 @@ internal static class ToolReel
 			return false;
 		}
 		float d = (c.position - reelPoint).magnitude;
-		if (d > Reach)
+		// anywhere on the drawn reel counts
+		if (d > Reach && !(haveModel && RodModel.NearReel(c.position, 0.06f)))
 		{
 			Log("grip " + (d * 100f).ToString("0") + " cm from the reel - takes the rod instead");
 			return false;
 		}
 		held = true;
+		hand = c;
 		havePrev = false;
+		align = true;
 		// the reel keeps the turn it was left at
 		mark = takenAt = logTurned = turned;
 		tickAcc = 0f;
@@ -168,6 +178,11 @@ internal static class ToolReel
 		{
 			return;
 		}
+		if (haveModel)
+		{
+			Follow(c, main, reelPoint, pu, pv);
+			return;
+		}
 		Vector3 d = c.position - handle.position;
 		float u = Vector3.Dot(d, pu);
 		float v = Vector3.Dot(d, pv);
@@ -197,14 +212,7 @@ internal static class ToolReel
 			float delta = Mathf.DeltaAngle(prevAng, ang);
 			if (Mathf.Abs(delta) < 90f)
 			{
-				float before = Mathf.Abs(turned);
-				turned += delta;
-				tickAcc += Mathf.Abs(Mathf.Abs(turned) - before);
-				if (tickAcc >= 45f)
-				{
-					tickAcc -= 45f;
-					VRInput.Haptic(main, 0.25f, 0.02f);
-				}
+				Turn(delta, main);
 			}
 		}
 		prevAng = ang;
@@ -218,6 +226,62 @@ internal static class ToolReel
 			if (rate > 0.1f)
 			{
 				Log("cranking " + rate.ToString("0.0") + " turns/s, circle " + (lastRadius * 100f).ToString("0") + " cm");
+			}
+		}
+	}
+
+	private static void Turn(float delta, bool main)
+	{
+		turned += delta;
+		tickAcc += Mathf.Abs(delta);
+		if (tickAcc >= 45f)
+		{
+			tickAcc -= 45f;
+			VRInput.Haptic(main, 0.25f, 0.02f);
+		}
+	}
+
+	// With the rod model: the reel goes round with your hand, round the spool's own axis (centre, plane u / v): the
+	// crank handle is turned to your hand when you take it and stays under it.
+	private static void Follow(Transform c, bool main, Vector3 centre, Vector3 u, Vector3 v)
+	{
+		Vector3 d = c.position - centre;
+		float x = Vector3.Dot(d, u), y = Vector3.Dot(d, v);
+		lastRadius = Mathf.Sqrt(x * x + y * y);
+		if (lastRadius < 0.01f)
+		{
+			return;
+		}
+		float ang = Mathf.Atan2(y, x) * Mathf.Rad2Deg;
+		if (align)
+		{
+			align = false;
+			if (RodModel.Knob(out Vector3 knob))
+			{
+				Vector3 k = knob - centre;
+				turned += Mathf.DeltaAngle(Mathf.Atan2(Vector3.Dot(k, v), Vector3.Dot(k, u)) * Mathf.Rad2Deg, ang);
+			}
+			// turning it to your hand is not cranking
+			mark = takenAt = logTurned = turned;
+		}
+		else
+		{
+			float delta = Mathf.DeltaAngle(prevAng, ang);
+			if (Mathf.Abs(delta) < 120f)
+			{
+				Turn(delta, main);
+			}
+		}
+		prevAng = ang;
+		float now = Time.unscaledTime;
+		if (now > nextLog)
+		{
+			nextLog = now + 1f;
+			float rate = Mathf.Abs(turned - logTurned) / 360f;
+			logTurned = turned;
+			if (rate > 0.1f)
+			{
+				Log("cranking " + rate.ToString("0.0") + " turns/s, hand " + (lastRadius * 100f).ToString("0") + " cm from the spool's axis");
 			}
 		}
 	}
