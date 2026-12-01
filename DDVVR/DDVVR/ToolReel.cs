@@ -1,0 +1,262 @@
+using System;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace DDVVR;
+
+// Two-handed fishing ([Hands] TwoHandedReel, grabbed rod). While one hand holds the rod, gripping with the other
+// hand near the reel takes the reel instead of the rod (further up the rod, the grip still takes the rod over).
+// Keep the grip held and crank: the controller going round the reel's axle turns the reel. The game's reeling is
+// a timed press per round (press while the fish bites / the circle is in the zone), so ToolCast presses once per
+// bite after you have cranked ReelCrankDegrees since that bite began. A haptic click every 45 degrees.
+// The rod model has no reel bone (the reel is part of the mesh on bn_rod_01), so the reel itself doesn't turn: a
+// small marker shows where the reel is grabbed.
+internal static class ToolReel
+{
+	private static bool held;
+
+	private static bool heldLeft;
+
+	private static int tickFrame = -10;
+
+	private static Vector3 reelPoint;
+
+	private static bool haveFrame;
+
+	// the crank, in the plane square to the axle (along the rod, towards the reel side), relative to the handle
+	private static bool havePrev;
+
+	private static float cu, cv;
+
+	private static bool prevValid;
+
+	private static float prevAng;
+
+	// signed degrees turned since the reel was taken
+	private static float turned;
+
+	private static float mark;
+
+	private static float tickAcc;
+
+	private static float logTurned;
+
+	private static float nextLog;
+
+	private static float lastRadius;
+
+	private static int logs;
+
+	private static GameObject marker;
+
+	private static Renderer markerR;
+
+	private const float ReelOut = 0.08f;
+
+	private const float Reach = 0.18f;
+
+	// The reel is gripped (by the hand not holding the rod) this frame.
+	public static bool Held => held && Time.frameCount - tickFrame <= 2;
+
+	// Degrees cranked (either way) since Mark().
+	public static float SinceMark => Mathf.Abs(turned - mark);
+
+	public static void Mark()
+	{
+		mark = turned;
+	}
+
+	private static void Log(string s)
+	{
+		if (logs++ < 60)
+		{
+			Plugin.L.LogInfo("Reel: " + s);
+		}
+	}
+
+	private static void Drop(string why)
+	{
+		if (held)
+		{
+			Log(why + " (cranked " + (Mathf.Abs(turned) / 360f).ToString("0.0") + " turns)");
+		}
+		held = false;
+		havePrev = false;
+	}
+
+	// The off-hand grip was pressed near the held rod: take the reel if it is near enough.
+	internal static bool TryTake(Transform c, bool left, bool main)
+	{
+		if (!Plugin.TwoHandedReel.Value || !haveFrame || Time.frameCount - tickFrame > 2 || c == null || left == heldLeft)
+		{
+			return false;
+		}
+		float d = (c.position - reelPoint).magnitude;
+		if (d > Reach)
+		{
+			Log("grip " + (d * 100f).ToString("0") + " cm from the reel - takes the rod instead");
+			return false;
+		}
+		held = true;
+		havePrev = false;
+		turned = mark = 0f;
+		tickAcc = 0f;
+		logTurned = 0f;
+		VRInput.Haptic(main, 0.4f, 0.06f);
+		Log("taken in your " + (left ? "left" : "right") + " hand (" + (d * 100f).ToString("0") + " cm from it) - crank to reel");
+		return true;
+	}
+
+	// Each frame the rod is held, after it is placed (and mirrored): the rod's handle, the rod's axis and the side the
+	// reel sticks out on (world directions; zero side = unknown).
+	internal static void Tick(VRRig rig, bool rodLeft, Transform handle, Vector3 axis, Vector3 side)
+	{
+		heldLeft = rodLeft;
+		haveFrame = false;
+		if (!Plugin.TwoHandedReel.Value || handle == null || axis.sqrMagnitude < 1e-6f)
+		{
+			Drop("off");
+			return;
+		}
+		axis.Normalize();
+		if (side.sqrMagnitude < 1e-6f || Mathf.Abs(Vector3.Dot(side.normalized, axis)) > 0.95f)
+		{
+			// no rod model to read: the reel hangs under the rod
+			side = Vector3.down;
+		}
+		Vector3 axle = Vector3.Cross(axis, side);
+		if (axle.sqrMagnitude < 1e-6f)
+		{
+			return;
+		}
+		axle.Normalize();
+		side = Vector3.Cross(axle, axis).normalized;
+		tickFrame = Time.frameCount;
+		haveFrame = true;
+		reelPoint = handle.position + side * ReelOut;
+		Transform c = rodLeft ? rig.RightHand : rig.LeftHand;
+		bool main = c != null && c == rig.MainHand;
+		if (held && (c == null || !VRInput.IsPressed(main ? VRControl.MainGrip : VRControl.OffGrip)))
+		{
+			Drop("let go");
+		}
+		ShowMarker(c);
+		if (!held)
+		{
+			return;
+		}
+		Vector3 d = c.position - handle.position;
+		float u = Vector3.Dot(d, axis);
+		float v = Vector3.Dot(d, side);
+		float dt = Time.unscaledDeltaTime;
+		if (!havePrev || dt <= 0f)
+		{
+			havePrev = true;
+			cu = u;
+			cv = v;
+			prevValid = false;
+			return;
+		}
+		// the circle's centre: where the hand has been on average lately (a crank goes round it)
+		float k = 1f - Mathf.Exp(-dt / 0.6f);
+		cu += (u - cu) * k;
+		cv += (v - cv) * k;
+		float du = u - cu, dv = v - cv;
+		lastRadius = Mathf.Sqrt(du * du + dv * dv);
+		if (lastRadius < 0.02f)
+		{
+			prevValid = false;
+			return;
+		}
+		float ang = Mathf.Atan2(dv, du) * Mathf.Rad2Deg;
+		if (prevValid)
+		{
+			float delta = Mathf.DeltaAngle(prevAng, ang);
+			if (Mathf.Abs(delta) < 90f)
+			{
+				float before = Mathf.Abs(turned);
+				turned += delta;
+				tickAcc += Mathf.Abs(Mathf.Abs(turned) - before);
+				if (tickAcc >= 45f)
+				{
+					tickAcc -= 45f;
+					VRInput.Haptic(main, 0.25f, 0.02f);
+				}
+			}
+		}
+		prevAng = ang;
+		prevValid = true;
+		float now = Time.unscaledTime;
+		if (now > nextLog)
+		{
+			nextLog = now + 1f;
+			float rate = Mathf.Abs(turned - logTurned) / 360f;
+			logTurned = turned;
+			if (rate > 0.1f)
+			{
+				Log("cranking " + rate.ToString("0.0") + " turns/s, circle " + (lastRadius * 100f).ToString("0") + " cm");
+			}
+		}
+	}
+
+	// A small marker on the reel: dim while your free hand is near enough to grab it, bright while you crank.
+	private static void ShowMarker(Transform c)
+	{
+		bool near = c != null && (c.position - reelPoint).sqrMagnitude < Reach * Reach;
+		bool show = held || near;
+		if (marker == null)
+		{
+			if (!show)
+			{
+				return;
+			}
+			marker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+			UnityEngine.Object.Destroy(marker.GetComponent<Collider>());
+			marker.name = "VR_ReelMarker";
+			UnityEngine.Object.DontDestroyOnLoad(marker);
+			marker.transform.localScale = Vector3.one * 0.035f;
+			markerR = marker.GetComponent<Renderer>();
+			markerR.shadowCastingMode = ShadowCastingMode.Off;
+			markerR.receiveShadows = false;
+		}
+		if (marker.activeSelf != show)
+		{
+			marker.SetActive(show);
+		}
+		if (!show)
+		{
+			return;
+		}
+		marker.transform.position = reelPoint;
+		if (dimMat == null)
+		{
+			dimMat = Util.MakeUnlitMaterial(new Color(1f, 1f, 1f, 0.35f), 3001);
+			brightMat = Util.MakeUnlitMaterial(new Color(1f, 0.8f, 0.2f, 0.85f), 3001);
+		}
+		Material want = held ? brightMat : dimMat;
+		if (want != null && markerR.sharedMaterial != want)
+		{
+			markerR.sharedMaterial = want;
+		}
+	}
+
+	private static Material dimMat;
+
+	private static Material brightMat;
+
+	// End of every frame: the marker goes when the rod isn't held (put away, a menu...).
+	internal static void EndOfFrame()
+	{
+		if (Time.frameCount - tickFrame > 2)
+		{
+			if (held)
+			{
+				Drop("rod no longer held");
+			}
+			if (marker != null && marker.activeSelf)
+			{
+				marker.SetActive(false);
+			}
+		}
+	}
+}

@@ -1544,6 +1544,10 @@ internal static class HeldItem
 		{
 			MirrorRodOnRight(rig.RightHand);
 		}
+		if (grabState == GrabState.Held)
+		{
+			ReelTick(rig);
+		}
 		TryGrab(rig, left: true, hp, hr);
 		TryGrab(rig, left: false, hp, hr);
 	}
@@ -1639,7 +1643,7 @@ internal static class HeldItem
 		{
 			mirrorHandle = handle.Pointer;
 			mirrorVersion = GrabVersion;
-			mirrorN = ReelSide(rod, handle);
+			mirrorN = ReelSide(rod, handle, out _);
 			if (mirrorN == Vector3.zero)
 			{
 				// no rod model to read: the controller's side when grabbed, kept on the rod from then on
@@ -1675,6 +1679,59 @@ internal static class HeldItem
 		}
 	}
 
+	// The grabbed rod's handle (bn_rod_01, under the object with the FishingRod), or false.
+	private static bool GrabbedRod(out FishingRod rod, out Transform handle)
+	{
+		rod = null;
+		handle = null;
+		foreach (GrabRel g in grabRel.Values)
+		{
+			if (g.T != null && !g.T.WasCollected)
+			{
+				rod = g.T.GetComponentInParent<FishingRod>() ?? g.T.GetComponentInChildren<FishingRod>(true);
+				if (rod != null)
+				{
+					handle = g.T;
+					break;
+				}
+			}
+		}
+		Transform tip = rod != null ? rod.fishingLineAttachStart : null;
+		return rod != null && tip != null && tip.IsChildOf(handle);
+	}
+
+	// ---------- the reel, cranked with the other hand (ToolReel) ----------
+	private static IntPtr reelHandle;
+
+	private static int reelVersion = -1;
+
+	// the rod's axis and the reel's side, in the handle's own space (from the model, once per grab)
+	private static Vector3 reelSideLocal;
+
+	private static Vector3 rodAxisLocal;
+
+	private static void ReelTick(VRRig rig)
+	{
+		if (!GrabbedRod(out FishingRod rod, out Transform handle))
+		{
+			return;
+		}
+		if (reelHandle != handle.Pointer || reelVersion != GrabVersion)
+		{
+			reelHandle = handle.Pointer;
+			reelVersion = GrabVersion;
+			reelSideLocal = ReelSide(rod, handle, out rodAxisLocal);
+			if (rodAxisLocal == Vector3.zero)
+			{
+				// no rod model to read: the rod runs from the handle to its tip, as it is now
+				rodAxisLocal = handle.InverseTransformVector(rod.fishingLineAttachStart.position - handle.position);
+			}
+		}
+		// TransformVector keeps the mirror (the handle's negative scale): the reel is on the mirrored side in the
+		// right hand
+		ToolReel.Tick(rig, heldLeft, handle, handle.TransformVector(rodAxisLocal), handle.TransformVector(reelSideLocal));
+	}
+
 	private static IntPtr mirrorHandle;
 
 	private static int mirrorVersion = -1;
@@ -1685,8 +1742,9 @@ internal static class HeldItem
 	// The side the reel sticks out on, in the handle's space, from the rod's skinned mesh in its straight bind
 	// pose: the rod runs from the handle bone to the furthest bone, and the mesh's centre lies off that line
 	// towards the reel. Zero if there is no such mesh.
-	private static Vector3 ReelSide(FishingRod rod, Transform handle)
+	private static Vector3 ReelSide(FishingRod rod, Transform handle, out Vector3 axisLocal)
 	{
+		axisLocal = Vector3.zero;
 		foreach (SkinnedMeshRenderer smr in rod.GetComponentsInChildren<SkinnedMeshRenderer>(true))
 		{
 			if (smr == null || smr.sharedMesh == null)
@@ -1739,6 +1797,7 @@ internal static class HeldItem
 				continue;
 			}
 			Vector3 local = bp[h].MultiplyVector(off).normalized;
+			axisLocal = bp[h].MultiplyVector(a).normalized;
 			Plugin.L.LogInfo("Rod mirror: reel side " + local.ToString("F2") + " on " + handle.name + " (mesh " + m.name + ", " + (off.magnitude * 100f).ToString("F1") + " cm off the rod)");
 			return local;
 		}
@@ -1907,6 +1966,11 @@ internal static class HeldItem
 		}
 		bool main = c == rig.MainHand;
 		if (!VRInput.WasPressed(main ? VRControl.MainGrip : VRControl.OffGrip) || !Near(c.position))
+		{
+			return;
+		}
+		// the other hand gripping near the reel of the held rod takes the reel, not the rod
+		if (grabState == GrabState.Held && left != heldLeft && ToolReel.TryTake(c, left, main))
 		{
 			return;
 		}
@@ -2187,6 +2251,7 @@ internal static class HeldItem
 
 	internal static void EndOfFrame()
 	{
+		ToolReel.EndOfFrame();
 		// the string is drawn only in a frame the hook was hung
 		if (hookString != null && !hookString.WasCollected && hookString.enabled && hookStringFrame != Time.frameCount)
 		{

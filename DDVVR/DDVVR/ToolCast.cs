@@ -17,6 +17,8 @@ namespace DDVVR;
 //  - All motion is measured at a point fixed to your controller 40 cm along the rod: the game animates the rod
 //    itself (it bends and whips), which made casts and pulls fire on their own, and the far end of a long rod
 //    moves fast on a mere flick of the wrist. A motion counts only when it stays fast for 50 ms.
+//  - Reel (TwoHandedReel): grip the reel with the other hand and crank; ReelCrankDegrees cranked after a bite began
+//    answers it, like the pull (ToolReel).
 // The button keeps working as before.
 internal static class ToolCast
 {
@@ -50,6 +52,8 @@ internal static class ToolCast
 
 	// the fish bite (prompt) already answered
 	private static bool biteAnswered;
+
+	private static bool wasBite;
 
 	private static float flingSpeed;
 
@@ -242,6 +246,12 @@ internal static class ToolCast
 		{
 			biteAnswered = false;
 		}
+		else if (!wasBite)
+		{
+			// cranking counts from the moment the fish bites
+			ToolReel.Mark();
+		}
+		wasBite = bite;
 		bool pull = now > yankReady && now - castAt > 1f && pullFor > Deliberate;
 		if (!bite && pull && state == FishingRod.BobberState.WaitingForBite && now - answeredAt > 1f)
 		{
@@ -252,6 +262,19 @@ internal static class ToolCast
 			if (logs++ < 40)
 			{
 				Plugin.L.LogInfo("Cast: pulled up with no bite at " + speed.ToString("0.0") + " m/s - reel in (cancel)");
+			}
+			return;
+		}
+		if (bite && !biteAnswered && ToolReel.Held && ToolReel.SinceMark >= Plugin.ReelCrankDegrees.Value)
+		{
+			yankReady = now + 0.3f;
+			biteAnswered = true;
+			answeredAt = now;
+			ToolSwing.PressUse();
+			VRInput.Haptic(c == rig.MainHand, 0.9f, 0.1f);
+			if (logs++ < 40)
+			{
+				Plugin.L.LogInfo("Cast: reel cranked " + ToolReel.SinceMark.ToString("0") + " deg (" + (reeling ? "reeling round" : "fish bit") + ") - press");
 			}
 			return;
 		}
