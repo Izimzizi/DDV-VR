@@ -848,6 +848,8 @@ internal static class HeldItem
 		{
 			return;
 		}
+		// the tool still sits as the game's animation holds it
+		ToolSwing.BeforePlace();
 		try
 		{
 			// Character hands: the hand holding the item is lined up with its own controller (HandTarget) and the
@@ -1620,8 +1622,8 @@ internal static class HeldItem
 			isB = (b - handIn).sqrMagnitude > (a - handIn).sqrMagnitude;
 		}
 		Vector3 mid = (a + b) * 0.5f;
-		head = Vector3.Lerp(mid, isB ? b : a, 0.85f);
-		tail = Vector3.Lerp(mid, isB ? a : b, 0.85f);
+		head = Vector3.Lerp(mid, isB ? b : a, 0.95f);
+		tail = Vector3.Lerp(mid, isB ? a : b, 0.95f);
 		return true;
 	}
 

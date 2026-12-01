@@ -60,8 +60,16 @@ internal static class ToolSwing
 
 	private static bool headLearned;
 
+	// the game's shovel hit happened: look at the shovel once the animation has posed the hand (an animation
+	// event comes before the pose is written, while the hand is still on your controller from the last frame)
+	private static bool learnPending;
+
 	// the shovel blade's lowest height above the ground during the current swing
 	private static float lowestAbove;
+
+	private static string lowestInfo = "";
+
+	private static float prevAbove = float.MaxValue;
 
 	// the character's animation runs faster from a physical swing's use until the game's hit moment
 	private static Animator fastAnim;
@@ -301,9 +309,27 @@ internal static class ToolSwing
 			{
 				return;
 			}
+			learnPending = true;
+		}
+		catch
+		{
+		}
+	}
+
+	// LateUpdate, after the animation and before the held tool is moved onto your controller.
+	public static void BeforePlace()
+	{
+		if (!learnPending)
+		{
+			return;
+		}
+		learnPending = false;
+		try
+		{
 			if (HeldItem.ToolEnds(out Transform obj, out Vector3 a, out Vector3 b))
 			{
 				float ya = obj.TransformPoint(a).y, yb = obj.TransformPoint(b).y;
+				Plugin.L.LogInfo("Tool head: at the game's dig the ends are " + ya.ToString("0.00") + " / " + yb.ToString("0.00") + " m high");
 				if (Mathf.Abs(ya - yb) > 0.1f)
 				{
 					HeldItem.LearnHead(yb < ya);
@@ -311,8 +337,9 @@ internal static class ToolSwing
 				}
 			}
 		}
-		catch
+		catch (Exception ex)
 		{
+			Plugin.L.LogWarning("Tool head: " + ex.Message);
 		}
 	}
 
@@ -421,6 +448,19 @@ internal static class ToolSwing
 		prevTip = tip;
 		prevTipWorld = tipWorld;
 		float speed = v.magnitude;
+		// the shovel blade's height above the ground (until the game's own dig has shown which end is the blade,
+		// either end counts); the ground is never taken lower than the character's feet
+		Vector3 blade = tipWorld;
+		float above = 0f;
+		bool crossed = false;
+		if (!pickaxe)
+		{
+			blade = (!headLearned && tailWorld.y < tipWorld.y) ? tailWorld : tipWorld;
+			above = blade.y - Mathf.Max(GroundAt(blade), Game.PlayerT.position.y);
+			// pushed into the ground at a fair speed (no big swing needed)
+			crossed = prevAbove >= 0.06f && above < 0.06f && v.y < -1f;
+			prevAbove = above;
+		}
 		if (swinging)
 		{
 			peak = Mathf.Max(peak, speed);
@@ -445,10 +485,11 @@ internal static class ToolSwing
 				}
 				return;
 			}
-			// the shovel digs when its blade reaches the ground, there (until the game's own dig has shown which
-			// end is the blade, either end counts)
-			Vector3 blade = (!headLearned && tailWorld.y < tipWorld.y) ? tailWorld : tipWorld;
-			float above = blade.y - GroundAt(blade);
+			// the shovel digs when its blade reaches the ground, there
+			if (above < lowestAbove)
+			{
+				lowestInfo = "blade " + blade.y.ToString("0.00") + ", other end " + ((blade == tipWorld) ? tailWorld.y : tipWorld.y).ToString("0.00") + ", ground " + GroundAt(blade).ToString("0.00") + ", feet " + Game.PlayerT.position.y.ToString("0.00");
+			}
 			lowestAbove = Mathf.Min(lowestAbove, above);
 			if (above < 0.06f)
 			{
@@ -461,7 +502,7 @@ internal static class ToolSwing
 				cooldownUntil = now;
 				if (logs++ < 40)
 				{
-					Plugin.L.LogInfo("Swing: shovel blade didn't reach the ground (" + lowestAbove.ToString("0.00") + " m above it at the lowest)");
+					Plugin.L.LogInfo("Swing: shovel blade didn't reach the ground (" + lowestAbove.ToString("0.00") + " m above it at the lowest: " + lowestInfo + ")");
 				}
 			}
 			return;
@@ -473,6 +514,13 @@ internal static class ToolSwing
 			{
 				armed = true;
 			}
+			return;
+		}
+		if (crossed)
+		{
+			armed = false;
+			peak = speed;
+			Fire(rig, c, pickaxe, blade, ground, now);
 			return;
 		}
 		if (speed > Plugin.SwingSpeed.Value && v.y < -0.5f * speed && InFront(rig, tip))
