@@ -1805,6 +1805,40 @@ internal static class HeldItem
 
 	private static FishingRod carriedRod;
 
+	private static string hookLogged = "";
+
+	private static int hookLogs;
+
+	// Where the hook is and what is drawn of it, compared with the rod tip (to find the hook that was missing).
+	private static void LogHook(FishingRod rod, Transform hook, Transform tip, bool placing)
+	{
+		try
+		{
+			System.Text.StringBuilder sb = new System.Text.StringBuilder("Fishing hook (" + rod.bobberState + "): ");
+			sb.Append(hook != null ? Util.Path(hook) + (hook.gameObject.activeInHierarchy ? " shown" : " hidden") : "none");
+			if (hook != null && tip != null)
+			{
+				sb.Append(", " + Vector3.Distance(hook.position, tip.position).ToString("0.00") + " m from the rod tip" + (placing ? " - hung from the tip" : ""));
+			}
+			foreach (Renderer r in rod.GetComponentsInChildren<Renderer>(true))
+			{
+				if (r == null)
+				{
+					continue;
+				}
+				string n = Util.Path(r.transform);
+				if (n.Contains("hook") || n.Contains("bauble") || n.Contains("bobber") || n.Contains("Bobber") || r.TryCast<LineRenderer>() != null)
+				{
+					sb.Append("\n    " + r.GetIl2CppType().Name + " " + n + (r.enabled && r.gameObject.activeInHierarchy ? "" : " (hidden)") + ", centre " + (tip != null ? Vector3.Distance(r.bounds.center, tip.position).ToString("0.00") + " m from the tip" : ""));
+				}
+			}
+			Plugin.L.LogInfo(sb.ToString());
+		}
+		catch
+		{
+		}
+	}
+
 	// the fishing rod carried this frame (set while placing it), or null
 	internal static FishingRod CarriedRod => carriedRod;
 
@@ -2034,7 +2068,14 @@ internal static class HeldItem
 				FishingRod.BobberState st = carriedRod.bobberState;
 				Transform hook = carriedRod.HookRoot;
 				Transform tip = carriedRod.fishingLineAttachStart;
-				if ((st == FishingRod.BobberState.None || st == FishingRod.BobberState.WaitingForThrow) && hook != null && tip != null && hook.gameObject.activeInHierarchy && !tip.IsChildOf(hook))
+				bool place = (st == FishingRod.BobberState.None || st == FishingRod.BobberState.WaitingForThrow) && hook != null && tip != null && hook.gameObject.activeInHierarchy && !tip.IsChildOf(hook);
+				string seen = st + "/" + (hook != null && hook.gameObject.activeInHierarchy);
+				if (seen != hookLogged && hookLogs++ < 20)
+				{
+					hookLogged = seen;
+					LogHook(carriedRod, hook, tip, place);
+				}
+				if (place)
 				{
 					Remember(hook);
 					hook.position = tip.position + Vector3.down * 0.2f;

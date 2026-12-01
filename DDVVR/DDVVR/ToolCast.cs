@@ -12,8 +12,10 @@ namespace DDVVR;
 //    The fling only counts once the game has really started the cast (it cancels one let go too soon).
 //    Only a back swing starts it (the tip swung back fast); just tilting the rod back doesn't.
 //  - Yank: each time a fish bites (the prompt, also in every reeling round), a quick pull of the rod up (tip
-//    faster than YankSpeed, upwards) presses the button once. Never between bites: the game takes a press then as
-//    a miss and loses the fish. Not in the cast's follow-through either.
+//    faster than YankSpeed, upwards) presses the button once. The same pull with no fish biting reels the line in
+//    (cancels), as the button does - but not in the follow-through of a cast or of a pull that answered a bite.
+//  - All motion is measured at a point fixed to your controller where the rod tip is: the game animates the rod
+//    itself (it bends and whips), which made casts and pulls fire on their own.
 // The button keeps working as before.
 internal static class ToolCast
 {
@@ -24,6 +26,15 @@ internal static class ToolCast
 	private static float cockedFor;
 
 	private static bool flung;
+
+	private static Transform tipController;
+
+	private static int tipGrab = -1;
+
+	private static Vector3 tipLocal;
+
+	// when the last bite was answered: the pull's follow-through is not a cancel
+	private static float answeredAt = -10f;
 
 	private static float backSwingAt = -10f;
 
@@ -105,10 +116,30 @@ internal static class ToolCast
 			nextFind = now + 2f;
 			minigame = UnityEngine.Object.FindObjectOfType<FishingMiniGame>();
 		}
+		// Where the rod tip is on your controller: taken once from the rod in your hand (again when you grab it
+		// differently). The game animates the rod's own tip (it bends and whips: 10-50 m/s in the log), so the
+		// motion is measured from your controller, not from it.
+		FishingRod.BobberState state = rod.bobberState;
+		if (c != tipController || HeldItem.GrabVersion != tipGrab)
+		{
+			if (state != FishingRod.BobberState.None)
+			{
+				havePrev = false;
+				return;
+			}
+			tipController = c;
+			tipGrab = HeldItem.GrabVersion;
+			tipLocal = Quaternion.Inverse(c.rotation) * (tipT.position - c.position);
+			if (tipLocal.magnitude > 1.5f)
+			{
+				tipLocal = tipLocal.normalized * 1.5f;
+			}
+			havePrev = false;
+		}
 		// the rod tip relative to your head, in the play space (walking or turning doesn't move it)
 		Transform head = rig.Head;
 		Quaternion toRoot = Quaternion.Inverse(rig.Root.rotation);
-		Vector3 tip = toRoot * (tipT.position - head.position);
+		Vector3 tip = toRoot * (c.position + c.rotation * tipLocal - head.position);
 		Vector3 fwd = toRoot * head.forward;
 		fwd.y = 0f;
 		if (fwd.sqrMagnitude < 1e-4f)
@@ -127,7 +158,6 @@ internal static class ToolCast
 		Vector3 v = (tip - prevTip) / dt;
 		prevTip = tip;
 		float speed = v.magnitude;
-		FishingRod.BobberState state = rod.bobberState;
 		bool bite = minigame != null && !minigame.WasCollected && minigame.CurrentFishingState == FishingMiniGame.FishingState.FishBit;
 		bool reeling = minigame != null && !minigame.WasCollected && minigame.Gameplay != null && minigame.Gameplay.State == FishingMinigameGameplay.MinigameState.Active;
 		if (state == FishingRod.BobberState.None || state == FishingRod.BobberState.WaitingForThrow)
@@ -195,10 +225,24 @@ internal static class ToolCast
 		{
 			biteAnswered = false;
 		}
-		if (bite && !biteAnswered && now > yankReady && now - castAt > 1f && speed > Plugin.YankSpeed.Value && v.y > 0.5f * speed)
+		bool pull = now > yankReady && now - castAt > 1f && speed > Plugin.YankSpeed.Value && v.y > 0.5f * speed;
+		if (!bite && pull && state == FishingRod.BobberState.WaitingForBite && now - answeredAt > 1f)
+		{
+			// pulled up with no fish on the hook: reel the line in (the button does the same)
+			yankReady = now + 0.5f;
+			ToolSwing.PressUse();
+			VRInput.Haptic(c == rig.MainHand, 0.5f, 0.1f);
+			if (logs++ < 40)
+			{
+				Plugin.L.LogInfo("Cast: pulled up with no bite at " + speed.ToString("0.0") + " m/s - reel in (cancel)");
+			}
+			return;
+		}
+		if (bite && !biteAnswered && pull)
 		{
 			yankReady = now + 0.3f;
 			biteAnswered = true;
+			answeredAt = now;
 			ToolSwing.PressUse();
 			VRInput.Haptic(c == rig.MainHand, 0.9f, 0.1f);
 			if (logs++ < 40)
