@@ -1,24 +1,31 @@
-using System.Globalization;
 using UnityEngine;
 
 namespace DDVVR;
 
 // Calibration, started from the VR settings menu:
-//  - "Calibrate this item" (holding an item in first person): the other hand's grip grabs the item and moves /
-//    turns it freely; saved to that item's entry in [Hands] HeldItemOffsets.
-//  - "Calibrate left hand" (CharacterHands test): the right grip grabs the character's left hand; saved to
-//    [Hands] OffHandOffset.
+//  - "Calibrate this item" (VR hand models, holding an item in first person): the other hand's grip grabs the
+//    item and moves / turns it freely; saved to that item's entry in [Hands] HeldItemOffsets.
+//  - "Calibrate left / right hand" (CharacterHands): the other controller's grip grabs the character's hand on
+//    that controller; saved to that hand / controller pair in [Hands] HandOffsets.
 //   A = save and leave, B = back to the default (keeps adjusting), right stick click = cancel (nothing saved).
 // The game gets no input while it is on, like the hand adjust mode.
 internal static class ItemCalibration
 {
+	private enum Mode
+	{
+		None,
+		Item,
+		LeftHand,
+		RightHand
+	}
+
 	public static bool Active;
 
 	public static bool WaitRelease;
 
-	private static int wantStart;
+	private static Mode wantStart;
 
-	private static bool offHandMode;
+	private static Mode mode;
 
 	private static string key = "";
 
@@ -32,18 +39,20 @@ internal static class ItemCalibration
 
 	public static void Start()
 	{
-		wantStart = 1;
+		wantStart = Mode.Item;
 	}
 
-	public static void StartOffHand()
+	public static void StartHand(bool leftController)
 	{
-		wantStart = 2;
+		wantStart = leftController ? Mode.LeftHand : Mode.RightHand;
 	}
+
+	private static bool HandMode => mode == Mode.LeftHand || mode == Mode.RightHand;
 
 	// The placement used while calibrating (null = not calibrating that one).
-	public static float[] Override => (Active && !offHandMode) ? current : null;
+	public static float[] Override => (Active && mode == Mode.Item) ? current : null;
 
-	public static float[] OffOverride => (Active && offHandMode) ? current : null;
+	public static float[] HandOverride(string handKey) => (Active && HandMode && handKey == key) ? current : null;
 
 	public static void Tick()
 	{
@@ -51,18 +60,27 @@ internal static class ItemCalibration
 		{
 			WaitRelease = false;
 		}
-		if (wantStart != 0)
+		if (wantStart != Mode.None)
 		{
-			bool off = wantStart == 2;
-			wantStart = 0;
-			Begin(off);
+			Mode m = wantStart;
+			wantStart = Mode.None;
+			Begin(m);
 		}
 		if (!Active)
 		{
 			return;
 		}
 		VRRig rig = VRRig.I;
-		bool still = offHandMode ? CharacterHands.On : (HeldItem.Active && HeldItem.CurrentItem == key);
+		bool still;
+		if (HandMode)
+		{
+			Transform bone = HeldItem.BoneOn(mode == Mode.LeftHand);
+			still = CharacterHands.On && bone != null && HeldItem.HandKey(bone) == key;
+		}
+		else
+		{
+			still = HeldItem.Active && !CharacterHands.On && HeldItem.CurrentItem == key;
+		}
 		if (rig == null || !rig.TrackingValid || !still)
 		{
 			Plugin.L.LogInfo("Calibration: stopped (" + key + " is gone) - nothing saved");
@@ -71,9 +89,9 @@ internal static class ItemCalibration
 		}
 		if (VRInput.WasPressed(VRControl.MainPrimary))
 		{
-			if (offHandMode)
+			if (HandMode)
 			{
-				Plugin.OffHandOffset.Value = Format(current);
+				HeldItem.SetHandOffset(key, current);
 			}
 			else
 			{
@@ -93,40 +111,31 @@ internal static class ItemCalibration
 		}
 		if (VRInput.WasPressed(VRControl.MainSecondary))
 		{
-			current = offHandMode ? Parse((string)Plugin.OffHandOffset.DefaultValue) : HeldItem.Defaults();
+			current = HandMode ? HeldItem.DefaultHandOffset(key) : HeldItem.Defaults();
 			grabbing = false;
 			VRInput.Haptic(mainHand: true, 0.5f, 0.1f);
 		}
-		if (offHandMode)
-		{
-			Grab(rig.OffHand, rig.MainHand, VRInput.IsPressed(VRControl.MainGrip), mainGrabs: true);
-		}
-		else
-		{
-			Grab(rig.MainHand, rig.OffHand, VRInput.IsPressed(VRControl.OffGrip), mainGrabs: false);
-		}
+		Transform holder = HandMode ? ((mode == Mode.LeftHand) ? rig.LeftHand : rig.RightHand) : rig.MainHand;
+		Transform grabber = (holder == rig.LeftHand) ? rig.RightHand : rig.LeftHand;
+		bool grabberMain = grabber == rig.MainHand;
+		Grab(holder, grabber, VRInput.IsPressed(grabberMain ? VRControl.MainGrip : VRControl.OffGrip), grabberMain);
 	}
 
-	private static void Begin(bool off)
+	private static void Begin(Mode m)
 	{
 		VRRig rig = VRRig.I;
 		if (rig == null || !rig.TrackingValid)
 		{
 			return;
 		}
-		if (off)
+		if (m == Mode.Item)
 		{
-			if (!CharacterHands.On || HeldItem.OtherHandBone == null)
+			if (CharacterHands.On)
 			{
-				Plugin.L.LogInfo("Calibration: switch on \"Character's own hands\" in first person first");
+				Plugin.L.LogInfo("Calibration: with the character's own hands the item sits where the game puts it - calibrate the hands instead");
 				VRInput.Haptic(mainHand: true, 0.3f, 0.3f);
 				return;
 			}
-			key = "left hand";
-			current = (float[])HeldItem.OffHandOffsets().Clone();
-		}
-		else
-		{
 			if (!HeldItem.Active || HeldItem.CurrentItem.Length == 0)
 			{
 				Plugin.L.LogInfo("Calibration: hold an item in first person first");
@@ -136,12 +145,24 @@ internal static class ItemCalibration
 			key = HeldItem.CurrentItem;
 			current = (float[])HeldItem.Current().Clone();
 		}
-		offHandMode = off;
+		else
+		{
+			Transform bone = CharacterHands.On ? HeldItem.BoneOn(m == Mode.LeftHand) : null;
+			if (bone == null)
+			{
+				Plugin.L.LogInfo("Calibration: switch on \"Character's own hands\" in first person first");
+				VRInput.Haptic(mainHand: true, 0.3f, 0.3f);
+				return;
+			}
+			key = HeldItem.HandKey(bone);
+			current = (float[])HeldItem.HandOffset(bone).Clone();
+		}
+		mode = m;
 		grabbing = false;
 		Active = true;
 		VRInput.Haptic(mainHand: true, 0.8f, 0.15f);
 		VRInput.Haptic(mainHand: false, 0.8f, 0.15f);
-		Plugin.L.LogInfo("Calibration ON for " + key + ": " + (off ? "right" : "left") + " grip = grab and move it, A = save, B = default, right stick click = cancel");
+		Plugin.L.LogInfo("Calibration ON for " + key + ": other grip = grab and move it, A = save, B = default, right stick click = cancel");
 	}
 
 	private static void Finish()
@@ -149,11 +170,12 @@ internal static class ItemCalibration
 		Active = false;
 		WaitRelease = true;
 		grabbing = false;
+		mode = Mode.None;
 	}
 
 	// The hand bone sits at holder controller * offset. Grabbing moves that pose with the other controller;
 	// the new offset is read back relative to the holder.
-	private static void Grab(Transform holder, Transform grabber, bool grip, bool mainGrabs)
+	private static void Grab(Transform holder, Transform grabber, bool grip, bool grabberMain)
 	{
 		if (holder == null || grabber == null)
 		{
@@ -166,7 +188,7 @@ internal static class ItemCalibration
 			grabbing = true;
 			relP = Quaternion.Inverse(grabber.rotation) * (p - grabber.position);
 			relR = Quaternion.Inverse(grabber.rotation) * r;
-			VRInput.Haptic(mainGrabs, 0.4f, 0.05f);
+			VRInput.Haptic(grabberMain, 0.4f, 0.05f);
 		}
 		else if (!grip)
 		{
@@ -190,16 +212,5 @@ internal static class ItemCalibration
 
 	private static float Signed(float a) => (a > 180f) ? (a - 360f) : a;
 
-	private static float[] Parse(string s)
-	{
-		float[] o = new float[6];
-		string[] parts = (s ?? "").Split(',');
-		for (int i = 0; i < 6 && i < parts.Length; i++)
-		{
-			float.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out o[i]);
-		}
-		return o;
-	}
-
-	private static string Format(float[] o) => string.Join(",", System.Array.ConvertAll(o, f => f.ToString("0.###", CultureInfo.InvariantCulture)));
+	private static string Format(float[] o) => string.Join(",", System.Array.ConvertAll(o, f => f.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)));
 }

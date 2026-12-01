@@ -11,9 +11,9 @@ namespace DDVVR;
 // whose nearest bone is a hand / finger bone become two hand meshes. Every frame they are posed from those
 // bones - so the game's finger animation (open hand, gripping a tool, holding a fish) shows - after HeldItem has
 // moved the hand bones to the controllers.
-// The game holds tools in the character's LEFT hand, which the mod puts on your RIGHT controller (and the
-// right hand on the left one). A hand on the other side's controller is drawn mirrored, like the VR hand
-// models, across the plane through its thumb-to-little-finger axis, so a fist still wraps the tool.
+// HeldItem puts each hand bone on a controller ([Hands] ToolsHand). A hand on the other side's controller (tools
+// in your right hand: the game holds them in the character's left) is drawn mirrored, like the VR hand models,
+// across the plane through its thumb-to-little-finger axis, so a fist still wraps the tool.
 internal static class CharacterHands
 {
 	private sealed class HandMesh
@@ -189,8 +189,6 @@ internal static class CharacterHands
 		}
 		try
 		{
-			VRRig rig = VRRig.I;
-			Transform main = HeldItem.HandBone;
 			for (int i = 0; i < bones.Length; i++)
 			{
 				if (bones[i] != null)
@@ -200,11 +198,7 @@ internal static class CharacterHands
 			}
 			foreach (HandMesh h in hands)
 			{
-				// on the main controller when it is the item hand, else on the other one
-				bool onMain = main != null && h.Bone.Pointer == main.Pointer;
-				Transform controller = onMain ? rig.MainHand : rig.OffHand;
-				bool controllerLeft = controller != null && rig.LeftHand != null && controller.Pointer == rig.LeftHand.Pointer;
-				bool mirror = h.LeftBone != controllerLeft;
+				bool mirror = h.LeftBone != HeldItem.OnLeftController(h.Bone);
 				if (mirror != h.Mirrored)
 				{
 					h.Mirrored = mirror;

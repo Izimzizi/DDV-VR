@@ -75,10 +75,16 @@ internal static class SettingsMenu
 		Bool("First person: held item in your right hand", Plugin.WeaponInHand);
 		Item1("  item in hand now", () => (HeldItem.CurrentItem.Length <= 0) ? "(none)" : HeldItem.CurrentItem);
 		Bool("Character's own hands (test)", Plugin.CharacterHands);
+		Choice("  tools in which hand", Plugin.ToolsHand);
 		Act("  Calibrate left hand ... (right grip = grab and move it, A = save, B = default, right stick click = cancel)", () =>
 		{
 			Close();
-			ItemCalibration.StartOffHand();
+			ItemCalibration.StartHand(leftController: true);
+		});
+		Act("  Calibrate right hand ... (left grip = grab and move it, A = save, B = default, right stick click = cancel)", () =>
+		{
+			Close();
+			ItemCalibration.StartHand(leftController: false);
 		});
 		Act("  Calibrate this item ... (other grip = grab and move it, A = save, B = default, right stick click = cancel)", () =>
 		{

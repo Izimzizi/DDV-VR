@@ -76,7 +76,9 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> CharacterHands;
 
-	internal static ConfigEntry<string> OffHandOffset;
+	internal static ConfigEntry<string> HandOffsets;
+
+	internal static ConfigEntry<string> ToolsHand;
 
 	internal static ConfigEntry<bool> FrameBindings;
 
@@ -405,7 +407,8 @@ public class Plugin : BasePlugin
 		SteamPadComboHold = Config.Bind("SteamPad", "SettingsComboHold", 0.6f, "Seconds the settings combo must be held.");
 		LooseToolReach = Config.Bind("Hands", "LooseToolReach", 1.2f, "Tools that are not on the hand bone (the fishing rod is on its own bone) follow your hand when the game's animation has them within this distance of the hand (metres, measured at the tool's grip). 0 = off.");
 		CharacterHands = Config.Bind("Hands", "CharacterHands", defaultValue: false, "Test - first person: your character's own hands (animated by the game: open, gripping tools) follow the controllers instead of the VR hand models.");
-		OffHandOffset = Config.Bind("Hands", "OffHandOffset", "0,-0.1,0.02,-15,-150,15", "CharacterHands: where the character's other hand sits on your left controller (px,py,pz metres, rx,ry,rz degrees). Set with \"Calibrate left hand\" in the VR settings menu.");
+		ToolsHand = Config.Bind("Hands", "ToolsHand", "Right", new ConfigDescription("CharacterHands: which of your hands holds tools. The game holds them in the character's left hand: Left = each hand on its own controller; Right = the hands swap controllers and are drawn mirrored.", new AcceptableValueList<string>("Left", "Right")));
+		HandOffsets = Config.Bind("Hands", "HandOffsets", "", "CharacterHands: where each hand sits on a controller (hand>controller=px,py,pz metres, rx,ry,rz degrees; separated by ;). Set with \"Calibrate left / right hand\" in the VR settings menu. Empty = defaults.");
 		RodInHand = Config.Bind("Hands", "RodInHand", defaultValue: true, "The fishing rod stays in your hand while fishing (cast, wait, catch). Off = it follows the game's fishing animation like the other tools (ItemAnimDetach).");
 		BuildModeGamepad = Config.Bind("Controls", "BuildModeGamepad", defaultValue: true, "Build mode: the VR controllers are a plain gamepad (left stick moves the cursor smoothly, right stick turns / tilts / zooms the camera) instead of the menu controls.");
 		EyeFromHeadBone = Config.Bind("View", "EyeFromHeadBone", defaultValue: true, "First person: eye height follows the character's head (crouching etc.). false = fixed EyeHeight.");

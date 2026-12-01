@@ -872,8 +872,15 @@ internal static class HeldItem
 		}
 		try
 		{
-			Transform mainHand = i.MainHand;
-			float[] array = Current();
+			// Character hands: the hand holding the item sits on its own controller with that hand's offset and
+			// the item stays where the game put it in the hand. Otherwise the item is placed by its own offset.
+			bool own = CharacterHands.On;
+			Transform mainHand = own ? ControllerFor(hand) : i.MainHand;
+			float[] array = own ? HandOffset(hand) : Current();
+			if (mainHand == null)
+			{
+				return;
+			}
 			Quaternion quaternion = mainHand.rotation * Quaternion.Euler(array[3], array[4], array[5]);
 			Vector3 vector = new Vector3(array[0], array[1], array[2]);
 			Vector3 vector2 = mainHand.position + mainHand.rotation * vector;
@@ -900,9 +907,9 @@ internal static class HeldItem
 			{
 				ApplyLooseTools();
 			}
-			if (CharacterHands.On)
+			if (own)
 			{
-				PlaceOffHand(i.OffHand);
+				PlaceOtherHand();
 			}
 		}
 		catch
@@ -910,26 +917,18 @@ internal static class HeldItem
 		}
 	}
 
-	// ---------- the other hand (character hands test): the character's other hand bone follows the other controller
+	// ---------- character hands: each hand bone on a controller ----------
+	// The game holds tools in one hand (the character's left). [Hands] ToolsHand picks the controller for that
+	// hand; the other hand goes on the other controller. A hand on the other side's controller is drawn mirrored
+	// (CharacterHands). Each hand / controller pair has its own offset in [Hands] HandOffsets.
 
-	private static string offHandCfg;
+	private static string handCfg;
 
-	private static readonly float[] offHand = new float[6];
+	private static readonly Dictionary<string, float[]> handOffs = new Dictionary<string, float[]>();
 
-	internal static float[] OffHandOffsets()
-	{
-		string cfg = Plugin.OffHandOffset.Value ?? "";
-		if (cfg != offHandCfg)
-		{
-			offHandCfg = cfg;
-			string[] parts = cfg.Split(',');
-			for (int i = 0; i < 6; i++)
-			{
-				offHand[i] = (i < parts.Length && float.TryParse(parts[i], NumberStyles.Float, CultureInfo.InvariantCulture, out float f)) ? f : 0f;
-			}
-		}
-		return offHand;
-	}
+	// The default for the left hand on the right controller is the mod's item offset; the right hand on the
+	// left controller has its own; the natural pairs start as mirror images of those.
+	private static readonly float[] defRonL = new float[6] { 0f, -0.1f, 0.02f, -15f, -150f, 15f };
 
 	internal static Transform OtherHandBone
 	{
@@ -944,14 +943,143 @@ internal static class HeldItem
 		}
 	}
 
-	private static void PlaceOffHand(Transform controller)
+	internal static bool IsLeftBone(Transform bone)
+	{
+		return bone != null && lHand != null && !lHand.WasCollected && bone.Pointer == lHand.Pointer;
+	}
+
+	// Which controller a hand bone follows (left = true).
+	internal static bool OnLeftController(Transform bone)
+	{
+		bool toolsLeft = Plugin.ToolsHand.Value == "Left";
+		bool itemLeft = IsLeftBone(hand);
+		bool swap = itemLeft != toolsLeft;
+		bool boneLeft = IsLeftBone(bone);
+		return swap ? !boneLeft : boneLeft;
+	}
+
+	internal static Transform ControllerFor(Transform bone)
+	{
+		VRRig rig = VRRig.I;
+		if (rig == null || bone == null)
+		{
+			return null;
+		}
+		return OnLeftController(bone) ? rig.LeftHand : rig.RightHand;
+	}
+
+	// The hand bone on the left / right controller now.
+	internal static Transform BoneOn(bool leftController)
 	{
 		Transform other = OtherHandBone;
+		if (hand != null && !hand.WasCollected && OnLeftController(hand) == leftController)
+		{
+			return hand;
+		}
+		if (other != null && OnLeftController(other) == leftController)
+		{
+			return other;
+		}
+		return null;
+	}
+
+	internal static string HandKey(Transform bone)
+	{
+		return (IsLeftBone(bone) ? "L" : "R") + ">" + (OnLeftController(bone) ? "left" : "right");
+	}
+
+	private static float[] Mirror(float[] o)
+	{
+		return new float[6] { 0f - o[0], o[1], o[2], o[3], 0f - o[4], 0f - o[5] };
+	}
+
+	internal static float[] DefaultHandOffset(string key)
+	{
+		switch (key)
+		{
+		case "L>right":
+			return Defaults();
+		case "R>left":
+			return (float[])defRonL.Clone();
+		case "L>left":
+			return Mirror(Defaults());
+		default:
+			return Mirror(defRonL);
+		}
+	}
+
+	private static void LoadHandOffs()
+	{
+		string cfg = Plugin.HandOffsets.Value ?? "";
+		if (cfg == handCfg)
+		{
+			return;
+		}
+		handCfg = cfg;
+		handOffs.Clear();
+		foreach (string part in cfg.Split(';'))
+		{
+			int eq = part.IndexOf('=');
+			if (eq <= 0)
+			{
+				continue;
+			}
+			string[] v = part.Substring(eq + 1).Split(',');
+			if (v.Length != 6)
+			{
+				continue;
+			}
+			float[] o = new float[6];
+			bool ok = true;
+			for (int i = 0; i < 6; i++)
+			{
+				ok &= float.TryParse(v[i], NumberStyles.Float, CultureInfo.InvariantCulture, out o[i]);
+			}
+			if (ok)
+			{
+				handOffs[part.Substring(0, eq).Trim()] = o;
+			}
+		}
+	}
+
+	internal static float[] HandOffset(Transform bone)
+	{
+		string key = HandKey(bone);
+		float[] cal = ItemCalibration.HandOverride(key);
+		if (cal != null)
+		{
+			return cal;
+		}
+		LoadHandOffs();
+		if (handOffs.TryGetValue(key, out float[] o))
+		{
+			return o;
+		}
+		return DefaultHandOffset(key);
+	}
+
+	internal static void SetHandOffset(string key, float[] value)
+	{
+		LoadHandOffs();
+		handOffs[key] = (float[])value.Clone();
+		List<string> parts = new List<string>();
+		foreach (KeyValuePair<string, float[]> kv in handOffs)
+		{
+			parts.Add(kv.Key + "=" + string.Join(",", Array.ConvertAll(kv.Value, f => f.ToString("0.###", CultureInfo.InvariantCulture))));
+		}
+		handCfg = string.Join(";", parts);
+		Plugin.HandOffsets.Value = handCfg;
+	}
+
+	private static void PlaceOtherHand()
+	{
+		Transform other = OtherHandBone;
+		Transform controller = ControllerFor(other);
 		if (other == null || controller == null)
 		{
 			return;
 		}
-		float[] o = ItemCalibration.OffOverride ?? OffHandOffsets();
+		float[] o = HandOffset(other);
 		other.SetPositionAndRotation(controller.position + controller.rotation * new Vector3(o[0], o[1], o[2]), controller.rotation * Quaternion.Euler(o[3], o[4], o[5]));
 	}
 
