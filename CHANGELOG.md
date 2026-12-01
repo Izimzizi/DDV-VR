@@ -12,8 +12,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
 ### Added
 
 - Setting to skip the startup intros: `[General] SkipIntros` (off by default; also in the VR settings menu
-  under Screen). With it on, the logo / notice screens, the start menu's copyright / warning screen, the intro
-  video and Unity's own splash are skipped, so the game reaches the main menu sooner. (#8, #9)
+  under Screen). With it on, the logo / notice screens, the intro video and Unity's own splash are skipped, so
+  the game reaches the main menu sooner. The start menu's copyright / warning screen still shows. (#8, #9, #12)
 - The fishing rod stays in the hand, also while fishing: `[Hands] RodInHand` (on by default). The cast
   circle and the thrown hook stay where they are when the rod moves, and the line is drawn from the rod
   tip. (#7)
@@ -50,7 +50,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Fixed
 
-- With `SkipIntros` on, the game could crash just before the start menu's "press any key". (#9)
+- With `SkipIntros` on, the game could crash at the start menu. (#9, #12)
 ## [0.2.0] - 2026-11-30
 
 First release of DDV-VR, a fork of King-EJ's
