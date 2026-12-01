@@ -112,6 +112,8 @@ internal static class SettingsMenu
 			Item1("    item in hand now", () => (HeldItem.CurrentItem.Length <= 0) ? "(none)" : HeldItem.CurrentItem);
 		}
 		Bool("Item plays the game's animation when used", Plugin.ItemAnimDetach);
+		Bool("Swing the pickaxe / shovel to use it", Plugin.PhysicalSwing);
+		Num("  swing speed needed (m/s)", Plugin.SwingSpeed, 0.25f, 1f, 6f);
 		Bool("First person: swap X and B", Plugin.SwapXBFirstPerson);
 		Bool("Pointer (right grip + A = on/off, then A = interact / walk)", Plugin.PointerInteract);
 		Bool("Energy + objectives on left hand", Plugin.HandHud);

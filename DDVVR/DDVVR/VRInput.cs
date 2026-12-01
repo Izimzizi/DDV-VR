@@ -470,6 +470,11 @@ internal static class VRInput
 				PadButtons |= num;
 			}
 		}
+		// a physical swing presses the game's "use tool" (pad X, after the X/B swap)
+		if (!menuContext && ToolSwing.InjectX)
+		{
+			PadButtons |= 128u;
+		}
 		bool flag4 = !menuContext && Game.Driving && Game.FirstPerson && Plugin.AimWithHand.Value && !Plugin.RightStickInGameplay.Value;
 		if (flag)
 		{

@@ -1404,6 +1404,7 @@ internal static class HeldItem
 			grabKey = CurrentItem;
 			grabState = GrabState.Float;
 			grabRel.Clear();
+			GrabVersion++;
 			Transform head = rig.Head;
 			Vector3 fwd = head.forward;
 			fwd.y = 0f;
@@ -1469,6 +1470,80 @@ internal static class HeldItem
 		TryGrab(rig, left: false, hp, hr);
 	}
 
+	// bumped on every new float / grab (ToolSwing finds the tool head again)
+	internal static int GrabVersion;
+
+	// The controller the held tool moves with (null while it floats).
+	internal static Transform ToolController
+	{
+		get
+		{
+			VRRig rig = VRRig.I;
+			if (rig == null || hand == null)
+			{
+				return null;
+			}
+			if (Grabbing)
+			{
+				if (grabState != GrabState.Held)
+				{
+					return null;
+				}
+				return heldLeft ? rig.LeftHand : rig.RightHand;
+			}
+			return CharacterHands.On ? ControllerFor(hand) : rig.MainHand;
+		}
+	}
+
+	private static readonly List<Transform> headObjs = new List<Transform>();
+
+	// Roughly where the tool's head is, in the controller's space: as far from the hand again as the middle of
+	// the tool (the drawn parts, not effects or the cast circle). Null = nothing drawn.
+	internal static Vector3? ToolHeadLocal(Transform c)
+	{
+		if (hand == null)
+		{
+			return null;
+		}
+		CollectHeld(headObjs);
+		headObjs.AddRange(looseT);
+		bool any = false;
+		Bounds b = default(Bounds);
+		foreach (Transform t in headObjs)
+		{
+			if (t == null)
+			{
+				continue;
+			}
+			foreach (Renderer r in t.GetComponentsInChildren<Renderer>(false))
+			{
+				if (r == null || !r.enabled || r.TryCast<ParticleSystemRenderer>() != null || r.TryCast<SpriteRenderer>() != null)
+				{
+					continue;
+				}
+				if (!any)
+				{
+					b = r.bounds;
+					any = true;
+				}
+				else
+				{
+					b.Encapsulate(r.bounds);
+				}
+			}
+		}
+		if (!any)
+		{
+			return null;
+		}
+		Vector3 d = (b.center - c.position) * 2f;
+		if (d.magnitude > 1.2f)
+		{
+			d = d.normalized * 1.2f;
+		}
+		return Quaternion.Inverse(c.rotation) * d;
+	}
+
 	private static void TryGrab(VRRig rig, bool left, Vector3 hp, Quaternion hr)
 	{
 		Transform c = left ? rig.LeftHand : rig.RightHand;
@@ -1486,6 +1561,7 @@ internal static class HeldItem
 		grabR = inv * hr;
 		grabState = GrabState.Held;
 		heldLeft = left;
+		GrabVersion++;
 		// the character's gripping hand goes to the hand that holds the tool
 		string side = left ? "Left" : "Right";
 		if (Plugin.ToolsHand.Value != side)
