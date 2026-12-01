@@ -1496,13 +1496,28 @@ internal static class HeldItem
 		Plugin.L.LogInfo("Grab: " + CurrentItem + " in your " + side.ToLowerInvariant() + " hand");
 	}
 
+	// Close enough to grab: near a drawn part of the tool (the whole tool, not just its grip - the rod's mesh
+	// hangs off root_rod; not the cast circle on the ground) or near a grip point.
 	private static bool Near(Vector3 p)
 	{
+		const float reach2 = GrabReach * GrabReach;
 		foreach (Transform t in grabObjs)
 		{
+			if (t != null && (t.position - p).sqrMagnitude < 4f * reach2)
+			{
+				return true;
+			}
+		}
+		for (int k = 0; k < looseT.Count + grabObjs.Count; k++)
+		{
+			Transform t = (k < looseT.Count) ? looseT[k] : grabObjs[k - looseT.Count];
+			if (t == null)
+			{
+				continue;
+			}
 			foreach (Renderer r in t.GetComponentsInChildren<Renderer>(false))
 			{
-				if (r != null && r.enabled && r.TryCast<ParticleSystemRenderer>() == null && r.bounds.SqrDistance(p) < GrabReach * GrabReach)
+				if (r != null && r.enabled && r.TryCast<ParticleSystemRenderer>() == null && r.TryCast<SpriteRenderer>() == null && r.bounds.SqrDistance(p) < reach2)
 				{
 					return true;
 				}
