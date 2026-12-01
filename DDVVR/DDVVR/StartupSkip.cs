@@ -1,5 +1,4 @@
 using System;
-using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
 
@@ -37,13 +36,6 @@ internal static class StartupSkip
 			h.Patch(AccessTools.Method(typeof(SplashScreenManager), "Start"), prefix: new HarmonyMethod(typeof(StartupSkip), nameof(SplashStartPre)));
 			h.Patch(AccessTools.Method(typeof(SplashScreenManager), "Update"), postfix: new HarmonyMethod(typeof(StartupSkip), nameof(SplashUpdatePost)));
 			h.Patch(AccessTools.Method(typeof(IntroVideoMenu), "PlayVideo"), postfix: new HarmonyMethod(typeof(StartupSkip), nameof(IntroVideoPost)));
-			// the start menu's own steps before "press any key": the copyright / warning screen is skipped, the
-			// others are only logged (the disclaimer may need an answer)
-			h.Patch(AccessTools.Method(typeof(Mdl.Ui.NewStartMenu), "ShowCopyright"), prefix: new HarmonyMethod(typeof(StartupSkip), nameof(CopyrightPre)));
-			foreach (string m in new string[] { "ShowDisclaimer", "ShowInitialCutscene", "ShowCutscene", "ShowNotificationsOptIn", "ShowDLCDownloader", "ShowStart" })
-			{
-				h.Patch(AccessTools.Method(typeof(Mdl.Ui.NewStartMenu), m), prefix: new HarmonyMethod(typeof(StartupSkip), nameof(StepPre)));
-			}
 		}
 		catch (Exception ex)
 		{
@@ -104,39 +96,41 @@ internal static class StartupSkip
 		}
 	}
 
-	// The copyright / warning screen still runs (it sets up the start menu: not running it at all crashed the game
-	// at times on the next step), but with no delay, display or fade time.
-	private static void CopyrightPre(Mdl.Ui.NewStartMenu __instance)
+	// The start menu's copyright / warning screen gets no delay, display or fade time. Its steps are async methods
+	// (CancellationToken in, Task out) and patching them crashed the game at times, so the start menu is not
+	// patched: Tick (every frame from VRBehaviour) looks for it until it is found, and sets its times before the
+	// step runs. The screen itself still runs, as it sets up the start menu.
+	private static bool menuDone;
+
+	public static void Tick()
 	{
-		if (!Plugin.SkipIntros.Value || __instance == null)
+		if (menuDone)
 		{
-			StepLog("ShowCopyright");
+			return;
+		}
+		if (!Plugin.SkipIntros.Value)
+		{
+			menuDone = true;
 			return;
 		}
 		try
 		{
-			Plugin.L.LogInfo("Intros: at " + Time.realtimeSinceStartup.ToString("0.0") + " s start menu copyright / warning screen (delay " + __instance._copyrightDelay + " s, shown " + __instance._copyrightShowDuration + " s, fades " + __instance._copyrightFadeInDuration + " / " + __instance._copyrightFadeOutDuration + " s) - no display time");
-			__instance._copyrightDelay = 0f;
-			__instance._copyrightShowDuration = 0.01f;
-			__instance._copyrightFadeInDuration = 0.01f;
-			__instance._copyrightFadeOutDuration = 0.01f;
+			Mdl.Ui.NewStartMenu menu = UnityEngine.Object.FindObjectOfType<Mdl.Ui.NewStartMenu>(true);
+			if (menu == null)
+			{
+				return;
+			}
+			menuDone = true;
+			Plugin.L.LogInfo("Intros: at " + Time.realtimeSinceStartup.ToString("0.0") + " s start menu found, copyright / warning screen (delay " + menu._copyrightDelay + " s, shown " + menu._copyrightShowDuration + " s, fades " + menu._copyrightFadeInDuration + " / " + menu._copyrightFadeOutDuration + " s) - no display time");
+			menu._copyrightDelay = 0f;
+			menu._copyrightShowDuration = 0.01f;
+			menu._copyrightFadeInDuration = 0.01f;
+			menu._copyrightFadeOutDuration = 0.01f;
 		}
 		catch (Exception ex)
 		{
-			Plugin.L.LogWarning("Intros: " + ex.Message);
-		}
-	}
-
-	private static void StepPre(MethodBase __originalMethod)
-	{
-		StepLog(__originalMethod.Name);
-	}
-
-	private static void StepLog(string step)
-	{
-		if (logs++ < 40)
-		{
-			Plugin.L.LogInfo("Intros: at " + Time.realtimeSinceStartup.ToString("0.0") + " s start menu step " + step);
+			menuDone = true;
+			Plugin.L.LogWarning("Intros: start menu copyright screen not shortened: " + ex.Message);
 		}
 	}
 
