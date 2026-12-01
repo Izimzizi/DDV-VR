@@ -114,6 +114,7 @@ internal static class SettingsMenu
 		Bool("Item plays the game's animation when used", Plugin.ItemAnimDetach);
 		Bool("Swing the pickaxe / shovel to use it", Plugin.PhysicalSwing);
 		Num("  swing speed needed (m/s)", Plugin.SwingSpeed, 0.25f, 1f, 6f);
+		Bool("Pickaxe / shovel hit where the tool points", Plugin.AimWithTool);
 		Bool("First person: swap X and B", Plugin.SwapXBFirstPerson);
 		Bool("Pointer (right grip + A = on/off, then A = interact / walk)", Plugin.PointerInteract);
 		Bool("Energy + objectives on left hand", Plugin.HandHud);

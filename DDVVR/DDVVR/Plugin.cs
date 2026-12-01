@@ -86,6 +86,8 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<float> SwingSpeed;
 
+	internal static ConfigEntry<bool> AimWithTool;
+
 	internal static ConfigEntry<bool> FrameBindings;
 
 	internal static ConfigEntry<bool> FrameLayout;
@@ -333,6 +335,7 @@ public class Plugin : BasePlugin
 		Harmony = new Harmony("ddv.vr");
 		Patches.Install(Harmony);
 		global::DDVVR.ToolDiag.Install(Harmony);
+		global::DDVVR.ToolSwing.Install(Harmony);
 		SpawnHost();
 		L.LogInfo("Disney Dreamlight Valley VR " + Version + " (DDV-VR fork) loaded (Unity " + Application.unityVersion + ", " + SystemInfo.graphicsDeviceType.ToString() + ")");
 		try
@@ -411,6 +414,7 @@ public class Plugin : BasePlugin
 		GrabTools = Config.Bind("Hands", "GrabTools", defaultValue: true, "CharacterHands: a tool you pick floats in front of you; grip near it to take it, exactly where and how you grab it (grab it again with either hand any time). Off = it sits in the character's hand.");
 		PhysicalSwing = Config.Bind("Hands", "PhysicalSwing", defaultValue: true, "First person: swing the pickaxe or shovel (a fast downward swing) to use it, like pressing the use-tool button.");
 		SwingSpeed = Config.Bind("Hands", "SwingSpeed", 2.5f, "PhysicalSwing: how fast the tool head must move (metres per second, relative to your head).");
+		AimWithTool = Config.Bind("Hands", "AimWithTool", defaultValue: true, "First person: the pickaxe and shovel are used where the tool points (where a swing stops, or where the tool points at the ground when you press the button): the character turns to face that spot and the shovel digs there. Off = in front of the character, as in the game.");
 		HandOffsets = Config.Bind("Hands", "HandOffsets", "", "CharacterHands: the hands line up with the controllers by themselves; this fine-tunes where the grip sits on each controller (right=px,py,pz metres, rx,ry,rz degrees;left=...). Set with \"Calibrate left / right hand\" in the VR settings menu. A controller without its own entry uses the mirror image of the other. Empty = defaults.");
 		RodInHand = Config.Bind("Hands", "RodInHand", defaultValue: true, "The fishing rod stays in your hand while fishing (cast, wait, catch). Off = it follows the game's fishing animation like the other tools (ItemAnimDetach).");
 		BuildModeGamepad = Config.Bind("Controls", "BuildModeGamepad", defaultValue: true, "Build mode: the VR controllers are a plain gamepad (left stick moves the cursor smoothly, right stick turns / tilts / zooms the camera) instead of the menu controls.");

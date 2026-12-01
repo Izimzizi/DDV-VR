@@ -1,11 +1,18 @@
+using System;
+using System.Reflection;
+using HarmonyLib;
+using Mdl.Avatar;
 using UnityEngine;
 
 namespace DDVVR;
 
-// Physical use, step 1: swing the pickaxe or shovel to use it ([Hands] PhysicalSwing). The tool head's speed is
-// measured relative to your head (so walking or turning doesn't count): a fast enough downward swing presses
-// the game's "use tool" (pad X) once - the game then picks the target and plays the hit as with the button.
-// The button keeps working as before.
+// Physical use of the pickaxe and shovel (first person, character hands or VR hands).
+//  - Swing ([Hands] PhysicalSwing): a fast downward swing of the tool head in front of you (measured relative to
+//    your head, so walking or turning doesn't count; behind your head = a back swing, ignored) presses the game's
+//    "use tool" (pad X) once, when the head stops - the point of contact. The button keeps working as before.
+//  - Aim ([Hands] AimWithTool): when the tool is used (swing or button) the character turns to face the spot the
+//    tool points at, and the shovel digs there: where the swing stopped, or for the button, where the tool's
+//    shaft points at the ground (or the ground under its head). The game still checks what can be hit there.
 internal static class ToolSwing
 {
 	private static float injectUntil;
@@ -14,15 +21,30 @@ internal static class ToolSwing
 
 	private static bool armed = true;
 
+	private static bool swinging;
+
+	private static float swingStart;
+
+	private static float peak;
+
 	private static bool havePrev;
 
 	private static Vector3 prevTip;
 
 	private static Transform lastController;
 
+	private static int grabVersion = -1;
+
 	private static Vector3? headLocal;
 
 	private static float nextHead;
+
+	// where the tool is aimed now (world, on the ground), and the frozen aim of the last swing
+	private static Vector3? aimNow;
+
+	private static Vector3 swingAim;
+
+	private static float swingAimUntil;
 
 	private static int logs;
 
@@ -36,18 +58,119 @@ internal static class ToolSwing
 		return pickaxe || n.Contains("shovel");
 	}
 
+	public static void Install(Harmony h)
+	{
+		void P(Type t, string name, string pre, string post)
+		{
+			try
+			{
+				MethodInfo m = AccessTools.Method(t, name);
+				if (m == null)
+				{
+					Plugin.L.LogWarning("ToolSwing: " + t.Name + "." + name + " not found - tool aiming is off for it");
+					return;
+				}
+				h.Patch(m, pre != null ? new HarmonyMethod(typeof(ToolSwing), pre) : null, post != null ? new HarmonyMethod(typeof(ToolSwing), post) : null);
+			}
+			catch (Exception ex)
+			{
+				Plugin.L.LogWarning("ToolSwing: patch " + t.Name + "." + name + " failed: " + ex.Message);
+			}
+		}
+		P(typeof(Tool), "Use", nameof(UsePre), null);
+		P(typeof(GardeningShovel), "GetToolUseWorldPosition", null, nameof(ShovelPosPost));
+	}
+
+	// The aim for a use happening now: the swing's contact point right after a swing, else where the tool points.
+	private static bool Aim(out Vector3 p)
+	{
+		p = default(Vector3);
+		if (!Plugin.AimWithTool.Value || !HeldItem.Active || Game.PlayerT == null)
+		{
+			return false;
+		}
+		if (Time.unscaledTime < swingAimUntil)
+		{
+			p = swingAim;
+			return true;
+		}
+		if (aimNow.HasValue)
+		{
+			p = aimNow.Value;
+			return true;
+		}
+		return false;
+	}
+
+	// The character turns to face the aim before the tool looks for its target.
+	private static void UsePre(Tool __instance)
+	{
+		try
+		{
+			if (__instance == null || (__instance.TryCast<Pickaxe>() == null && __instance.TryCast<GardeningShovel>() == null))
+			{
+				return;
+			}
+			PlayerAvatar ply = Game.Ply;
+			PlayerAvatar owner = __instance._avatarOwner;
+			if (ply == null || (owner != null && owner.Pointer != ply.Pointer) || !Aim(out Vector3 p))
+			{
+				return;
+			}
+			Vector3 d = p - ply.transform.position;
+			d.y = 0f;
+			if (d.sqrMagnitude < 0.09f)
+			{
+				// right at the feet: keep facing as you are
+				return;
+			}
+			ply.ForceAvatarRotation(Quaternion.LookRotation(d.normalized, Vector3.up));
+			if (logs++ < 40)
+			{
+				Plugin.L.LogInfo("Aim: " + __instance.GetIl2CppType().Name + " at " + d.magnitude.ToString("0.00") + " m, turned to face it");
+			}
+		}
+		catch (Exception ex)
+		{
+			if (logs++ < 40)
+			{
+				Plugin.L.LogWarning("Aim: " + ex.Message);
+			}
+		}
+	}
+
+	// The shovel digs at the aimed spot instead of in front of the character.
+	private static void ShovelPosPost(PlayerAvatar avatar, ref Vector3 __result)
+	{
+		try
+		{
+			PlayerAvatar ply = Game.Ply;
+			if (ply != null && avatar != null && avatar.Pointer == ply.Pointer && Aim(out Vector3 p))
+			{
+				p.y = __result.y;
+				__result = p;
+			}
+		}
+		catch
+		{
+		}
+	}
+
 	public static void Tick()
 	{
 		VRRig rig = VRRig.I;
-		if (!Plugin.PhysicalSwing.Value || rig == null || !rig.TrackingValid || !HeldItem.Active || !Game.Driving || SettingsMenu.Open || ItemCalibration.Active || !SwingTool(out bool pickaxe))
+		aimNow = null;
+		if (rig == null || !rig.TrackingValid || !HeldItem.Active || !Game.Driving || SettingsMenu.Open || ItemCalibration.Active || !SwingTool(out bool pickaxe) || Game.PlayerT == null)
 		{
 			havePrev = false;
+			swinging = false;
 			return;
 		}
 		Transform c = HeldItem.ToolController;
 		if (c == null)
 		{
 			havePrev = false;
+			swinging = false;
 			return;
 		}
 		float now = Time.unscaledTime;
@@ -64,11 +187,21 @@ internal static class ToolSwing
 		}
 		if (!headLocal.HasValue)
 		{
+			swinging = false;
+			return;
+		}
+		Vector3 tipWorld = c.position + c.rotation * headLocal.Value;
+		float ground = Game.PlayerT.position.y;
+		aimNow = PointedAt(c.position, tipWorld, ground);
+		if (!Plugin.PhysicalSwing.Value)
+		{
+			havePrev = false;
+			swinging = false;
 			return;
 		}
 		Transform head = rig.Head;
 		Quaternion toRoot = Quaternion.Inverse(rig.Root.rotation);
-		Vector3 tip = toRoot * (c.position + c.rotation * headLocal.Value - head.position);
+		Vector3 tip = toRoot * (tipWorld - head.position);
 		float dt = Time.unscaledDeltaTime;
 		if (!havePrev || dt <= 0f)
 		{
@@ -79,6 +212,17 @@ internal static class ToolSwing
 		Vector3 v = (tip - prevTip) / dt;
 		prevTip = tip;
 		float speed = v.magnitude;
+		if (swinging)
+		{
+			// the hit lands where the head stops (slows to well below the swing's peak), or after 0.35 s
+			peak = Mathf.Max(peak, speed);
+			if (speed < 0.35f * peak || v.y > 0f || now - swingStart > 0.35f)
+			{
+				swinging = false;
+				Fire(rig, c, pickaxe, tipWorld, ground, now);
+			}
+			return;
+		}
 		if (!armed)
 		{
 			// ready again once the swing has slowed down and the game has had time for the hit
@@ -88,18 +232,75 @@ internal static class ToolSwing
 			}
 			return;
 		}
-		if (speed > Plugin.SwingSpeed.Value && v.y < -0.5f * speed)
+		if (speed > Plugin.SwingSpeed.Value && v.y < -0.5f * speed && InFront(rig, tip))
 		{
 			armed = false;
-			injectUntil = now + 0.12f;
-			cooldownUntil = now + (pickaxe ? 1.1f : 0.8f);
-			VRInput.Haptic(c == rig.MainHand, 0.9f, 0.12f);
-			if (logs++ < 20)
-			{
-				Plugin.L.LogInfo("Swing: " + HeldItem.CurrentItem + " at " + speed.ToString("0.0") + " m/s - use");
-			}
+			swinging = true;
+			swingStart = now;
+			peak = speed;
 		}
 	}
 
-	private static int grabVersion = -1;
+	// The tool head is in front of your face (not over or behind your head, where a back swing comes down).
+	private static bool InFront(VRRig rig, Vector3 tipFromHead)
+	{
+		Vector3 fwd = Quaternion.Inverse(rig.Root.rotation) * rig.Head.forward;
+		fwd.y = 0f;
+		if (fwd.sqrMagnitude < 1e-4f)
+		{
+			return true;
+		}
+		fwd.Normalize();
+		Vector3 flat = tipFromHead;
+		flat.y = 0f;
+		return Vector3.Dot(flat, fwd) > 0.15f;
+	}
+
+	private static void Fire(VRRig rig, Transform c, bool pickaxe, Vector3 tipWorld, float ground, float now)
+	{
+		injectUntil = now + 0.12f;
+		cooldownUntil = now + (pickaxe ? 1.1f : 0.8f);
+		// the contact point: the ground under the tool head where it stopped
+		swingAim = Clamp(new Vector3(tipWorld.x, ground, tipWorld.z));
+		swingAimUntil = now + 0.6f;
+		VRInput.Haptic(c == rig.MainHand, 0.9f, 0.12f);
+		if (logs++ < 40)
+		{
+			Plugin.L.LogInfo("Swing: " + HeldItem.CurrentItem + " at " + peak.ToString("0.0") + " m/s - use");
+		}
+	}
+
+	// Where the tool points: along the shaft (controller -> head) down to the ground, or the ground under the
+	// head when the tool isn't pointing down.
+	private static Vector3 PointedAt(Vector3 from, Vector3 tip, float ground)
+	{
+		Vector3 d = tip - from;
+		float len = d.magnitude;
+		if (len > 1e-3f)
+		{
+			d /= len;
+			if (d.y < -0.3f)
+			{
+				float t = (ground - from.y) / d.y;
+				if (t > 0f && t < 3f)
+				{
+					return Clamp(from + d * t);
+				}
+			}
+		}
+		return Clamp(new Vector3(tip.x, ground, tip.z));
+	}
+
+	// no further than 2 m from the character
+	private static Vector3 Clamp(Vector3 p)
+	{
+		Vector3 o = Game.PlayerT.position;
+		Vector3 d = p - o;
+		d.y = 0f;
+		if (d.magnitude > 2f)
+		{
+			d = d.normalized * 2f;
+		}
+		return new Vector3(o.x + d.x, p.y, o.z + d.z);
+	}
 }
