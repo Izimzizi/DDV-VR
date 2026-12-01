@@ -1,0 +1,78 @@
+# Changelog
+
+All notable changes to DDV-VR are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and DDV-VR uses its own
+[semantic versions](https://semver.org/) from 0.2.0 (see `CONTRIBUTING.md` > Versioning).
+
+Every pull request that changes the mod adds a line under **Unreleased**. When a version is released, Unreleased
+becomes that version's section, and the release notes on GitHub are taken from it.
+
+## [Unreleased]
+
+### Added
+
+- Setting to skip the startup intros: `[General] SkipIntros` (off by default; also in the VR settings menu
+  under Screen). With it on, the logo / notice screens, the start menu's copyright / warning screen, the intro
+  video and Unity's own splash are skipped, so the game reaches the main menu sooner. (#8, #9)
+- The fishing rod stays in the hand, also while fishing: `[Hands] RodInHand` (on by default). The cast
+  circle and the thrown hook stay where they are when the rod moves, and the line is drawn from the rod
+  tip. (#7)
+- Tool and fishing diagnostic for developers: `[Diagnostics] ToolDiag` (off by default) logs tool use and
+  fishing steps, and records controller motion to `BepInEx\ddvvr_tooldiag.csv`. (#7)
+- **The character's own hands** in first person, instead of the VR hand models: `[Hands] CharacterHands`
+  (off by default). They line up with the controllers by themselves, are mirrored like the VR hands, show the
+  game's finger animation and leave armour out. `[Hands] ToolsHand` (Right by default) picks which of your hands
+  holds tools; "Calibrate left / right hand" in the VR settings menu fine-tunes each hand (`[Hands] HandOffsets`).
+  They are drawn in the game's menus too. (#10)
+- **Grab tools:** with character hands, a tool you pick floats in front of you; grip near it to take it exactly
+  where and how you grab it, and grab it again with either hand any time. `[Hands] GrabTools` (on by default).
+  (#10)
+- **Swing the pickaxe or shovel** to use it: a fast downward swing hits or digs at contact, where the tool head
+  is. `[Hands] PhysicalSwing` (on), `SwingSpeed` (2.5 m/s) and `AimWithTool` (on). The use-tool button keeps
+  working. (#10)
+- **Tilt the watering can** to water under its spout: `[Hands] PhysicalPour` (on by default). (#10)
+- **Physical fishing:** hold the rod back and fling it forward to cast, pull it up to hook a fish or reel, pull
+  up with no bite to cancel. The line stays on the rod tip and the hook hangs from it on a short string.
+  `[Hands] PhysicalCast` (on), `CastSpeed` and `YankSpeed` (2 m/s). (#10)
+- The character faces where your headset faces, also when walking sideways or backwards: `[View] BodyFacesHead`
+  (on by default). (#10)
+- "Calibrate this item" in the VR settings menu: grab the held item with the other hand and move / turn it to
+  set its placement (`[Hands] HeldItemOffsets`). The fishing rod gets its own placement. (#10)
+
+### Changed
+
+- **The VR settings menu opens with both stick clicks** (holding them re-centres the view). The Steam Frame's
+  View + Menu combo is removed (`[SteamPad] SettingsCombo` / `SettingsComboHold` are gone), because it also
+  opened the game's menu. Y + left stick click still works. (#10)
+- The VR settings menu's Hands section shows only what applies to the chosen hands. (#10)
+- A caught fish or reward floats above the controller that isn't holding a tool. The fishing rod is mirrored when
+  it is held in the right hand. (#10)
+
+### Fixed
+
+- With `SkipIntros` on, the game could crash just before the start menu's "press any key". (#9)
+## [0.2.0] - 2026-11-30
+
+First release of DDV-VR, a fork of King-EJ's
+[Disney Dreamlight Valley VR mod](https://github.com/King-EJ/Disney-Dreamlight-Valley-VR), based on upstream
+0.1.26. The zip includes BepInEx 6 (IL2CPP) and its .NET runtime.
+
+### Added
+
+- **Steam Frame support.** Frame controllers are detected automatically and get their own layout: real d-pad,
+  bumpers, Menu and View (see `FRAME_LAYOUT.md`). The grips are kept free for VR interaction. Quest and Index
+  controllers keep the original controls.
+- **VR settings menu:** hold View + Menu (Steam Frame) or Y + left stick click (any controller).
+
+### Changed
+
+- **Works without ViGEm.** VR controller input now reaches the game directly, including the start screen and
+  start menu. No ViGEm or other drivers are needed any more.
+- Fresh installs start with upstream's tuned settings and the cartoon hand model.
+
+### Fixed
+
+- Tools stay in the hand more reliably (the hand bone is found even if the character loads late).
+
+[Unreleased]: https://github.com/Izimzizi/DDV-VR/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Izimzizi/DDV-VR/releases/tag/v0.2.0

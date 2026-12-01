@@ -15,6 +15,7 @@ controllers use the original controls. See FRAME_LAYOUT.md on the GitHub page.
 VR settings menu: hold View + Menu (Steam Frame) or Y + left stick click (any controller).
 Settings file (created on the first start): BepInEx\config\ddv.vr.cfg
 Log for bug reports: BepInEx\LogOutput.log
+What changed in each version: CHANGELOG.md
 
 UNINSTALL
 Delete winhttp.dll, doorstop_config.ini, .doorstop_version and the BepInEx and dotnet folders.
