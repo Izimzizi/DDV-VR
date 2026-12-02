@@ -61,7 +61,45 @@ internal static class PerfDiag
 		public long Sum;
 		public long Max;
 		public int Calls;
+		public long Alloc;   // managed bytes allocated inside (main thread only)
+		public int Slow;     // calls over 3 ms
+		public int SlowGc;   // of those, with a managed or game (Il2Cpp) garbage collection during the call
 	}
+
+	// Allocation / GC state at each start timestamp handed out by Now (main thread), so Named can tell how much a
+	// section allocated and whether a garbage collection ran inside it.
+	private const int Ring = 64;
+
+	private static readonly long[] ringTs = new long[Ring];
+
+	private static readonly long[] ringAlloc = new long[Ring];
+
+	private static readonly int[] ringGc = new int[Ring];
+
+	private static int ringPos;
+
+	private static int GcCount()
+	{
+		int n = System.GC.CollectionCount(0);
+		try
+		{
+			n += Il2CppSystem.GC.CollectionCount(0) * 1000;
+		}
+		catch
+		{
+		}
+		return n;
+	}
+
+	private static int slowFrames;
+
+	private static int slowFramesGc;
+
+	private static int il2cppGc0;
+
+	private static int lastFrameGc;
+
+	private static long frameAlloc0;
 
 	private static readonly Dictionary<string, Acc> named = new Dictionary<string, Acc>();
 
@@ -81,6 +119,21 @@ internal static class PerfDiag
 			return;
 		}
 		long d = Stopwatch.GetTimestamp() - start;
+		long alloc = 0;
+		bool gc = false;
+		if (Thread.CurrentThread.ManagedThreadId == mainThread)
+		{
+			for (int i = 0, k = ringPos; i < Ring; i++)
+			{
+				k = (k + Ring - 1) % Ring;
+				if (ringTs[k] == start)
+				{
+					alloc = System.GC.GetAllocatedBytesForCurrentThread() - ringAlloc[k];
+					gc = d * 1000.0 / Stopwatch.Frequency > 3.0 && GcCount() != ringGc[k];
+					break;
+				}
+			}
+		}
 		lock (lk)
 		{
 			if (!named.TryGetValue(key, out var a))
@@ -90,9 +143,18 @@ internal static class PerfDiag
 			}
 			a.Sum += d;
 			a.Calls++;
+			a.Alloc += alloc;
 			if (d > a.Max)
 			{
 				a.Max = d;
+			}
+			if (d * 1000.0 / Stopwatch.Frequency > 3.0)
+			{
+				a.Slow++;
+				if (gc)
+				{
+					a.SlowGc++;
+				}
 			}
 		}
 	}
@@ -147,7 +209,21 @@ internal static class PerfDiag
 		Named(key, __state);
 	}
 
-	public static long Now => Stopwatch.GetTimestamp();
+	public static long Now
+	{
+		get
+		{
+			long t = Stopwatch.GetTimestamp();
+			if (on && mainThread != 0 && Thread.CurrentThread.ManagedThreadId == mainThread)
+			{
+				ringTs[ringPos] = t;
+				ringAlloc[ringPos] = System.GC.GetAllocatedBytesForCurrentThread();
+				ringGc[ringPos] = GcCount();
+				ringPos = (ringPos + 1) % Ring;
+			}
+			return t;
+		}
+	}
 
 	public static void Add(int id, long start)
 	{
@@ -200,9 +276,22 @@ internal static class PerfDiag
 			gc0 = System.GC.CollectionCount(0);
 			gc1 = System.GC.CollectionCount(1);
 			gc2 = System.GC.CollectionCount(2);
+			il2cppGc0 = GcCount() / 1000;
+			lastFrameGc = GcCount();
+			frameAlloc0 = System.GC.GetAllocatedBytesForCurrentThread();
 			return;
 		}
 		frames++;
+		int gcNow = GcCount();
+		if (Time.unscaledDeltaTime > 0.02f)
+		{
+			slowFrames++;
+			if (gcNow != lastFrameGc)
+			{
+				slowFramesGc++;
+			}
+		}
+		lastFrameGc = gcNow;
 		if (Time.unscaledDeltaTime > worstFrame)
 		{
 			worstFrame = Time.unscaledDeltaTime;
@@ -221,6 +310,9 @@ internal static class PerfDiag
 				.Append(MenuTheater.Active ? "title room" : (Game.Driving ? "walking" : "menu / other"))
 				.Append(", managed GC ").Append(System.GC.CollectionCount(0) - gc0).Append('/')
 				.Append(System.GC.CollectionCount(1) - gc1).Append('/').Append(System.GC.CollectionCount(2) - gc2)
+					.Append(", game (Il2Cpp) GC ").Append(GcCount() / 1000 - il2cppGc0)
+					.Append(", main-thread managed allocations ").Append(((System.GC.GetAllocatedBytesForCurrentThread() - frameAlloc0) / 1024.0 / System.Math.Max(1, frames)).ToString("F1")).Append(" KB/frame")
+					.Append(", frames over 20 ms ").Append(slowFrames).Append(" (").Append(slowFramesGc).Append(" with a GC)")
 				.Append(", per frame avg / max ms:");
 			for (int i = 0; i < Count; i++)
 			{
@@ -238,19 +330,26 @@ internal static class PerfDiag
 			}
 			lock (lk)
 			{
-				sb.Append("\n  details (total ms per frame / calls per frame / slowest call ms):");
+				sb.Append("\n  details (total ms per frame / calls per frame / slowest call ms / KB allocated per frame):");
 				foreach (KeyValuePair<string, Acc> item in named.OrderByDescending((KeyValuePair<string, Acc> k) => k.Value.Sum).Take(30))
 				{
 					sb.Append("\n    ").Append(item.Key).Append(": ").Append(Ms(item.Value.Sum / System.Math.Max(1, frames)))
 						.Append(" / ").Append(((float)item.Value.Calls / System.Math.Max(1, frames)).ToString("F1"))
-						.Append(" / ").Append(Ms(item.Value.Max));
+						.Append(" / ").Append(Ms(item.Value.Max))
+						.Append(" / ").Append((item.Value.Alloc / 1024.0 / System.Math.Max(1, frames)).ToString("F1"));
+				}
+				// biggest allocators (managed garbage makes the GC run)
+				sb.Append("\n  allocations (KB per frame):");
+				foreach (KeyValuePair<string, Acc> item in named.Where((KeyValuePair<string, Acc> k) => k.Value.Alloc > 0).OrderByDescending((KeyValuePair<string, Acc> k) => k.Value.Alloc).Take(12))
+				{
+					sb.Append("\n    ").Append(item.Key).Append(": ").Append((item.Value.Alloc / 1024.0 / System.Math.Max(1, frames)).ToString("F1"));
 				}
 				// the sections behind the slow frames: slowest single call over 2 ms
-				sb.Append("\n  spikes (slowest call ms / calls per frame):");
+				sb.Append("\n  spikes (slowest call ms / calls over 3 ms / of those with a GC inside):");
 				foreach (KeyValuePair<string, Acc> item in named.Where((KeyValuePair<string, Acc> k) => k.Value.Max * 1000.0 / Stopwatch.Frequency > 2.0).OrderByDescending((KeyValuePair<string, Acc> k) => k.Value.Max).Take(15))
 				{
 					sb.Append("\n    ").Append(item.Key).Append(": ").Append(Ms(item.Value.Max))
-						.Append(" / ").Append(((float)item.Value.Calls / System.Math.Max(1, frames)).ToString("F1"));
+						.Append(" / ").Append(item.Value.Slow).Append(" / ").Append(item.Value.SlowGc);
 				}
 			}
 			Plugin.L.LogInfo(sb.ToString());
@@ -267,6 +366,10 @@ internal static class PerfDiag
 		}
 		windowStart = now;
 		frames = 0;
+		slowFrames = 0;
+		slowFramesGc = 0;
+		il2cppGc0 = GcCount() / 1000;
+		frameAlloc0 = System.GC.GetAllocatedBytesForCurrentThread();
 		worstFrame = 0f;
 		gc0 = System.GC.CollectionCount(0);
 		gc1 = System.GC.CollectionCount(1);
