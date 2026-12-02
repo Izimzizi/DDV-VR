@@ -485,7 +485,7 @@ public class Plugin : BasePlugin
 		ToolCloudScale = Config.Bind("UI", "ToolCloudScale2", 0.6f, "Size of the purple tool cloud inside the tool wheel.");
 		SwapXBFirstPerson = Config.Bind("Controls", "SwapXBFirstPerson", defaultValue: true, "First person: X and B swap places (B = use tool, X = the B actions). Menus are not affected.");
 		MatchEyeShadows = Config.Bind("Camera", "MatchEyeShadows", defaultValue: true, "Steadier shadows that look the same in both eyes (sharper shadow map, stable shadow fitting).");
-		MatchEyeEffects = Config.Bind("Camera", "MatchEyeEffects", defaultValue: true, "The game's grass and sky / fog look the same in both eyes (the right eye reuses the left eye's random numbers and sky / fog set-up).");
+		MatchEyeEffects = Config.Bind("Camera", "MatchEyeEffects", defaultValue: true, "The game's grass, sky / fog, model detail and fades look the same in both eyes (the right eye reuses the left eye's random numbers and sky / fog set-up; both eyes choose detail from between the eyes).");
 		FlashlightInLeftHand = Config.Bind("Aiming", "FlashlightInLeftHand", defaultValue: true, "First person: the character's flashlight shines from your left controller (point it where you want light).");
 		FlashlightPositionOffset = Config.Bind("Aiming", "FlashlightPositionOffset", "0,0,0.05", "Moves the flashlight in your left hand (metres: x right, y up, z forward).");
 		EyeFix = Config.Bind("Camera", "EyeFix", "DummyFirst", "DummyFirst = an extra small camera draws before the eyes (made both eyes match in other games with this render setup). Empty = off. The automatic eye test may change it.");

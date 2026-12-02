@@ -553,37 +553,6 @@ internal class VRRig
 		}
 	}
 
-	// The eye's own (off-centre, wider outwards) projection is set as a matrix, but the camera's field of view /
-	// aspect stayed at Unity's 60 degrees: game code that works from those (grass culling, sky / fog set-up) saw a
-	// narrower, centred view, different for each eye. They are set to the smallest centred view that holds the
-	// eye's real one.
-	private static void MatchFieldOfView(Camera cam, Matrix4x4 p)
-	{
-		if (p.m00 == 0f || p.m11 == 0f)
-		{
-			return;
-		}
-		float tanH = Mathf.Max(Mathf.Abs((p.m02 - 1f) / p.m00), Mathf.Abs((p.m02 + 1f) / p.m00));
-		float tanV = Mathf.Max(Mathf.Abs((p.m12 - 1f) / p.m11), Mathf.Abs((p.m12 + 1f) / p.m11));
-		if (tanH <= 0f || tanV <= 0f)
-		{
-			return;
-		}
-		float fov = 2f * Mathf.Atan(tanV) * Mathf.Rad2Deg;
-		float aspect = tanH / tanV;
-		if (Mathf.Abs(cam.fieldOfView - fov) > 0.01f || Mathf.Abs(cam.aspect - aspect) > 0.001f)
-		{
-			cam.fieldOfView = fov;
-			cam.aspect = aspect;
-			if (fovLogged++ < 2)
-			{
-				Plugin.L.LogInfo("Eye " + cam.name + ": field of view " + fov.ToString("0.0") + " deg, aspect " + aspect.ToString("0.000") + " (was the default)");
-			}
-		}
-	}
-
-	private static int fovLogged;
-
 	private void SetProjection(Camera cam, int eye)
 	{
 		if (cam == null || cam.targetTexture == null)
@@ -596,7 +565,6 @@ internal class VRRig
 		{
 			projectionMatrix[i] = proj[i];
 		}
-		MatchFieldOfView(cam, projectionMatrix);
 		cam.projectionMatrix = projectionMatrix;
 		Camera camera = ((eye == 0) ? leftOverlay : rightOverlay);
 		if (camera != null && camera.enabled)

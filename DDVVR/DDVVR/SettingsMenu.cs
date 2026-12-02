@@ -139,7 +139,36 @@ internal static class SettingsMenu
 		Bool("No depth-of-field blur", Plugin.NoDepthOfField);
 		Bool("No fog / haze", Plugin.NoFog);
 		Bool("Match shadows in both eyes", Plugin.MatchEyeShadows);
-		Bool("Match grass / sky / fog in both eyes", Plugin.MatchEyeEffects);
+		Bool("Match grass / sky / fog / detail in both eyes", Plugin.MatchEyeEffects);
+		// the game's own render passes, each on / off (to find one that looks different in each eye)
+		HashSet<string> passNames = new HashSet<string>();
+		foreach (UnityEngine.Rendering.Universal.ScriptableRendererFeature f in RenderFix.Features)
+		{
+			if (f == null || f.WasCollected || !passNames.Add(f.name))
+			{
+				continue;
+			}
+			UnityEngine.Rendering.Universal.ScriptableRendererFeature feat = f;
+			items.Add(new Item
+			{
+				Label = "  game pass: " + feat.name,
+				Value = () => RenderFix.IsOff(feat) ? "off" : "ON",
+				Change = (int d) =>
+				{
+					Set(() =>
+					{
+						RenderFix.Toggle(feat);
+					});
+				},
+				Activate = () =>
+				{
+					Set(() =>
+					{
+						RenderFix.Toggle(feat);
+					});
+				}
+			});
+		}
 		Choice("Flat game camera (Lite = fish bubbles, cheap)", Plugin.FlatCameraMode);
 		Head("Screen (HUD / menus)");
 		Choice("Screen position", Plugin.UIFollowMode);
