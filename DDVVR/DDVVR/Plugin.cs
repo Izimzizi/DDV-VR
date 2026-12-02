@@ -114,6 +114,8 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> FrameBindings;
 
+	internal static ConfigEntry<string> Bridge;
+
 	internal static ConfigEntry<bool> FrameLayout;
 
 	internal static ConfigEntry<bool> FrameSwapXBFirstPerson;
@@ -332,12 +334,23 @@ public class Plugin : BasePlugin
 		L = Log;
 		Instance = this;
 		BindConfig();
-		OpenXRExtra.Install();
-		if (!LoadNativeBridge())
+		XR.Own = Bridge.Value == "Own";
+		if (XR.Own && !OwnXR.LoadLoader())
 		{
-			L.LogError("OpenXR.dll could not be loaded - VR disabled.");
-			return;
+			L.LogWarning("[OpenXR] Bridge = Own, but openxr_loader.dll is not in BepInEx/plugins/DDVVR - using the original OpenXR.dll bridge.");
+			XR.Own = false;
 		}
+		if (!XR.Own)
+		{
+			// the own bridge creates the Steam Frame actions itself; the hook is for the closed bridge only
+			OpenXRExtra.Install();
+			if (!LoadNativeBridge())
+			{
+				L.LogError("OpenXR.dll could not be loaded - VR disabled.");
+				return;
+			}
+		}
+		L.LogInfo("OpenXR bridge: " + XR.Name);
 		try
 		{
 			ClassInjector.RegisterTypeInIl2Cpp<VRBehaviour>();
@@ -426,6 +439,7 @@ public class Plugin : BasePlugin
 		NormalViewPitch = Config.Bind("View", "NormalViewPitch", 0f, "Normal view: tilts the whole world towards you (degrees) so you don't have to look so far down. 0 = off (natural), e.g. 25.");
 		BuildModeTilt = Config.Bind("View", "BuildModeTilt", 1f, "Build mode (furniture / decorating): how much the view tilts with the game's camera. 1 = exactly like the game (looking down at the grid), 0.5 = half, 0 = level.");
 		FrameBindings = Config.Bind("OpenXR", "FrameBindings", true, "Add the Steam Frame controller layout (d-pad, bumpers, View, Menu, X/Y on the right controller) and extra button actions to the OpenXR session. The extra actions can also be rebound in SteamVR's controller binding screen for the game. Restart the game after changing.");
+		Bridge = Config.Bind("OpenXR", "Bridge", "Original", new ConfigDescription("Which OpenXR bridge talks to the headset. Original = King-EJ's OpenXR.dll. Own = the mod's own bridge (managed code with the Khronos OpenXR loader, openxr_loader.dll): submits each frame with the exact time and eye poses it was drawn with. Direct3D 11 only. Restart the game after changing.", new AcceptableValueList<string>("Original", "Own")));
 		FrameLayout = Config.Bind("OpenXR", "FrameLayout", true, "Detected automatically: with Steam Frame controllers the d-pad, bumpers, Menu and View come from the Frame's real buttons (1:1 like a gamepad) and the grips are left for VR interaction (no LB/RB, no grip shortcuts). With Quest/Index controllers the original controls in [Controls] are used unchanged. false = always use the original controls.");
 		FrameSwapXBFirstPerson = Config.Bind("OpenXR", "FrameSwapXBFirstPerson", false, "Steam Frame controllers: swap X and B in first person (like [Controls] SwapXBFirstPerson, which is for Quest-style controllers). Off by default because X and B sit in their normal gamepad places on the Frame.");
 		SteamPadMode = Config.Bind("SteamPad", "Mode", "Auto", "Extra buttons from Steam Input (Steam Frame: d-pad, bumpers, View, Menu, X/Y on the right controller), read as an XInput gamepad. Auto = use them unless the game already reads that gamepad itself. Always = always add them. Off = only the VR (OpenXR) buttons. Not used while the ViGEm virtual pad is on.");

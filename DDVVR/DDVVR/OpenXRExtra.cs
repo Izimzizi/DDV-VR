@@ -209,8 +209,14 @@ public static class OpenXRExtra
 	/// <summary>Current extra buttons (XInput bit layout).</summary>
 	public static volatile int Buttons;
 
-	/// <summary>The extra action set is attached and read.</summary>
-	public static bool Active => setAttached && !failed;
+	/// <summary>The extra action set is attached and read (by this hook, or by the own bridge, OwnXR).</summary>
+	public static bool Active => (setAttached && !failed) || OwnActive;
+
+	/// <summary>Set by the own bridge (OwnXR), which creates the same extra action set itself.</summary>
+	public static volatile bool OwnActive;
+
+	/// <summary>The extra buttons (shared with the own bridge, which binds the same actions).</summary>
+	internal static (string id, string label, ushort bit, string[] paths)[] Extras => extras;
 
 	/// <summary>The runtime is using the Steam Frame profile right now (a Frame controller is connected).
 	/// With a Quest/Index controller this stays false and the mod keeps its original Quest-style controls.</summary>

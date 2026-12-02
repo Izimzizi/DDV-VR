@@ -229,18 +229,18 @@ internal class VRRig
 			}
 		}
 		Plugin.L.LogInfo("Graphics API: " + deviceType.ToString() + ", render pipeline: " + text);
-		Native.SetGraphicsAPI(GraphicsApiCode(deviceType));
+		XR.SetGraphicsAPI(GraphicsApiCode(deviceType));
 		if (deviceType == GraphicsDeviceType.Direct3D11 || deviceType == GraphicsDeviceType.Direct3D12)
 		{
 			RenderTexture renderTexture = new RenderTexture(16, 16, 0);
 			renderTexture.Create();
 			if (deviceType == GraphicsDeviceType.Direct3D11)
 			{
-				Native.GetD3D11DeviceFromTexture(renderTexture.GetNativeTexturePtr());
+				XR.SetD3D11Device(renderTexture.GetNativeTexturePtr());
 			}
 			else
 			{
-				Native.GetD3D12DeviceFromTexture(renderTexture.GetNativeTexturePtr());
+				XR.SetD3D12Device(renderTexture.GetNativeTexturePtr());
 			}
 		}
 		else
@@ -263,10 +263,8 @@ internal class VRRig
 
 	public bool TryStartOpenXR(int attempt)
 	{
-		Plugin.L.LogInfo("Initialising OpenXR (attempt " + attempt + ")...");
-		Native.InitializeOpenXR();
-		Native.FinalizeOpenXR();
-		if (Native.IsOpenXRInitialized() == 1 && SetupRenderTextures())
+		Plugin.L.LogInfo("Initialising OpenXR (attempt " + attempt + ", " + XR.Name + " bridge)...");
+		if (XR.Start() && SetupRenderTextures())
 		{
 			Ready = true;
 			Plugin.L.LogInfo("OpenXR ready.");
@@ -283,7 +281,7 @@ internal class VRRig
 		{
 			try
 			{
-				Native.CleanupOpenXR();
+				XR.Cleanup();
 			}
 			catch
 			{
@@ -308,7 +306,7 @@ internal class VRRig
 	{
 		try
 		{
-			float displayRefreshRate = Native.GetDisplayRefreshRate();
+			float displayRefreshRate = XR.DisplayRefreshRate;
 			if (displayRefreshRate > 30f && displayRefreshRate < 240f)
 			{
 				targetFps = Mathf.RoundToInt(displayRefreshRate);
@@ -450,8 +448,8 @@ internal class VRRig
 
 	private bool SetupRenderTextures()
 	{
-		Native.GetViewConfig(0, out var width, out var height, out var fovLeft, out var fovRight, out var fovUp, out var fovDown, out var posX, out var posY, out var posZ, out var oriX, out var oriY, out var oriZ, out var oriW);
-		Native.GetViewConfig(1, out var width2, out var height2, out fovLeft, out fovRight, out fovUp, out fovDown, out posX, out posY, out posZ, out oriX, out oriY, out oriZ, out oriW);
+		XR.GetViewSize(0, out var width, out var height);
+		XR.GetViewSize(1, out var width2, out var height2);
 		if (width == 0 || height == 0 || width2 == 0 || height2 == 0)
 		{
 			Plugin.L.LogError("OpenXR returned an invalid view size.");
@@ -570,7 +568,7 @@ internal class VRRig
 		{
 			return;
 		}
-		Native.GetProjectionMatrix(eye, proj, cam.nearClipPlane, cam.farClipPlane);
+		XR.GetProjectionMatrix(eye, proj, cam.nearClipPlane, cam.farClipPlane);
 		Matrix4x4 projectionMatrix = default;
 		for (int i = 0; i < 16; i++)
 		{
@@ -580,7 +578,7 @@ internal class VRRig
 		Camera camera = ((eye == 0) ? leftOverlay : rightOverlay);
 		if (camera != null && camera.enabled)
 		{
-			Native.GetProjectionMatrix(eye, proj, camera.nearClipPlane, camera.farClipPlane);
+			XR.GetProjectionMatrix(eye, proj, camera.nearClipPlane, camera.farClipPlane);
 			Matrix4x4 projectionMatrix2 = default;
 			for (int j = 0; j < 16; j++)
 			{
@@ -791,8 +789,7 @@ internal class VRRig
 			}
 			PerfDiag.Named("submit: texture pointers", tq);
 			tq = PerfDiag.Now;
-			Native.QueueFrame(lp, rp);
-			GL.IssuePluginEvent(Native.GetRenderEventFunc(), 1);
+			XR.Submit(lp, rp);
 			PerfDiag.Named("submit: QueueFrame + plugin event", tq);
 		}
 		catch (System.Exception ex)
@@ -816,15 +813,15 @@ internal class VRRig
 
 	private void UpdatePoses()
 	{
-		// the bridge's GetLastPredictedDisplayTime is in whole milliseconds (it converts it back for its pose lookups);
-		// FrameSync records the exact XrTime from xrWaitFrame
-		Native.ComputePredictedTime();
-		long lastPredictedDisplayTime = Native.GetLastPredictedDisplayTime();
+		// the original bridge's display time is in whole milliseconds (it converts it back for its pose lookups);
+		// FrameSync records the exact XrTime from xrWaitFrame. The own bridge uses the exact XrTime throughout.
+		XR.WaitFrame();
+		long lastPredictedDisplayTime = XR.DisplayTime;
 		TrackingValid = lastPredictedDisplayTime > 0;
 		if (TrackingValid)
 		{
-			Native.GetEyePose(0, p3, q4, lastPredictedDisplayTime);
-			Native.GetEyePose(1, p3b, q4b, lastPredictedDisplayTime);
+			XR.GetEyePose(0, p3, q4, lastPredictedDisplayTime);
+			XR.GetEyePose(1, p3b, q4b, lastPredictedDisplayTime);
 			FrameSync.Record(FrameSync.WaitTime, p3, q4, p3b, q4b);
 			LeftEye.transform.localPosition = ToPos(p3);
 			LeftEye.transform.localRotation = ToRot(q4);
@@ -832,10 +829,10 @@ internal class VRRig
 			RightEye.transform.localRotation = ToRot(q4b);
 			Head.localPosition = (LeftEye.transform.localPosition + RightEye.transform.localPosition) * 0.5f;
 			Head.localRotation = Quaternion.Slerp(LeftEye.transform.localRotation, RightEye.transform.localRotation, 0.5f);
-			Native.GetHandPose(0, p3, q4, lastPredictedDisplayTime);
+			XR.GetHandPose(0, p3, q4, lastPredictedDisplayTime);
 			LeftHand.localPosition = ToPos(p3);
 			LeftHand.localRotation = ToRot(q4);
-			Native.GetHandPose(1, p3, q4, lastPredictedDisplayTime);
+			XR.GetHandPose(1, p3, q4, lastPredictedDisplayTime);
 			RightHand.localPosition = ToPos(p3);
 			RightHand.localRotation = ToRot(q4);
 		}

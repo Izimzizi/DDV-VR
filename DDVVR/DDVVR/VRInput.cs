@@ -262,20 +262,20 @@ internal static class VRInput
 	{
 		int mainIndex = MainIndex;
 		int offIndex = OffIndex;
-		Native.GetThumbstickAxis(mainIndex, out var x, out var y);
+		XR.Stick(mainIndex, out var x, out var y);
 		MainStick = Dead(new Vector2(x, y));
-		Native.GetThumbstickAxis(offIndex, out x, out y);
+		XR.Stick(offIndex, out x, out y);
 		OffStick = Dead(new Vector2(x, y));
-		SetAnalog(VRControl.MainTrigger, Native.GetTriggerValue(mainIndex));
-		SetAnalog(VRControl.MainGrip, Native.GetGripValue(mainIndex));
-		SetAnalog(VRControl.OffTrigger, Native.GetTriggerValue(offIndex));
-		SetAnalog(VRControl.OffGrip, Native.GetGripValue(offIndex));
-		SetDigital(VRControl.MainPrimary, Native.GetPrimaryButton(mainIndex));
-		SetDigital(VRControl.MainSecondary, Native.GetSecondaryButton(mainIndex));
-		SetDigital(VRControl.MainStickClick, Native.GetThumbstickClick(mainIndex));
-		SetDigital(VRControl.OffPrimary, Native.GetPrimaryButton(offIndex));
-		SetDigital(VRControl.OffSecondary, Native.GetSecondaryButton(offIndex));
-		SetDigital(VRControl.OffStickClick, Native.GetThumbstickClick(offIndex));
+		SetAnalog(VRControl.MainTrigger, XR.Trigger(mainIndex));
+		SetAnalog(VRControl.MainGrip, XR.Grip(mainIndex));
+		SetAnalog(VRControl.OffTrigger, XR.Trigger(offIndex));
+		SetAnalog(VRControl.OffGrip, XR.Grip(offIndex));
+		SetDigital(VRControl.MainPrimary, XR.Primary(mainIndex));
+		SetDigital(VRControl.MainSecondary, XR.Secondary(mainIndex));
+		SetDigital(VRControl.MainStickClick, XR.StickClick(mainIndex));
+		SetDigital(VRControl.OffPrimary, XR.Primary(offIndex));
+		SetDigital(VRControl.OffSecondary, XR.Secondary(offIndex));
+		SetDigital(VRControl.OffStickClick, XR.StickClick(offIndex));
 		if (OpenXRExtra.Active && OpenXRExtra.FrameActive)
 		{
 			// Steam Frame: A/B/X/Y all sit on the right controller. X/Y act as the mod's "left X/Y" (OffPrimary/OffSecondary).
@@ -736,7 +736,7 @@ internal static class VRInput
 		}
 		try
 		{
-			Native.SendHapticPulse(mainHand ? MainIndex : OffIndex, amplitude, seconds);
+			XR.Haptic(mainHand ? MainIndex : OffIndex, amplitude, seconds);
 		}
 		catch
 		{

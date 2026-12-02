@@ -62,3 +62,10 @@ Official repository: https://github.com/nefarius/ViGEmBus
 If this VR mod uses and/or redistributes NewtonSoft.Json dlls, they are under MIT license.
 License is available in Licenses folder as LICENSE-Newtonsoft.Json.txt.
 Official repository: https://github.com/JamesNK/Newtonsoft.Json
+
+6. OpenXR loader (openxr_loader.dll)
+
+The mod's own OpenXR bridge ([OpenXR] Bridge = Own) uses and redistributes the Khronos OpenXR loader, which is
+licensed under the Apache License 2.0. Copyright (c) The Khronos Group Inc. and contributors.
+This license is available in Licenses folder as LICENSE-OpenXR-loader.txt.
+Official repository: https://github.com/KhronosGroup/OpenXR-SDK-Source

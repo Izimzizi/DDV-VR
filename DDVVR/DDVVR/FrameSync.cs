@@ -7,6 +7,8 @@ namespace DDVVR;
 
 // Frame / pose matching for the native bridge ([Camera] SubmitMatchingPose).
 //
+// Only for the original (closed) bridge; the own bridge (OwnXR) submits the drawn values itself.
+//
 // The main thread asks the runtime for the next frame (xrWaitFrame, in Native.ComputePredictedTime) and places the
 // eye cameras for that frame's predicted display time. Unity's render thread draws the frame later and the bridge
 // submits it there (xrBeginFrame / xrEndFrame), while the main thread may already have asked for the frame after.
@@ -90,7 +92,7 @@ internal static class FrameSync
 	// Main thread, VRRig.EndOfFrame, right before the frame is handed to the render thread.
 	public static void Queued()
 	{
-		if (!haveCurrent)
+		if (!haveCurrent || XR.Own)
 		{
 			return;
 		}
@@ -225,7 +227,7 @@ internal static class FrameSync
 	public static void Report()
 	{
 		float now = UnityEngine.Time.realtimeSinceStartup;
-		if (!PerfDiag.On || now < nextLog || (frames == 0 && queueEmpty == 0 && stale == 0 && enqueued == 0))
+		if (XR.Own || !PerfDiag.On || now < nextLog || (frames == 0 && queueEmpty == 0 && stale == 0 && enqueued == 0))
 		{
 			return;
 		}

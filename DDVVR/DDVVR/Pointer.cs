@@ -72,7 +72,7 @@ internal static class Pointer
 			{
 				if (Plugin.Haptics.Value)
 				{
-					Native.SendHapticPulse(VRInput.MainIndex, 0.6f, 0.08f);
+					XR.Haptic(VRInput.MainIndex, 0.6f, 0.08f);
 				}
 			}
 			catch
@@ -284,7 +284,7 @@ internal static class Pointer
 				{
 					if (Plugin.Haptics.Value)
 					{
-						Native.SendHapticPulse(VRInput.MainIndex, 0.4f, 0.05f);
+						XR.Haptic(VRInput.MainIndex, 0.4f, 0.05f);
 					}
 					return;
 				}
