@@ -1,0 +1,163 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using HarmonyLib;
+using Il2CppInterop.Runtime;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace DDVVR;
+
+// Diagnostic for "the eyes don't match" (grass in one eye only, sky / fog gradient different per eye). The game
+// draws grass, fog and sky in its own render passes (DDV.GraphicsPipeline: GrassRenderFeature, WeatherRenderFeature)
+// that are set up from a camera. Every 10 s one frame is sampled: which cameras render, in what order, and for each
+// VR eye which camera the grass culling planes and the fog / sky set-up belong to. Temporary: remove once fixed.
+internal static class EyeDiag
+{
+	private static int sampleFrame = -1;
+
+	private static float nextSample = 20f;
+
+	private static int samples;
+
+	private static readonly StringBuilder line = new StringBuilder();
+
+	private static string fogCam = "-";
+
+	private static int fogCalls;
+
+	private static Il2CppSystem.Action<ScriptableRenderContext, Camera> endCam;
+
+	public static void Install(Harmony h)
+	{
+		try
+		{
+			endCam = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<ScriptableRenderContext, Camera>>((Action<ScriptableRenderContext, Camera>)((ScriptableRenderContext ctx, Camera cam) =>
+			{
+				OnEndCamera(cam);
+			}));
+			Il2CppSystem.Action<ScriptableRenderContext, Camera> cur = RenderPipelineManager.endCameraRendering;
+			RenderPipelineManager.endCameraRendering = (cur == null) ? endCam : Il2CppSystem.Delegate.Combine(cur, endCam).Cast<Il2CppSystem.Action<ScriptableRenderContext, Camera>>();
+			h.Patch(AccessTools.Method(typeof(Mdl.Graphic.SkyFogOccluder), "UpdateCullParams"), prefix: new HarmonyMethod(typeof(EyeDiag), nameof(FogCullPre)));
+			Plugin.L.LogInfo("Eye diagnostic on: a sample every 10 s (lines start with 'Eyes:')");
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("Eye diagnostic not installed: " + ex.Message);
+		}
+	}
+
+	private static void FogCullPre(Camera camera)
+	{
+		if (Time.frameCount == sampleFrame)
+		{
+			fogCalls++;
+			fogCam = camera != null ? camera.name : "null";
+		}
+	}
+
+	public static void Tick()
+	{
+		if (samples >= 30 || !VRRig.Ready || Time.unscaledTime < nextSample)
+		{
+			return;
+		}
+		nextSample = Time.unscaledTime + 10f;
+		sampleFrame = Time.frameCount + 1;
+		samples++;
+		line.Clear();
+		fogCalls = 0;
+		fogCam = "-";
+		try
+		{
+			line.Append("Eyes: sample ").Append(samples).Append(", fog pass drawFog ").Append(Mdl.Graphic.FogPass.drawFog).Append(", scene fog ").Append(RenderSettings.fog);
+		}
+		catch (Exception ex)
+		{
+			line.Append("Eyes: sample ").Append(samples).Append(" (").Append(ex.Message).Append(')');
+		}
+	}
+
+	private static void OnEndCamera(Camera cam)
+	{
+		if (cam == null)
+		{
+			return;
+		}
+		int f = Time.frameCount;
+		if (f == sampleFrame + 1 && line.Length > 0)
+		{
+			Plugin.L.LogInfo(line.ToString());
+			line.Clear();
+			return;
+		}
+		if (f != sampleFrame)
+		{
+			return;
+		}
+		try
+		{
+			line.Append("\n  ").Append(cam.name).Append(" (depth ").Append(cam.depth).Append(')');
+			if (!cam.name.StartsWith("VR_"))
+			{
+				return;
+			}
+			line.Append(": fog set up for ").Append(fogCam).Append(" (").Append(fogCalls).Append(" calls so far)");
+			Mdl.Graphic.GrassRenderFeature g = Mdl.Graphic.GrassRenderFeature.instance;
+			Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Plane> planes = g != null ? g.frustrumPlanes : null;
+			if (planes == null || planes.Length < 6)
+			{
+				line.Append(", grass planes none");
+				return;
+			}
+			line.Append(", grass culled with ").Append(BestMatch(planes));
+		}
+		catch (Exception ex)
+		{
+			line.Append(" (").Append(ex.Message).Append(')');
+		}
+	}
+
+	// which camera's view the planes are
+	private static string BestMatch(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Plane> planes)
+	{
+		List<Camera> cams = new List<Camera>();
+		VRRig rig = VRRig.I;
+		if (rig != null)
+		{
+			cams.Add(rig.LeftEye);
+			cams.Add(rig.RightEye);
+		}
+		if (Game.MainCam != null)
+		{
+			cams.Add(Game.MainCam);
+		}
+		if (Camera.main != null)
+		{
+			cams.Add(Camera.main);
+		}
+		string best = "none";
+		float bestErr = float.MaxValue;
+		StringBuilder all = new StringBuilder();
+		foreach (Camera c in cams)
+		{
+			if (c == null)
+			{
+				continue;
+			}
+			Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Plane> p = GeometryUtility.CalculateFrustumPlanes(c);
+			float err = 0f;
+			for (int i = 0; i < 6; i++)
+			{
+				err += (p[i].normal - planes[i].normal).magnitude + Mathf.Abs(p[i].distance - planes[i].distance) * 0.1f;
+			}
+			all.Append(' ').Append(c.name).Append('=').Append(err.ToString("0.000"));
+			if (err < bestErr)
+			{
+				bestErr = err;
+				best = c.name;
+			}
+		}
+		return best + " [" + all.ToString().Trim() + "]";
+	}
+}

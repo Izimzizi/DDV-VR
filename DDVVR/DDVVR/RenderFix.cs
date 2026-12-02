@@ -38,6 +38,8 @@ internal static class RenderFix
 
 	private static bool fogSaved;
 
+	private static bool fogWarned;
+
 	private static int fxLogged;
 
 	private static readonly System.Collections.Generic.Dictionary<IntPtr, ShadowOrig> shadowOrig = new System.Collections.Generic.Dictionary<IntPtr, ShadowOrig>();
@@ -191,6 +193,24 @@ internal static class RenderFix
 		}
 		catch
 		{
+		}
+		// the game's own fog / haze is its weather render pass (Unity's scene fog is not used): its static switch
+		try
+		{
+			bool draw = !Plugin.NoFog.Value;
+			if (Mdl.Graphic.FogPass.drawFog != draw)
+			{
+				Mdl.Graphic.FogPass.drawFog = draw;
+				Plugin.L.LogInfo("Weather fog / haze " + (draw ? "on" : "off"));
+			}
+		}
+		catch (Exception ex)
+		{
+			if (!fogWarned)
+			{
+				fogWarned = true;
+				Plugin.L.LogWarning("Weather fog switch: " + ex.Message);
+			}
 		}
 	}
 
