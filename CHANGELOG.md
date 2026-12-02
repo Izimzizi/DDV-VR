@@ -109,6 +109,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   Unity's render thread (`[Camera] FastFrameHandover`, on by default), which made busy scenes jump between about 1
   and 11 ms. The tool check, the feet search and the world prompts no longer search the whole scene or the whole
   character every second.
+- With the flat game camera Off or Lite, the eyes could stay without post-processing (it was read from the flat
+  camera once, e.g. on the title screen) and the Post processing switch did nothing. The eyes now follow the
+  game's own post-processing setting.
 - With `SkipIntros` on, the game could crash at the start menu. (#9, #12)
 - `[Camera] NoFog` now switches the game's fog / haze off for good; before, it came back and flickered. (#14)
 ## [0.2.0] - 2026-11-30

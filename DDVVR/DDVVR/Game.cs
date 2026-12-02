@@ -961,6 +961,16 @@ internal static class Game
 		catch
 		{
 		}
+		// The game's own post-processing setting (from its graphics preset). The flat camera's state is not usable
+		// once the flat camera is switched off or lite: it is saved once, and that can happen on the title screen,
+		// where the game has post-processing off, so the eyes stayed without it and the switch did nothing.
+		try
+		{
+			flag = global::GraphicSettings.EnablePostProcess;
+		}
+		catch
+		{
+		}
 		Camera[] array = new Camera[2] { i.LeftEye, i.RightEye };
 		foreach (Camera camera in array)
 		{
