@@ -111,6 +111,16 @@ internal static class EyeDiag
 				return;
 			}
 			line.Append(", grass culled with ").Append(BestMatch(planes));
+			// how far each grass culling side is turned from this eye's real view (left, right, bottom, top), and
+			// the camera's field of view / aspect
+			Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Plane> own = GeometryUtility.CalculateFrustumPlanes(cam);
+			line.Append(", sides off by");
+			for (int i = 0; i < 4; i++)
+			{
+				line.Append(' ').Append(Vector3.Angle(own[i].normal, planes[i].normal).ToString("0.0"));
+			}
+			line.Append(" deg, far ").Append(planes[5].distance.ToString("0")).Append(" vs ").Append(own[5].distance.ToString("0"));
+			line.Append(", fov ").Append(cam.fieldOfView.ToString("0.0")).Append(" aspect ").Append(cam.aspect.ToString("0.00"));
 		}
 		catch (Exception ex)
 		{
