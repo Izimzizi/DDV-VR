@@ -140,6 +140,9 @@ internal static class SettingsMenu
 		Bool("No fog / haze", Plugin.NoFog);
 		Bool("Match shadows in both eyes", Plugin.MatchEyeShadows);
 		Bool("Match grass / sky / fog / detail in both eyes", Plugin.MatchEyeEffects);
+		Num("  grass distance (x game)", Plugin.GrassDistance, 0.25f, 0.5f, 4f);
+		Num("  grass beyond view edges (m)", Plugin.GrassEdgeMargin, 0.5f, 0f, 10f);
+		Bool("  sky / fog noise", Plugin.SkyNoise);
 		// the game's own render passes, each on / off (to find one that looks different in each eye)
 		HashSet<string> passNames = new HashSet<string>();
 		foreach (UnityEngine.Rendering.Universal.ScriptableRendererFeature f in RenderFix.Features)
@@ -169,7 +172,7 @@ internal static class SettingsMenu
 				}
 			});
 		}
-		Choice("Flat game camera (Lite = fish bubbles, cheap)", Plugin.FlatCameraMode);
+		Choice("Flat game camera (Full = slower, not seen in VR)", Plugin.FlatCameraMode);
 		Head("Screen (HUD / menus)");
 		Choice("Screen position", Plugin.UIFollowMode);
 		Num("Screen distance", Plugin.UIDistance, 0.1f, 0.5f, 4f);

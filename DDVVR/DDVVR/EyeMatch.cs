@@ -49,11 +49,140 @@ internal static class EyeMatch
 		}
 		try
 		{
-			h.Patch(AccessTools.Method(typeof(UnityEngine.Rendering.Universal.UniversalRenderer), "SetupCullingParameters"), postfix: new HarmonyMethod(typeof(EyeMatch), nameof(CullPost)));
+			h.Patch(AccessTools.Method(typeof(Mdl.Graphic.GrassRenderFeature.GrassPass), "RecordRenderGraph"), prefix: new HarmonyMethod(typeof(EyeMatch), nameof(GrassPre)));
 		}
 		catch (Exception ex)
 		{
-			Plugin.L.LogWarning("Eye detail matching not installed: " + ex.Message);
+			Plugin.L.LogWarning("Grass culling not installed: " + ex.Message);
+		}
+		// (not UniversalRenderer.SetupCullingParameters: its CameraData argument does not survive a Harmony patch -
+		// every camera's culling failed)
+		foreach (System.Reflection.MethodInfo m in typeof(Camera).GetMethods())
+		{
+			if (m.Name != "TryGetCullingParameters")
+			{
+				continue;
+			}
+			try
+			{
+				h.Patch(m, postfix: new HarmonyMethod(typeof(EyeMatch), nameof(CullPost)));
+			}
+			catch (Exception ex)
+			{
+				Plugin.L.LogWarning("Eye detail matching not installed: " + ex.Message);
+			}
+		}
+	}
+
+	// ---------- grass: drawn past the edges of each eye's view, and further out ----------
+	// The grass pass culls its blades with the drawing eye's view (GrassRenderFeature.frustrumPlanes, worked out
+	// for each camera just before the pass): a blade whose root is just outside one eye's view pops in and out
+	// there, differently in each eye. For the VR eyes the sides are moved out by [Camera] GrassEdgeMargin and the
+	// far end by GrassDistance (the game's own grass distance is scaled the same).
+	private static int grassFrame = -1;
+
+	private static IntPtr grassCam;
+
+	private static float grassDistOrig = -1f;
+
+	private static int grassLogged;
+
+	private static void GrassPre()
+	{
+		try
+		{
+			Mdl.Graphic.GrassRenderFeature g = Mdl.Graphic.GrassRenderFeature.instance;
+			if (g == null)
+			{
+				return;
+			}
+			Mdl.Graphic.GrassSettings s = g.settings;
+			if (s != null)
+			{
+				if (grassDistOrig < 0f)
+				{
+					grassDistOrig = s.maxGrassDistance;
+				}
+				float want = grassDistOrig * Mathf.Clamp(Plugin.GrassDistance.Value, 0.25f, 8f);
+				if (Mathf.Abs(s.maxGrassDistance - want) > 0.01f)
+				{
+					s.maxGrassDistance = want;
+					Plugin.L.LogInfo("Grass drawn to " + want.ToString("0") + " m (the game's " + grassDistOrig.ToString("0") + " m x " + Plugin.GrassDistance.Value.ToString("0.##") + ")");
+				}
+			}
+			if (current == null || (!IsEye(current, left: true) && !IsEye(current, left: false)))
+			{
+				return;
+			}
+			// once per eye per frame (the planes are worked out again for each camera)
+			if (grassFrame == Time.frameCount && grassCam == current.Pointer)
+			{
+				return;
+			}
+			grassFrame = Time.frameCount;
+			grassCam = current.Pointer;
+			Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Plane> planes = g.frustrumPlanes;
+			if (planes == null || planes.Length < 6)
+			{
+				return;
+			}
+			float margin = Mathf.Max(0f, Plugin.GrassEdgeMargin.Value);
+			for (int i = 0; i < 4; i++)
+			{
+				Plane p = planes[i];
+				p.distance += margin;
+				planes[i] = p;
+			}
+			float mult = Mathf.Clamp(Plugin.GrassDistance.Value, 0.25f, 8f);
+			Plane far = planes[5];
+			float farDist = Vector3.Dot(far.normal, current.transform.position) + far.distance;
+			if (farDist > 0f)
+			{
+				far.distance += (mult - 1f) * farDist;
+				planes[5] = far;
+			}
+			if (grassLogged++ < 2)
+			{
+				Plugin.L.LogInfo("Grass for " + current.name + ": culled " + margin.ToString("0.#") + " m past the view edges, out to " + (farDist * mult).ToString("0") + " m");
+			}
+		}
+		catch (Exception ex)
+		{
+			if (grassLogged++ < 2)
+			{
+				Plugin.L.LogWarning("Grass culling: " + ex.Message);
+			}
+		}
+	}
+
+	// ---------- the weather pass's sky / fog noise ----------
+	private static float noiseOrig = -1f;
+
+	private static void ApplySkyNoise()
+	{
+		try
+		{
+			foreach (UnityEngine.Rendering.Universal.ScriptableRendererFeature f in RenderFix.Features)
+			{
+				Mdl.Graphic.WeatherRenderFeature w = (f != null && !f.WasCollected) ? f.TryCast<Mdl.Graphic.WeatherRenderFeature>() : null;
+				if (w == null || w.settings == null)
+				{
+					continue;
+				}
+				if (noiseOrig < 0f)
+				{
+					noiseOrig = w.settings.noiseTiling;
+				}
+				float want = Plugin.SkyNoise.Value ? noiseOrig : 0f;
+				if (w.settings.noiseTiling != want)
+				{
+					w.settings.noiseTiling = want;
+					Plugin.L.LogInfo("Sky / fog noise " + (Plugin.SkyNoise.Value ? "on" : "off") + " (tiling " + want + ")");
+				}
+			}
+		}
+		catch
+		{
 		}
 	}
 
@@ -118,6 +247,7 @@ internal static class EyeMatch
 		{
 			if (IsEye(cam, left: true))
 			{
+				ApplySkyNoise();
 				leftState = UnityEngine.Random.state;
 				leftFrame = Time.frameCount;
 			}

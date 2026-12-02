@@ -226,6 +226,12 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> MatchEyeEffects;
 
+	internal static ConfigEntry<float> GrassDistance;
+
+	internal static ConfigEntry<float> GrassEdgeMargin;
+
+	internal static ConfigEntry<bool> SkyNoise;
+
 	internal static ConfigEntry<bool> HandWheels;
 
 	internal static ConfigEntry<float> HandWheelScale;
@@ -460,7 +466,7 @@ public class Plugin : BasePlugin
 		AnchorSmoothing = Config.Bind("Camera", "AnchorSmoothing", 0f, "Smooths out bumps of the view position (e.g. 15). 0 = off.");
 		NearClip = Config.Bind("Camera", "NearClip", 0.03f, "Near clip plane of the VR eyes (metres).");
 		MinFarClip = Config.Bind("Camera", "MinFarClip", 300f, "Minimum draw distance for the VR eyes.");
-		FlatCameraMode = Config.Bind("Camera", "FlatCameraMode", "Full", new ConfigDescription("The game's own (flat) camera: Off = does not draw (fastest, but the fish bubbles in the water are missing), Lite = draws only water / effects so the game updates its fish bubbles (cheap), Full = draws everything like the flat game (slowest).", new AcceptableValueList<string>("Off", "Lite", "Full")));
+		FlatCameraMode = Config.Bind("Camera", "FlatCameraMode", "Full", new ConfigDescription("The game's own (flat) camera, which the headset does not need (the desktop window shows the headset's view either way): Off = draws nothing (fastest), Lite = draws only water / effects (cheap), Full = draws the whole scene again (slowest, nothing to see for it).", new AcceptableValueList<string>("Off", "Lite", "Full")));
 		DisableFlatCameraRendering = Config.Bind("Camera", "DisableFlatCameraRendering", defaultValue: true, "Stop the flat-screen game camera drawing the scene (big frame-rate win).");
 		MoveAudioListenerToHead = Config.Bind("Camera", "MoveAudioListenerToHead", defaultValue: false, "Hear the game from your headset position (false = from the game's own listener).");
 		PostProcessing = Config.Bind("Camera", "PostProcessing", defaultValue: true, "Render the game's post-processing (colour grading, bloom...) in the headset.");
@@ -486,6 +492,9 @@ public class Plugin : BasePlugin
 		SwapXBFirstPerson = Config.Bind("Controls", "SwapXBFirstPerson", defaultValue: true, "First person: X and B swap places (B = use tool, X = the B actions). Menus are not affected.");
 		MatchEyeShadows = Config.Bind("Camera", "MatchEyeShadows", defaultValue: true, "Steadier shadows that look the same in both eyes (sharper shadow map, stable shadow fitting).");
 		MatchEyeEffects = Config.Bind("Camera", "MatchEyeEffects", defaultValue: true, "The game's grass, sky / fog, model detail and fades look the same in both eyes (the right eye reuses the left eye's random numbers and sky / fog set-up; both eyes choose detail from between the eyes).");
+		GrassDistance = Config.Bind("Camera", "GrassDistance", 1.5f, "How far the game's grass is drawn, times the game's own distance: further pushes the grass popping in / out at its edge away from you.");
+		GrassEdgeMargin = Config.Bind("Camera", "GrassEdgeMargin", 2f, "Grass is drawn this many metres beyond the edges of each eye's view, so blades don't pop in and out at the edges (differently in each eye). 0 = the game's own culling.");
+		SkyNoise = Config.Bind("Camera", "SkyNoise", defaultValue: true, "The weather pass's noise on the sky / fog (off: a smooth sky / fog, in case its patches look different in each eye).");
 		FlashlightInLeftHand = Config.Bind("Aiming", "FlashlightInLeftHand", defaultValue: true, "First person: the character's flashlight shines from your left controller (point it where you want light).");
 		FlashlightPositionOffset = Config.Bind("Aiming", "FlashlightPositionOffset", "0,0,0.05", "Moves the flashlight in your left hand (metres: x right, y up, z forward).");
 		EyeFix = Config.Bind("Camera", "EyeFix", "DummyFirst", "DummyFirst = an extra small camera draws before the eyes (made both eyes match in other games with this render setup). Empty = off. The automatic eye test may change it.");
