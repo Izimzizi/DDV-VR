@@ -216,7 +216,6 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> NoFog;
 
-	internal static ConfigEntry<bool> LampShadows;
 
 	internal static ConfigEntry<bool> VirtualGamepad;
 
@@ -523,7 +522,6 @@ public class Plugin : BasePlugin
 		MenusInFirstPerson = Config.Bind("UI", "MenusInFirstPerson", defaultValue: true, "First person view: stay in first person while a menu (map, quest log, settings, inventory...) is open. Scenes where the game moves its own camera to show something (build mode, wardrobe, conversations) still use the game's camera.");
 		HudOnScreen = Config.Bind("UI", "HudOnScreen", defaultValue: true, "Show the game's HUD and menus on the floating VR screen.");
 		NoDepthOfField = Config.Bind("Camera", "NoDepthOfField", defaultValue: true, "Switch off the game's depth-of-field blur (and motion blur) - blurry backgrounds feel wrong in VR.");
-		LampShadows = Config.Bind("Camera", "LampShadows", defaultValue: true, "Shadows of lamps (street lights and other point / spot lights), as the game has them. Both eyes draw them, so they can cost a lot where many lamps are in view. false = no lamp shadows (the sun's shadows stay).");
 		NoFog = Config.Bind("Camera", "NoFog", defaultValue: true, "Switch off the scene fog / distance haze.");
 		UIPlainRender = Config.Bind("UI", "UIPlainRender", defaultValue: true, "Skip the game's picture effects (painterly / film look, weather) when drawing the VR screen, so it stays see-through.");
 		HandModel = Config.Bind("Hands", "HandModel", "Custom", new ConfigDescription("VR hands: Hand = built-in hand, Custom = your own .obj mesh (CustomHandFile), Box = small blocks, None = invisible. The right hand hides while it holds the weapon (first person).", new AcceptableValueList<string>("Hand", "Custom", "Box", "None")));

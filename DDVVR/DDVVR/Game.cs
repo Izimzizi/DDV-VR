@@ -216,7 +216,7 @@ internal static class Game
 		{ long tq = PerfDiag.Now; Body3P.Apply(FirstPerson && Plugin.HideBodyInFirstPerson.Value); PerfDiag.Named("tick: Body3P", tq); }
 		long t1 = PerfDiag.Now;
 		RenderFix.Tick();
-		Lamps.Tick();
+		QualityDiag.Tick();
 		PerfDiag.Named("tick: RenderFix", t1);
 		PerfDiag.Add(PerfDiag.OtherTicks, t1);
 		{ long t0 = PerfDiag.Now; SettingsMenu.Tick(); PerfDiag.Add(PerfDiag.SettingsMenu, t0); }

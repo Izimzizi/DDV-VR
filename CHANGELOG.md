@@ -55,8 +55,6 @@ becomes that version's section, and the release notes on GitHub are taken from i
   on the sky / fog. All also in the VR settings menu, with switches for the game's render passes for testing. (#14)
 - Diagnostic for developers: `[Diagnostics] PerfLog` (off by default) logs the frame rate, the mod's time per part,
   the OpenXR frame calls and the frame submit check every 10 s.
-- `[Camera] LampShadows` (on by default): lamps' shadows as the game has them; off drops the shadows of street
-  lights and other point / spot lights, which both eyes draw. Also in the VR settings menu (Picture).
 - `[Camera] UnityFrameLimiter` (on by default): Unity's frame limiter at the headset's refresh rate; off leaves the
   pacing to the VR runtime alone. Also in the VR settings menu (Picture), for testing.
 
