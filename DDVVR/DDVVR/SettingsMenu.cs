@@ -248,6 +248,8 @@ internal static class SettingsMenu
 		Bool("Post processing", Plugin.PostProcessing, "The game's colour grading, bloom...");
 		Bool("No depth-of-field blur", Plugin.NoDepthOfField);
 		Bool("No fog / haze", Plugin.NoFog);
+		Bool("Frames sent with their own eye positions", Plugin.SubmitMatchingPose, "Stops the whole view juddering. Off = as the VR bridge sends them (for testing).");
+		Bool("Unity frame limiter", Plugin.UnityFrameLimiter, "Off = only the VR runtime paces the frames. Try off if the view judders.");
 		Choice("Flat game camera", Plugin.FlatCameraMode, "The game's own camera, not seen in VR. Off = fastest, Full = slowest.");
 
 		Page(SecEyes);
@@ -317,7 +319,7 @@ internal static class SettingsMenu
 		{
 			try
 			{
-				foreach (Text item in UnityEngine.Object.FindObjectsOfType<Text>())
+				foreach (Text item in UnityEngine.Object.FindObjectsByType<Text>(FindObjectsSortMode.None))
 				{
 					if (item != null && item.font != null)
 					{

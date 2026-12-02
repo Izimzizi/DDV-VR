@@ -121,7 +121,7 @@ internal static class Game
 		if (Time.unscaledTime > nextFind || (Ply != null && Ply.WasCollected) || (MainCam != null && MainCam.WasCollected))
 		{
 			nextFind = Time.unscaledTime + 1f;
-			Find();
+			{ long tq = PerfDiag.Now; Find(); PerfDiag.Named("tick: Game.Find", tq); }
 		}
 		bool flag = Time.timeScale < 0.01f;
 		bool flag2 = false;
@@ -140,11 +140,13 @@ internal static class Game
 		catch
 		{
 		}
+		long tc = PerfDiag.Now;
 		bool? flag4 = RewiredBridge.CategoryOn("PlayerMovement");
 		bool flag5 = flag4 ?? true;
 		Paused = flag;
 		bool flag6 = MenuCamActive();
 		bool flag7 = RewiredBridge.CategoryOn("FishingMinigame") == true;
+		PerfDiag.Named("tick: Rewired categories + menu cameras", tc);
 		bool flag8 = (flag || !flag2 || !flag3 || (!flag5 && !HandHud.WheelOpen && !flag7)) | flag6;
 		int num = (int)((flag ? 1u : 0u) | (uint)(flag2 ? 2 : 0) | (uint)(flag3 ? 4 : 0)) | ((!flag4.HasValue) ? 8 : (flag5 ? 16 : 0));
 		if (num != lastState)
@@ -173,7 +175,9 @@ internal static class Game
 			VRInput.Haptic(mainHand: true, 0.4f, 0.05f);
 			Plugin.L.LogInfo("View: " + Plugin.ViewMode.Value);
 		}
+		long tcs = PerfDiag.Now;
 		InCutscene = CutsceneOn();
+		PerfDiag.Named("tick: CutsceneOn", tcs);
 		if (MenuFallback.OnStartMenu)
 		{
 			InWorld = false;
@@ -209,29 +213,32 @@ internal static class Game
 			}
 			VRRig.I?.RequestRecenter();
 		}
-		Body3P.Apply(FirstPerson && Plugin.HideBodyInFirstPerson.Value);
+		{ long tq = PerfDiag.Now; Body3P.Apply(FirstPerson && Plugin.HideBodyInFirstPerson.Value); PerfDiag.Named("tick: Body3P", tq); }
+		long t1 = PerfDiag.Now;
 		RenderFix.Tick();
-		SettingsMenu.Tick();
+		PerfDiag.Add(PerfDiag.OtherTicks, t1);
+		{ long t0 = PerfDiag.Now; SettingsMenu.Tick(); PerfDiag.Add(PerfDiag.SettingsMenu, t0); }
+		t1 = PerfDiag.Now;
 		GlyphFix.Tick();
+		PerfDiag.Add(PerfDiag.OtherTicks, t1);
 		if (!VirtualGamepad.Active)
 		{
 			try
 			{
-				EventBridge.Tick();
+				{ long t0 = PerfDiag.Now; EventBridge.Tick(); PerfDiag.Add(PerfDiag.EventBridge, t0); }
 			}
 			catch (Exception ex)
 			{
 				Plugin.L.LogWarning("Input event bridge: " + ex.Message);
 			}
 		}
-		WorldIcons.Tick();
-		HandHud.Tick();
-		HeldItem.Tick();
-		CharacterHands.Tick();
-		ToolSwing.Tick();
-		ToolPour.Tick();
-		BodyFacing.Tick();
-		ToolDiag.Tick();
+		{ long t0 = PerfDiag.Now; WorldIcons.Tick(); PerfDiag.Add(PerfDiag.WorldIcons, t0); }
+		{ long t0 = PerfDiag.Now; HandHud.Tick(); PerfDiag.Add(PerfDiag.HandHud, t0); }
+		{ long t0 = PerfDiag.Now; HeldItem.Tick(); PerfDiag.Add(PerfDiag.HeldItem, t0); }
+		{ long t0 = PerfDiag.Now; CharacterHands.Tick(); PerfDiag.Add(PerfDiag.CharacterHands, t0); }
+		{ long t0 = PerfDiag.Now; ToolSwing.Tick(); ToolPour.Tick(); PerfDiag.Add(PerfDiag.ToolSwing, t0); }
+		{ long t0 = PerfDiag.Now; BodyFacing.Tick(); PerfDiag.Add(PerfDiag.OtherTicks, t0); }
+		{ long t0 = PerfDiag.Now; ToolDiag.Tick(); PerfDiag.Add(PerfDiag.ToolDiag, t0); }
 		if (!diagDone && PlayerT != null && VRRig.Ready)
 		{
 			if (diagAt < 0f)

@@ -38,7 +38,11 @@ public class VRBehaviour(IntPtr ptr) : MonoBehaviour(ptr)
 				{
 					StartLoops();
 				}
+				long t0 = PerfDiag.Now;
 				VRRig.I?.Update();
+				PerfDiag.Add(PerfDiag.Update, t0);
+				PerfDiag.Frame();
+				FrameSync.Report();
 			}
 		}
 		catch (Exception ex)
@@ -51,7 +55,9 @@ public class VRBehaviour(IntPtr ptr) : MonoBehaviour(ptr)
 	{
 		try
 		{
+			long t0 = PerfDiag.Now;
 			VRRig.I?.LateUpdate();
+			PerfDiag.Add(PerfDiag.LateUpdate, t0);
 		}
 		catch (Exception ex)
 		{
@@ -119,8 +125,10 @@ public class VRBehaviour(IntPtr ptr) : MonoBehaviour(ptr)
 			yield return wait;
 			try
 			{
+				long t0 = PerfDiag.Now;
 				VRRig.I?.EndOfFrame();
 				HeldItem.EndOfFrame();
+				PerfDiag.Add(PerfDiag.EndOfFrame, t0);
 			}
 			catch (Exception ex)
 			{

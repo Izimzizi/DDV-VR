@@ -490,7 +490,7 @@ internal static class HandHud
 			if (hud == null || hud.WasCollected)
 			{
 				hud = null;
-				foreach (HudMenu item in UnityEngine.Object.FindObjectsOfType<HudMenu>())
+				foreach (HudMenu item in UnityEngine.Object.FindObjectsByType<HudMenu>(FindObjectsSortMode.None))
 				{
 					if (item != null)
 					{

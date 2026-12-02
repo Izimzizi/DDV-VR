@@ -119,6 +119,51 @@ public static class OpenXRExtra
 	private static readonly AttachFn attachHook = AttachHook;
 	private static readonly SyncFn syncHook = SyncHook;
 	private static readonly PollEventFn pollHook = PollHook;
+
+	// frame calls, timed for PerfDiag
+	[UnmanagedFunctionPointer(CallingConvention.Winapi)]
+	private delegate int FrameCallFn(ulong session, IntPtr info, IntPtr state);
+
+	[UnmanagedFunctionPointer(CallingConvention.Winapi)]
+	private delegate int FrameCall2Fn(ulong session, IntPtr info);
+
+	private static FrameCallFn origWait;
+	private static FrameCall2Fn origBegin;
+	private static FrameCall2Fn origEnd;
+	private static readonly FrameCallFn waitHook = WaitHook;
+	private static readonly FrameCall2Fn beginHook = BeginHook;
+	private static readonly FrameCall2Fn endHook = EndHook;
+
+	private static int WaitHook(ulong session, IntPtr info, IntPtr state)
+	{
+		long t0 = PerfDiag.Now;
+		int r = origWait(session, info, state);
+		PerfDiag.Add(PerfDiag.XrWait, t0);
+		if (r >= 0 && state != IntPtr.Zero)
+		{
+			// XrFrameState: type, next, predictedDisplayTime, predictedDisplayPeriod (ns), shouldRender
+			PerfDiag.XrPeriod(Marshal.ReadInt64(state, 24));
+			FrameSync.OnWait(Marshal.ReadInt64(state, 16));
+		}
+		return r;
+	}
+
+	private static int BeginHook(ulong session, IntPtr info)
+	{
+		long t0 = PerfDiag.Now;
+		int r = origBegin(session, info);
+		PerfDiag.Add(PerfDiag.XrBegin, t0);
+		return r;
+	}
+
+	private static int EndHook(ulong session, IntPtr info)
+	{
+		long t0 = PerfDiag.Now;
+		FrameSync.OnEndFrame(info);
+		int r = origEnd(session, info);
+		PerfDiag.Add(PerfDiag.XrEnd, t0);
+		return r;
+	}
 	private static PollEventFn origPoll;
 
 	// set when the runtime reports XR_TYPE_EVENT_DATA_INTERACTION_PROFILE_CHANGED (controllers detected or
@@ -326,6 +371,18 @@ public static class OpenXRExtra
 				case "xrPollEvent":
 					origPoll ??= Marshal.GetDelegateForFunctionPointer<PollEventFn>(fn);
 					Marshal.WriteIntPtr(function, Marshal.GetFunctionPointerForDelegate(pollHook));
+					break;
+				case "xrWaitFrame":
+					origWait ??= Marshal.GetDelegateForFunctionPointer<FrameCallFn>(fn);
+					Marshal.WriteIntPtr(function, Marshal.GetFunctionPointerForDelegate(waitHook));
+					break;
+				case "xrBeginFrame":
+					origBegin ??= Marshal.GetDelegateForFunctionPointer<FrameCall2Fn>(fn);
+					Marshal.WriteIntPtr(function, Marshal.GetFunctionPointerForDelegate(beginHook));
+					break;
+				case "xrEndFrame":
+					origEnd ??= Marshal.GetDelegateForFunctionPointer<FrameCall2Fn>(fn);
+					Marshal.WriteIntPtr(function, Marshal.GetFunctionPointerForDelegate(endHook));
 					break;
 				case "xrSyncActions":
 					origSync ??= Marshal.GetDelegateForFunctionPointer<SyncFn>(fn);

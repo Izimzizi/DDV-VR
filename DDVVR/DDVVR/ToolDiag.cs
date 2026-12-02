@@ -180,7 +180,7 @@ internal static class ToolDiag
 			if (tools == null || now > nextFind)
 			{
 				nextFind = now + 1f;
-				tools = UnityEngine.Object.FindObjectsOfType<Tool>();
+				tools = UnityEngine.Object.FindObjectsByType<Tool>(FindObjectsSortMode.None);
 				minigame = UnityEngine.Object.FindObjectOfType<FishingMiniGame>();
 			}
 			string active = WatchTools(now);

@@ -66,6 +66,10 @@ internal class VRRig
 
 	private int targetFps;
 
+	// [Camera] UnityFrameLimiter: Unity's limiter at the headset rate (as before), or none so that only the OpenXR
+	// runtime (xrWaitFrame) paces the frames.
+	private int WantedFrameRate => Plugin.UnityFrameLimiter.Value ? targetFps : -1;
+
 	private UnityAction beforeRender;
 
 	private bool hooked;
@@ -302,7 +306,7 @@ internal class VRRig
 			{
 				targetFps = Mathf.RoundToInt(displayRefreshRate);
 				QualitySettings.vSyncCount = 0;
-				Application.targetFrameRate = targetFps;
+				Application.targetFrameRate = WantedFrameRate;
 				Plugin.L.LogInfo("Headset refresh rate " + displayRefreshRate + " Hz");
 			}
 		}
@@ -590,23 +594,23 @@ internal class VRRig
 		{
 			Holder.localScale = new Vector3(num, num, num);
 		}
-		Game.Tick();
+		{ long t0 = PerfDiag.Now; Game.Tick(); PerfDiag.Add(PerfDiag.GameTick, t0); }
 		VRInput.EnsureFrame();
-		RewiredBridge.Tick();
+		{ long t0 = PerfDiag.Now; RewiredBridge.Tick(); PerfDiag.Add(PerfDiag.RewiredBridge, t0); }
 		if (Ready)
 		{
 			VirtualGamepad.Start();
 			VirtualGamepad.Tick();
-			MenuFallback.Tick();
+			{ long t0 = PerfDiag.Now; MenuFallback.Tick(); PerfDiag.Add(PerfDiag.MenuFallback, t0); }
 		}
-		UIPanel.Tick();
+		{ long t0 = PerfDiag.Now; UIPanel.Tick(); PerfDiag.Add(PerfDiag.UIPanelTick, t0); }
 		HandleTurning();
 		// both stick clicks: SettingsMenu (click = menu, hold = re-centre)
 		EnsureEyes();
 		if (headListener != null && Ready && Time.unscaledTime > nextListenerScan)
 		{
 			nextListenerScan = Time.unscaledTime + 0.5f;
-			foreach (AudioListener item in UnityEngine.Object.FindObjectsOfType<AudioListener>())
+			foreach (AudioListener item in UnityEngine.Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None))
 			{
 				if (item.Pointer != headListener.Pointer && item.enabled)
 				{
@@ -618,9 +622,10 @@ internal class VRRig
 		if (Ready && targetFps > 0 && Time.unscaledTime > nextFpsCheck)
 		{
 			nextFpsCheck = Time.unscaledTime + 2f;
-			if (Application.targetFrameRate != targetFps)
+			if (Application.targetFrameRate != WantedFrameRate)
 			{
-				Application.targetFrameRate = targetFps;
+				Application.targetFrameRate = WantedFrameRate;
+				Plugin.L.LogInfo("Frame limiter: " + (Plugin.UnityFrameLimiter.Value ? ("Unity, " + targetFps + " fps") : "off (the VR runtime paces the frames)"));
 			}
 			if (QualitySettings.vSyncCount != 0)
 			{
@@ -693,18 +698,31 @@ internal class VRRig
 			return;
 		}
 		lastPoseFrame = Time.frameCount;
+		long tPose = PerfDiag.Now;
 		try
 		{
-			Game.BeforeRender();
+			{ long tq = PerfDiag.Now; Game.BeforeRender(); PerfDiag.Named("pose: Game.BeforeRender", tq); }
 			if (!Ready)
 			{
 				return;
 			}
-			UpdatePoses();
-			Game.ApplyAim(this);
+			{ long tq = PerfDiag.Now; UpdatePoses(); PerfDiag.Named("pose: UpdatePoses (incl. xrWaitFrame)", tq); }
+			{ long tq = PerfDiag.Now; Game.ApplyAim(this); PerfDiag.Named("pose: ApplyAim", tq); }
 			try
 			{
-				OnPoseUpdated?.Invoke();
+				if (PerfDiag.On && OnPoseUpdated != null)
+				{
+					foreach (System.Delegate d in OnPoseUpdated.GetInvocationList())
+					{
+						long tq = PerfDiag.Now;
+						((System.Action)d)();
+						PerfDiag.Named("pose: " + d.Method.DeclaringType?.Name + "." + d.Method.Name, tq);
+					}
+				}
+				else
+				{
+					OnPoseUpdated?.Invoke();
+				}
 			}
 			catch (System.Exception ex)
 			{
@@ -712,7 +730,7 @@ internal class VRRig
 			}
 			try
 			{
-				Pointer.Update();
+				{ long tq = PerfDiag.Now; Pointer.Update(); PerfDiag.Named("pose: Pointer", tq); }
 			}
 			catch (System.Exception ex2)
 			{
@@ -720,7 +738,7 @@ internal class VRRig
 			}
 			try
 			{
-				Laser.UpdateLaser();
+				{ long tq = PerfDiag.Now; Laser.UpdateLaser(); PerfDiag.Named("pose: Laser", tq); }
 			}
 			catch (System.Exception ex3)
 			{
@@ -731,6 +749,7 @@ internal class VRRig
 		{
 			Plugin.L.LogError("Before-render update failed: " + ex4);
 		}
+		PerfDiag.Add(PerfDiag.BeforeRender, tPose);
 	}
 
 	public void EndOfFrame()
@@ -743,6 +762,7 @@ internal class VRRig
 		{
 			Graphics.Blit(leftRT, leftOut, new Vector2(1f, -1f), new Vector2(0f, 1f));
 			Graphics.Blit(rightRT, rightOut, new Vector2(1f, -1f), new Vector2(0f, 1f));
+			FrameSync.Queued();
 			Native.QueueFrame(leftOut.GetNativeTexturePtr(), rightOut.GetNativeTexturePtr());
 			GL.IssuePluginEvent(Native.GetRenderEventFunc(), 1);
 		}
@@ -765,6 +785,8 @@ internal class VRRig
 
 	private void UpdatePoses()
 	{
+		// the bridge's GetLastPredictedDisplayTime is in whole milliseconds (it converts it back for its pose lookups);
+		// FrameSync records the exact XrTime from xrWaitFrame
 		Native.ComputePredictedTime();
 		long lastPredictedDisplayTime = Native.GetLastPredictedDisplayTime();
 		TrackingValid = lastPredictedDisplayTime > 0;
@@ -772,6 +794,7 @@ internal class VRRig
 		{
 			Native.GetEyePose(0, p3, q4, lastPredictedDisplayTime);
 			Native.GetEyePose(1, p3b, q4b, lastPredictedDisplayTime);
+			FrameSync.Record(FrameSync.WaitTime, p3, q4, p3b, q4b);
 			LeftEye.transform.localPosition = ToPos(p3);
 			LeftEye.transform.localRotation = ToRot(q4);
 			RightEye.transform.localPosition = ToPos(p3b);

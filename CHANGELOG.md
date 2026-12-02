@@ -53,6 +53,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - `[Camera] GrassDistance` (1.5): how far grass is drawn, times the game's distance. `[Camera] DetailDistance`
   (2): models keep their detailed version further away (LOD bias). `[Camera] SkyNoise` (on): the weather's noise
   on the sky / fog. All also in the VR settings menu, with switches for the game's render passes for testing. (#14)
+- Diagnostic for developers: `[Diagnostics] PerfLog` (off by default) logs the frame rate, the mod's time per part,
+  the OpenXR frame calls and the frame submit check every 10 s.
+- `[Camera] UnityFrameLimiter` (on by default): Unity's frame limiter at the headset's refresh rate; off leaves the
+  pacing to the VR runtime alone. Also in the VR settings menu (Picture), for testing.
 
 - **Title screen room:** before the game world (intros, title / start menu, loading) you stand in a quiet room
   with a starry sky, in front of a big fixed screen with the game's menus. `[UI] MenuTheater` (on by default),
@@ -94,6 +98,12 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - Menus (the title screen, the inventory and others) were cut off or off centre on the VR screen. The game places
   parts of its menus by the window size, and the VR screen was drawn at a different size; it now follows the game
   window (`[UI] MatchGameResolution`, on by default).
+- **The whole view juddered** (jumped about while turning your head) a few seconds after loading, even at full
+  frame rate. The VR bridge often sent a frame to the headset with the next frame's display time and eye
+  positions; each frame now goes out with the ones it was drawn with (`[Camera] SubmitMatchingPose`, on by default,
+  "Frames sent with their own eye positions" in the VR settings menu).
+- Smoother frame times: the character hands' skinning, scene searches and the render-effect scan no longer cost
+  several milliseconds a frame or cause regular spikes.
 - With `SkipIntros` on, the game could crash at the start menu. (#9, #12)
 - `[Camera] NoFog` now switches the game's fog / haze off for good; before, it came back and flickered. (#14)
 ## [0.2.0] - 2026-11-30

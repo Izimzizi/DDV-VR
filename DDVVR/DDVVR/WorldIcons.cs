@@ -170,7 +170,7 @@ internal static class WorldIcons
 		try
 		{
 			gizmos.Clear();
-			foreach (InfoGizmo item in UnityEngine.Object.FindObjectsOfType<InfoGizmo>())
+			foreach (InfoGizmo item in UnityEngine.Object.FindObjectsByType<InfoGizmo>(FindObjectsSortMode.None))
 			{
 				if (item == null)
 				{

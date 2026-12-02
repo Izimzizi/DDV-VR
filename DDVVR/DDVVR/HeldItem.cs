@@ -545,14 +545,15 @@ internal static class HeldItem
 
 	private static void Diag()
 	{
-		if (diagLogs >= 30 || Time.unscaledTime < nextDiag)
+		// developer diagnostic (searches the whole scene): only with [Diagnostics] ToolDiag
+		if (!Plugin.ToolDiag.Value || diagLogs >= 30 || Time.unscaledTime < nextDiag)
 		{
 			return;
 		}
 		nextDiag = Time.unscaledTime + 5f;
 		try
 		{
-			foreach (Tool item in UnityEngine.Object.FindObjectsOfType<Tool>())
+			foreach (Tool item in UnityEngine.Object.FindObjectsByType<Tool>(FindObjectsSortMode.None))
 			{
 				if (item == null || !toolSeen.Add(item.Pointer))
 				{
@@ -573,7 +574,7 @@ internal static class HeldItem
 				}
 			}
 			int num2 = ((VRRig.I != null && VRRig.I.LeftEye != null) ? VRRig.I.LeftEye.cullingMask : (-1));
-			Il2CppArrayBase<FishRipple> il2CppArrayBase = UnityEngine.Object.FindObjectsOfType<FishRipple>();
+			Il2CppArrayBase<FishRipple> il2CppArrayBase = UnityEngine.Object.FindObjectsByType<FishRipple>(FindObjectsSortMode.None);
 			if (il2CppArrayBase == null || il2CppArrayBase.Length <= 0 || diagLogs >= 30)
 			{
 				return;
@@ -602,7 +603,7 @@ internal static class HeldItem
 						stringBuilder.Append(" attentionVFX ").Append(Util.Path(hiddenAttentionVFX.transform)).Append(hiddenAttentionVFX.gameObject.activeInHierarchy ? "" : " (off)");
 					}
 					int num4 = 0;
-					foreach (Renderer item3 in UnityEngine.Object.FindObjectsOfType<Renderer>())
+					foreach (Renderer item3 in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
 					{
 						if (!(item3 == null) && num4 < 8 && !((item3.transform.position - position).sqrMagnitude > 4f) && !(item3.bounds.size.magnitude > 8f))
 						{
@@ -754,7 +755,7 @@ internal static class HeldItem
 		if (Time.unscaledTime > nextCamRew)
 		{
 			nextCamRew = Time.unscaledTime + 1f;
-			Il2CppArrayBase<CameraRelativeRewardPosition> il2CppArrayBase = UnityEngine.Object.FindObjectsOfType<CameraRelativeRewardPosition>();
+			Il2CppArrayBase<CameraRelativeRewardPosition> il2CppArrayBase = UnityEngine.Object.FindObjectsByType<CameraRelativeRewardPosition>(FindObjectsSortMode.None);
 			List<CameraRelativeRewardPosition> list = new List<CameraRelativeRewardPosition>();
 			if (il2CppArrayBase != null)
 			{
@@ -2408,7 +2409,7 @@ internal static class HeldItem
 			nextTools = Time.unscaledTime + 1f;
 			try
 			{
-				tools = UnityEngine.Object.FindObjectsOfType<Tool>();
+				tools = UnityEngine.Object.FindObjectsByType<Tool>(FindObjectsSortMode.None);
 			}
 			catch
 			{
@@ -2587,7 +2588,7 @@ internal static class HeldItem
 			nextTools = Time.unscaledTime + 1f;
 			try
 			{
-				tools = UnityEngine.Object.FindObjectsOfType<Tool>();
+				tools = UnityEngine.Object.FindObjectsByType<Tool>(FindObjectsSortMode.None);
 			}
 			catch
 			{
