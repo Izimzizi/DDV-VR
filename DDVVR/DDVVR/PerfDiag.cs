@@ -218,7 +218,7 @@ internal static class PerfDiag
 			sb.Append(((float)frames / span).ToString("F1")).Append(" fps (target ").Append(Application.targetFrameRate)
 				.Append(", headset period ").Append((xrPeriod / 1e6).ToString("F2")).Append(" ms), slowest frame ")
 				.Append((worstFrame * 1000f).ToString("F0")).Append(" ms, ")
-				.Append(Game.Driving ? "walking" : "menu / other")
+				.Append(MenuTheater.Active ? "title room" : (Game.Driving ? "walking" : "menu / other"))
 				.Append(", managed GC ").Append(System.GC.CollectionCount(0) - gc0).Append('/')
 				.Append(System.GC.CollectionCount(1) - gc1).Append('/').Append(System.GC.CollectionCount(2) - gc2)
 				.Append(", per frame avg / max ms:");

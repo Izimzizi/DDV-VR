@@ -232,7 +232,7 @@ internal static class FrameSync
 		nextLog = now + 10f;
 		if (reports++ < 40)
 		{
-			Plugin.L.LogInfo("Frame submit: " + enqueued + " handed over, " + frames + " matched, bridge sent another display time on " + timeDiffers + ((timeDiffers > 0) ? (" (avg " + (timeDiffSum / timeDiffers / 1e6).ToString("F2") + " ms off)") : "") + ", other eye poses on " + poseDiffers + ", no queued frame " + queueEmpty + ", skipped " + stale + (Enabled ? " - corrected to what was drawn" : " - not corrected (SubmitMatchingPose off)"));
+			Plugin.L.LogInfo("Frame submit: " + enqueued + " handed over, " + frames + " matched, bridge sent another display time on " + timeDiffers + ((timeDiffers > 0) ? (" (avg " + (timeDiffSum / timeDiffers / 1e6).ToString("F2") + " ms off)") : "") + ", other eye poses on " + poseDiffers + ", no queued frame " + queueEmpty + ", skipped " + stale + (Enabled ? " - corrected to what was drawn" : " - not corrected (SubmitMatchingPose off)") + (MenuTheater.Active ? ", title room" : ""));
 		}
 		frames = 0;
 		timeDiffers = 0;
