@@ -312,6 +312,7 @@ internal static class PerfDiag
 				.Append(System.GC.CollectionCount(1) - gc1).Append('/').Append(System.GC.CollectionCount(2) - gc2)
 					.Append(", game (Il2Cpp) GC ").Append(GcCount() / 1000 - il2cppGc0)
 					.Append(", main-thread managed allocations ").Append(((System.GC.GetAllocatedBytesForCurrentThread() - frameAlloc0) / 1024.0 / System.Math.Max(1, frames)).ToString("F1")).Append(" KB/frame")
+					.Append(", ").Append(TextureStreaming.Report())
 					.Append(", frames over 20 ms ").Append(slowFrames).Append(" (").Append(slowFramesGc).Append(" with a GC)")
 				.Append(", per frame avg / max ms:");
 			for (int i = 0; i < Count; i++)

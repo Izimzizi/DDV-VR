@@ -217,6 +217,7 @@ internal static class Game
 		long t1 = PerfDiag.Now;
 		RenderFix.Tick();
 		QualityDiag.Tick();
+		TextureStreaming.Tick();
 		PerfDiag.Named("tick: RenderFix", t1);
 		PerfDiag.Add(PerfDiag.OtherTicks, t1);
 		{ long t0 = PerfDiag.Now; SettingsMenu.Tick(); PerfDiag.Add(PerfDiag.SettingsMenu, t0); }
