@@ -232,6 +232,8 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> SkyNoise;
 
+	internal static ConfigEntry<float> DetailDistance;
+
 	internal static ConfigEntry<bool> HandWheels;
 
 	internal static ConfigEntry<float> HandWheelScale;
@@ -491,10 +493,11 @@ public class Plugin : BasePlugin
 		ToolCloudScale = Config.Bind("UI", "ToolCloudScale2", 0.6f, "Size of the purple tool cloud inside the tool wheel.");
 		SwapXBFirstPerson = Config.Bind("Controls", "SwapXBFirstPerson", defaultValue: true, "First person: X and B swap places (B = use tool, X = the B actions). Menus are not affected.");
 		MatchEyeShadows = Config.Bind("Camera", "MatchEyeShadows", defaultValue: true, "Steadier shadows that look the same in both eyes (sharper shadow map, stable shadow fitting).");
-		MatchEyeEffects = Config.Bind("Camera", "MatchEyeEffects", defaultValue: true, "The game's grass, sky / fog, model detail and fades look the same in both eyes (the right eye reuses the left eye's random numbers and sky / fog set-up; both eyes choose detail from between the eyes).");
+		MatchEyeEffects = Config.Bind("Camera", "MatchEyeEffects", defaultValue: true, "The game's grass and sky / fog look the same in both eyes (the right eye reuses the left eye's random numbers and sky / fog set-up).");
 		GrassDistance = Config.Bind("Camera", "GrassDistance", 1.5f, "How far the game's grass is drawn, times the game's own distance: further pushes the grass popping in / out at its edge away from you.");
 		GrassEdgeMargin = Config.Bind("Camera", "GrassEdgeMargin", 2f, "Grass is drawn this many metres beyond the edges of each eye's view, so blades don't pop in and out at the edges (differently in each eye). 0 = the game's own culling.");
 		SkyNoise = Config.Bind("Camera", "SkyNoise", defaultValue: true, "The weather pass's noise on the sky / fog (off: a smooth sky / fog, in case its patches look different in each eye).");
+		DetailDistance = Config.Bind("Camera", "DetailDistance", 2f, "Models keep their detailed version this many times further than the game's own setting (Unity LOD bias). Each eye picks the model on its own, so a model (and the grass it cuts out of the ground, like roads and placed objects) can switch at a different moment in each eye: further away, you don't see it. 1 = the game's.");
 		FlashlightInLeftHand = Config.Bind("Aiming", "FlashlightInLeftHand", defaultValue: true, "First person: the character's flashlight shines from your left controller (point it where you want light).");
 		FlashlightPositionOffset = Config.Bind("Aiming", "FlashlightPositionOffset", "0,0,0.05", "Moves the flashlight in your left hand (metres: x right, y up, z forward).");
 		EyeFix = Config.Bind("Camera", "EyeFix", "DummyFirst", "DummyFirst = an extra small camera draws before the eyes (made both eyes match in other games with this render setup). Empty = off. The automatic eye test may change it.");

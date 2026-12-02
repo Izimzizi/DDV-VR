@@ -40,6 +40,10 @@ internal static class RenderFix
 
 	private static bool fogWarned;
 
+	private static float lodBiasGame = 1f;
+
+	private static float lodBiasSet = -1f;
+
 	private static int fxLogged;
 
 	private static readonly System.Collections.Generic.Dictionary<IntPtr, ShadowOrig> shadowOrig = new System.Collections.Generic.Dictionary<IntPtr, ShadowOrig>();
@@ -190,6 +194,26 @@ internal static class RenderFix
 				RenderSettings.fog = true;
 				Plugin.L.LogInfo("Scene fog back on");
 			}
+		}
+		catch
+		{
+		}
+		// detail distance: Unity's LOD bias, times [Camera] DetailDistance (the game's own value kept, and taken
+		// again if the game changes it, e.g. a quality setting)
+		try
+		{
+			float bias = QualitySettings.lodBias;
+			if (lodBiasSet < 0f || Mathf.Abs(bias - lodBiasSet) > 0.001f)
+			{
+				lodBiasGame = bias;
+			}
+			float want = lodBiasGame * Mathf.Clamp(Plugin.DetailDistance.Value, 0.25f, 10f);
+			if (Mathf.Abs(bias - want) > 0.001f)
+			{
+				QualitySettings.lodBias = want;
+				Plugin.L.LogInfo("Detail distance: LOD bias " + want.ToString("0.##") + " (the game's " + lodBiasGame.ToString("0.##") + " x " + Plugin.DetailDistance.Value.ToString("0.##") + ")");
+			}
+			lodBiasSet = want;
 		}
 		catch
 		{

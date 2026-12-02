@@ -139,10 +139,11 @@ internal static class SettingsMenu
 		Bool("No depth-of-field blur", Plugin.NoDepthOfField);
 		Bool("No fog / haze", Plugin.NoFog);
 		Bool("Match shadows in both eyes", Plugin.MatchEyeShadows);
-		Bool("Match grass / sky / fog / detail in both eyes", Plugin.MatchEyeEffects);
+		Bool("Match grass / sky / fog in both eyes", Plugin.MatchEyeEffects);
 		Num("  grass distance (x game)", Plugin.GrassDistance, 0.25f, 0.5f, 4f);
 		Num("  grass beyond view edges (m)", Plugin.GrassEdgeMargin, 0.5f, 0f, 10f);
 		Bool("  sky / fog noise", Plugin.SkyNoise);
+		Num("Detail distance (x game)", Plugin.DetailDistance, 0.25f, 1f, 6f);
 		// the game's own render passes, each on / off (to find one that looks different in each eye)
 		HashSet<string> passNames = new HashSet<string>();
 		foreach (UnityEngine.Rendering.Universal.ScriptableRendererFeature f in RenderFix.Features)

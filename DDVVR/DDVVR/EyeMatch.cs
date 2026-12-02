@@ -55,23 +55,6 @@ internal static class EyeMatch
 		{
 			Plugin.L.LogWarning("Grass culling not installed: " + ex.Message);
 		}
-		// (not UniversalRenderer.SetupCullingParameters: its CameraData argument does not survive a Harmony patch -
-		// every camera's culling failed)
-		foreach (System.Reflection.MethodInfo m in typeof(Camera).GetMethods())
-		{
-			if (m.Name != "TryGetCullingParameters")
-			{
-				continue;
-			}
-			try
-			{
-				h.Patch(m, postfix: new HarmonyMethod(typeof(EyeMatch), nameof(CullPost)));
-			}
-			catch (Exception ex)
-			{
-				Plugin.L.LogWarning("Eye detail matching not installed: " + ex.Message);
-			}
-		}
 	}
 
 	// ---------- grass: drawn past the edges of each eye's view, and further out ----------
@@ -188,42 +171,6 @@ internal static class EyeMatch
 
 	// the camera URP is drawing now (culling is set up right after it starts)
 	private static Camera current;
-
-	private static int lodLogged;
-
-	// Level of detail (which model, how far into a fade) is chosen per camera from its position and field of
-	// view: each eye chose on its own, so trees faded and models switched detail at different moments in each
-	// eye. Both eyes now choose from the point between the eyes, with the same field of view.
-	private static void CullPost(ref ScriptableCullingParameters cullingParameters)
-	{
-		if (!Plugin.MatchEyeEffects.Value || current == null)
-		{
-			return;
-		}
-		try
-		{
-			VRRig rig = VRRig.I;
-			if (rig == null || rig.Head == null || rig.LeftEye == null || (!IsEye(current, left: true) && !IsEye(current, left: false)))
-			{
-				return;
-			}
-			LODParameters lod = cullingParameters.lodParameters;
-			lod.cameraPosition = rig.Head.position;
-			lod.fieldOfView = rig.LeftEye.fieldOfView;
-			cullingParameters.lodParameters = lod;
-			if (lodLogged++ < 2)
-			{
-				Plugin.L.LogInfo("Eyes: " + current.name + " chooses detail / fades from between the eyes (field of view " + lod.fieldOfView.ToString("0.#") + ")");
-			}
-		}
-		catch (Exception ex)
-		{
-			if (lodLogged++ < 2)
-			{
-				Plugin.L.LogWarning("Eye detail matching: " + ex.Message);
-			}
-		}
-	}
 
 	private static bool IsEye(Camera cam, bool left)
 	{
