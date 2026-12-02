@@ -121,11 +121,48 @@ internal static class EyeDiag
 			}
 			line.Append(" deg, far ").Append(planes[5].distance.ToString("0")).Append(" vs ").Append(own[5].distance.ToString("0"));
 			line.Append(", fov ").Append(cam.fieldOfView.ToString("0.0")).Append(" aspect ").Append(cam.aspect.ToString("0.00"));
+			// the grass mask's view: whose is it, and where it puts this eye and a point 3 m ahead on the ground
+			Mdl.Graphic.GrassRenderFeature.GrassPass gp = g.grassPass;
+			if (gp != null)
+			{
+				Matrix4x4 vp = gp.grassMaskVP;
+				Vector3 ahead = cam.transform.position + Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up).normalized * 3f;
+				ahead.y -= 1.5f;
+				line.Append("\n      grass mask: eye at ").Append(vp.MultiplyPoint(cam.transform.position).ToString("F3"))
+					.Append(", 3 m ahead at ").Append(vp.MultiplyPoint(ahead).ToString("F3"))
+					.Append(", rect ").Append(gp.grassMaskRect.ToString())
+					.Append(", matches ").Append(MaskMatch(vp));
+			}
 		}
 		catch (Exception ex)
 		{
 			line.Append(" (").Append(ex.Message).Append(')');
 		}
+	}
+
+	// which camera's view-projection the mask matrix is (as is, or in GPU form)
+	private static string MaskMatch(Matrix4x4 vp)
+	{
+		VRRig rig = VRRig.I;
+		StringBuilder sb = new StringBuilder();
+		foreach (Camera c in new Camera[] { rig != null ? rig.LeftEye : null, rig != null ? rig.RightEye : null, Game.MainCam })
+		{
+			if (c == null)
+			{
+				continue;
+			}
+			Matrix4x4 a = c.projectionMatrix * c.worldToCameraMatrix;
+			Matrix4x4 b = GL.GetGPUProjectionMatrix(c.projectionMatrix, true) * c.worldToCameraMatrix;
+			float ea = 0f;
+			float eb = 0f;
+			for (int i = 0; i < 16; i++)
+			{
+				ea += Mathf.Abs(a[i] - vp[i]);
+				eb += Mathf.Abs(b[i] - vp[i]);
+			}
+			sb.Append(c.name).Append('=').Append(Mathf.Min(ea, eb).ToString("0.000")).Append(' ');
+		}
+		return sb.ToString().Trim();
 	}
 
 	// which camera's view the planes are
