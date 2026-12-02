@@ -105,14 +105,75 @@ internal static class UIPanel
 		return true;
 	}
 
-	public static void Create()
+	// The game sizes and places parts of its menus by the window size (e.g. UiRoot.GetScaleDifference =
+	// Screen size / reference resolution, used by list scrolling and focus navigation). The canvases draw
+	// into our texture, so a texture with a different size than the window puts those parts off centre or
+	// cuts them off. By default the texture follows the window size.
+	private static void WantedSize(out int w, out int h)
 	{
-		width = Mathf.Clamp(Plugin.UIResolutionX.Value, 320, 4096);
-		height = Mathf.Clamp(Plugin.UIResolutionY.Value, 240, 4096);
+		if (Plugin.UIMatchGameResolution.Value)
+		{
+			w = Screen.width;
+			h = Screen.height;
+			if (w >= 320 && h >= 240)
+			{
+				w = Mathf.Min(w, 4096);
+				h = Mathf.Min(h, 4096);
+				return;
+			}
+		}
+		w = Mathf.Clamp(Plugin.UIResolutionX.Value, 320, 4096);
+		h = Mathf.Clamp(Plugin.UIResolutionY.Value, 240, 4096);
+	}
+
+	private static void MakeTexture()
+	{
+		WantedSize(out width, out height);
 		rt = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
 		rt.name = "VR_UI_RT";
 		rt.hideFlags = HideFlags.DontSave;
 		rt.Create();
+		Plugin.L.LogInfo("VR screen texture " + width + "x" + height + " (game window " + Screen.width + "x" + Screen.height + ")");
+	}
+
+	private static void ResizeIfNeeded()
+	{
+		WantedSize(out var w, out var h);
+		if (w == width && h == height)
+		{
+			return;
+		}
+		RenderTexture old = rt;
+		MakeTexture();
+		if (mat != null)
+		{
+			mat.mainTexture = rt;
+		}
+		try
+		{
+			if (UICamera != null && UICamera.targetTexture != null && UICamera.targetTexture.Pointer == old.Pointer)
+			{
+				UICamera.targetTexture = rt;
+			}
+			foreach (System.Collections.Generic.KeyValuePair<System.IntPtr, Camera> screenCam in screenCams)
+			{
+				Camera value = screenCam.Value;
+				if (value != null && !value.WasCollected && value.targetTexture != null && value.targetTexture.Pointer == old.Pointer)
+				{
+					value.targetTexture = rt;
+				}
+			}
+		}
+		catch
+		{
+		}
+		old.Release();
+		UnityEngine.Object.Destroy(old);
+	}
+
+	public static void Create()
+	{
+		MakeTexture();
 		CreateCamera();
 		UICamera.enabled = false;
 		GameObject gameObject = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -173,7 +234,7 @@ internal static class UIPanel
 		{
 			return overlayCams.Contains(cam.Pointer);
 		}
-		return false;
+		return MenuTheater.IsEye(cam);
 	}
 
 	private static void OnBeginCamera(Camera cam)
@@ -373,6 +434,7 @@ internal static class UIPanel
 			{
 				UICamera.enabled = true;
 			}
+			ResizeIfNeeded();
 			if (!rt.IsCreated())
 			{
 				rt.Create();
@@ -813,6 +875,15 @@ internal static class UIPanel
 			return;
 		}
 		Transform head = i.Head;
+		if (MenuTheater.Active)
+		{
+			float w = MenuTheater.ScreenWidth;
+			panel.SetPositionAndRotation(MenuTheater.ScreenPos, MenuTheater.ScreenRot);
+			panel.localScale = new Vector3(w, w * (float)height / (float)width, 1f);
+			MenuTheater.FitScreen(w, w * (float)height / (float)width);
+			placed = false;
+			return;
+		}
 		string text = (SettingsMenu.Open ? "Lazy" : Plugin.UIFollowMode.Value);
 		float value = Plugin.UIWidth.Value;
 		float y = head.eulerAngles.y;

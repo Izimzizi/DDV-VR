@@ -182,6 +182,16 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<int> UIResolutionY;
 
+	internal static ConfigEntry<bool> UIMatchGameResolution;
+
+	internal static ConfigEntry<bool> MenuTheater;
+
+	internal static ConfigEntry<float> TheaterScreenDistance;
+
+	internal static ConfigEntry<float> TheaterScreenWidth;
+
+	internal static ConfigEntry<bool> MenusInFirstPerson;
+
 	internal static ConfigEntry<bool> HudOnScreen;
 
 	internal static ConfigEntry<bool> RewardFollowHand;
@@ -491,7 +501,12 @@ public class Plugin : BasePlugin
 		UIHandWidth = Config.Bind("UI", "HandWidth", 0.45f, "Screen width when held on a controller.");
 		UIHandOffset = Config.Bind("UI", "HandOffset", "0,0.15,0.05", "Screen position relative to the controller when held.");
 		UIResolutionX = Config.Bind("UI", "ResolutionX", 1920, "UI render width (restart).");
-		UIResolutionY = Config.Bind("UI", "ResolutionY", 1080, "UI render height (restart).");
+		UIResolutionY = Config.Bind("UI", "ResolutionY", 1080, "UI render height (restart). Used only when MatchGameResolution is off.");
+		UIMatchGameResolution = Config.Bind("UI", "MatchGameResolution", defaultValue: true, "Draw the VR screen at the game window's resolution. The game places parts of its menus by the window size, so a different size cuts menus off or moves them off centre. For sharper text, set the game's own resolution higher (e.g. 1920x1080). false = use ResolutionX / ResolutionY.");
+		MenuTheater = Config.Bind("UI", "MenuTheater", defaultValue: true, "Title screen, intros and loading before the game world: you stand in a quiet room in front of a big fixed screen.");
+		TheaterScreenDistance = Config.Bind("UI", "TheaterScreenDistance", 3f, "Title screen room: distance to the big screen (metres).");
+		TheaterScreenWidth = Config.Bind("UI", "TheaterScreenWidth", 3.6f, "Title screen room: width of the big screen (metres).");
+		MenusInFirstPerson = Config.Bind("UI", "MenusInFirstPerson", defaultValue: true, "First person view: stay in first person while a menu (map, quest log, settings, inventory...) is open. Scenes where the game moves its own camera to show something (build mode, wardrobe, conversations) still use the game's camera.");
 		HudOnScreen = Config.Bind("UI", "HudOnScreen", defaultValue: true, "Show the game's HUD and menus on the floating VR screen.");
 		NoDepthOfField = Config.Bind("Camera", "NoDepthOfField", defaultValue: true, "Switch off the game's depth-of-field blur (and motion blur) - blurry backgrounds feel wrong in VR.");
 		NoFog = Config.Bind("Camera", "NoFog", defaultValue: true, "Switch off the scene fog / distance haze.");
