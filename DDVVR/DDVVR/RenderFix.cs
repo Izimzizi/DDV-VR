@@ -38,6 +38,12 @@ internal static class RenderFix
 
 	private static bool fogSaved;
 
+	private static bool fogDrawn = true;
+
+	private static float lodBiasGame = 1f;
+
+	private static float lodBiasSet = -1f;
+
 	private static int fxLogged;
 
 	private static readonly System.Collections.Generic.Dictionary<IntPtr, ShadowOrig> shadowOrig = new System.Collections.Generic.Dictionary<IntPtr, ShadowOrig>();
@@ -192,6 +198,52 @@ internal static class RenderFix
 		catch
 		{
 		}
+		// detail distance: Unity's LOD bias, times [Camera] DetailDistance (the game's own value kept, and taken
+		// again if the game changes it, e.g. a quality setting)
+		try
+		{
+			float bias = QualitySettings.lodBias;
+			if (lodBiasSet < 0f || Mathf.Abs(bias - lodBiasSet) > 0.001f)
+			{
+				lodBiasGame = bias;
+			}
+			float want = lodBiasGame * Mathf.Clamp(Plugin.DetailDistance.Value, 0.25f, 10f);
+			if (Mathf.Abs(bias - want) > 0.001f)
+			{
+				QualitySettings.lodBias = want;
+				Plugin.L.LogInfo("Detail distance: LOD bias " + want.ToString("0.##") + " (the game's " + lodBiasGame.ToString("0.##") + " x " + Plugin.DetailDistance.Value.ToString("0.##") + ")");
+			}
+			lodBiasSet = want;
+		}
+		catch
+		{
+		}
+	}
+
+	// The game's own fog / haze is its weather render pass (Unity's scene fog is not used). Its static switch
+	// FogPass.drawFog is set by the game itself as the weather changes (setting it from here flickered), so with
+	// [Camera] NoFog the pass is skipped instead.
+	public static void Install(HarmonyLib.Harmony h)
+	{
+		try
+		{
+			h.Patch(HarmonyLib.AccessTools.Method(typeof(Mdl.Graphic.FogPass), "RecordRenderGraph"), prefix: new HarmonyLib.HarmonyMethod(typeof(RenderFix), nameof(FogPre)));
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("Weather fog switch not installed: " + ex.Message);
+		}
+	}
+
+	private static bool FogPre()
+	{
+		bool draw = !Plugin.NoFog.Value;
+		if (draw != fogDrawn)
+		{
+			fogDrawn = draw;
+			Plugin.L.LogInfo("Weather fog / haze " + (draw ? "on" : "off"));
+		}
+		return draw;
 	}
 
 	private static void Shadows()

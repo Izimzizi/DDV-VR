@@ -72,6 +72,9 @@
     <Reference Include="UnityEngine.AudioModule">
       <HintPath>$(GameDir)\BepInEx\interop\UnityEngine.AudioModule.dll</HintPath>
     </Reference>
+    <Reference Include="DDV.GraphicsPipeline.Runtime">
+      <HintPath>$(GameDir)\BepInEx\interop\DDV.GraphicsPipeline.Runtime.dll</HintPath>
+    </Reference>
     <Reference Include="Imported">
       <HintPath>$(GameDir)\BepInEx\interop\Imported.dll</HintPath>
     </Reference>
