@@ -40,10 +40,75 @@ internal static class EyeDiag
 			RenderPipelineManager.endCameraRendering = (cur == null) ? endCam : Il2CppSystem.Delegate.Combine(cur, endCam).Cast<Il2CppSystem.Action<ScriptableRenderContext, Camera>>();
 			h.Patch(AccessTools.Method(typeof(Mdl.Graphic.SkyFogOccluder), "UpdateCullParams"), prefix: new HarmonyMethod(typeof(EyeDiag), nameof(FogCullPre)));
 			Plugin.L.LogInfo("Eye diagnostic on: a sample every 10 s (lines start with 'Eyes:')");
+			LogCodeAddresses();
 		}
 		catch (Exception ex)
 		{
 			Plugin.L.LogWarning("Eye diagnostic not installed: " + ex.Message);
+		}
+	}
+
+	// Where the game's grass / weather / sky code sits in GameAssembly.dll (offsets from its start), so it can be
+	// read with a disassembler: every method of these types, from the interop's method info pointers.
+	private static void LogCodeAddresses()
+	{
+		try
+		{
+			IntPtr gameAssembly = IntPtr.Zero;
+			foreach (System.Diagnostics.ProcessModule m in System.Diagnostics.Process.GetCurrentProcess().Modules)
+			{
+				if (string.Equals(m.ModuleName, "GameAssembly.dll", StringComparison.OrdinalIgnoreCase))
+				{
+					gameAssembly = m.BaseAddress;
+					break;
+				}
+			}
+			if (gameAssembly == IntPtr.Zero)
+			{
+				Plugin.L.LogWarning("Code addresses: GameAssembly.dll not found");
+				return;
+			}
+			Type[] types =
+			{
+				typeof(Mdl.Graphic.GrassRenderFeature),
+				typeof(Mdl.Graphic.GrassRenderFeature.GrassPass),
+				typeof(Mdl.Graphic.GrassRenderFeature.GrassMaskPass),
+				typeof(Mdl.Graphic.WeatherRenderFeature),
+				typeof(Mdl.Graphic.SkyPrepass),
+				typeof(Mdl.Graphic.FogPass),
+				typeof(Mdl.Graphic.SkyFogOccluder),
+				typeof(Mdl.Graphic.GrassData)
+			};
+			StringBuilder sb = new StringBuilder("Code addresses (GameAssembly.dll offsets):");
+			foreach (Type t in types)
+			{
+				// the lambdas the passes record (render functions) are in nested classes
+				List<Type> all = new List<Type> { t };
+				all.AddRange(t.GetNestedTypes(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic));
+				foreach (Type tt in all)
+				{
+					foreach (System.Reflection.FieldInfo f in tt.GetFields(System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public))
+					{
+						if (!f.Name.StartsWith("NativeMethodInfoPtr_") || f.FieldType != typeof(IntPtr))
+						{
+							continue;
+						}
+						IntPtr info = (IntPtr)f.GetValue(null);
+						if (info == IntPtr.Zero)
+						{
+							continue;
+						}
+						IntPtr code = System.Runtime.InteropServices.Marshal.ReadIntPtr(info);
+						long rva = code == IntPtr.Zero ? 0 : code.ToInt64() - gameAssembly.ToInt64();
+						sb.Append("\n  ").Append(tt.FullName).Append(' ').Append(f.Name.Substring("NativeMethodInfoPtr_".Length)).Append(" = 0x").Append(rva.ToString("X"));
+					}
+				}
+			}
+			Plugin.L.LogInfo(sb.ToString());
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("Code addresses: " + ex.Message);
 		}
 	}
 
