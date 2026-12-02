@@ -52,8 +52,24 @@ becomes that version's section, and the release notes on GitHub are taken from i
   View + Menu combo is removed (`[SteamPad] SettingsCombo` / `SettingsComboHold` are gone), because it also
   opened the game's menu. Y + left stick click still works. (#10)
 - The VR settings menu's Hands section shows only what applies to the chosen hands. (#10)
+- **The VR settings menu has sections:** a sidebar (General, View, First person, Controls, Hands, Tools, Hand
+  HUD, Screen, Picture, Eye matching) and one page per section, with values in their own column and a help line
+  for the chosen setting. Sidebar: up/down picks a section, right or A opens it; on a page, B goes back to the
+  sidebar (B on the sidebar closes). The bumpers (Steam Frame) or the grips (other controllers) switch sections
+  from anywhere. The menu's "First person: swap X and B" now changes the setting that applies to the connected
+  controllers (`[OpenXR] FrameSwapXBFirstPerson` on the Steam Frame, `[Controls] SwapXBFirstPerson` otherwise).
 - A caught fish or reward floats above the controller that isn't holding a tool. The fishing rod is mirrored when
   it is held in the right hand. (#10)
+
+### Removed
+
+- Settings that nothing read (also not in upstream 0.1.26), so they did nothing: "Same picture in both eyes"
+  in the VR settings menu (`[Camera] SameImageBothEyes`), and the config entries `[Camera] EyeFix`,
+  `DisableFlatCameraRendering` (`FlatCameraMode` does this), `[View] EyeHeightSmoothing`, `HideReticle`,
+  `NoAimCrouch`, `FirstPersonKeepWalls`, `[Aiming] FlashlightInLeftHand`, `FlashlightPositionOffset`,
+  `AdjustHoldTime`, `AdjustWeapon`, `ShotsAlongLaser`, `NoAutoAim`, `[Controls] PointerTapMode`,
+  `[UI] HandHudGunOffset`, `SpeechBubbleSize` and `[Input] ControlsVersion`. Old values left in the config file
+  are ignored.
 
 ### Fixed
 

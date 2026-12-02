@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using System.Text;
 using BepInEx.Configuration;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
@@ -9,13 +8,24 @@ using UnityEngine.UI;
 
 namespace DDVVR;
 
+/// <summary>
+/// The in-game VR settings menu: a sidebar of sections on the left, the chosen section's settings on the right.
+/// Opens / closes with both stick clicks (or the original Y + left stick click hold).
+/// Sidebar: up/down picks a section, right / A / trigger enters it. Page: up/down picks a setting, left/right
+/// changes it, A / trigger toggles or runs it, B goes back to the sidebar (B on the sidebar closes).
+/// The bumpers (Steam Frame) or the grips (other controllers) switch sections from anywhere.
+/// </summary>
 internal static class SettingsMenu
 {
 	private class Item
 	{
+		public int Section;
+
 		public string Label;
 
 		public string Header;
+
+		public string Help;
 
 		public Func<string> Value;
 
@@ -24,13 +34,48 @@ internal static class SettingsMenu
 		public Action Activate;
 	}
 
+	private static readonly string[] Sections = new string[10]
+	{
+		"General", "View", "First person", "Controls", "Hands", "Tools", "Hand HUD", "Screen", "Picture", "Eye matching"
+	};
+
+	private const int SecGeneral = 0;
+
+	private const int SecView = 1;
+
+	private const int SecFirstPerson = 2;
+
+	private const int SecControls = 3;
+
+	private const int SecHands = 4;
+
+	private const int SecTools = 5;
+
+	private const int SecHandHud = 6;
+
+	private const int SecScreen = 7;
+
+	private const int SecPicture = 8;
+
+	private const int SecEyes = 9;
+
+	private const int PageLines = 15;
+
 	public static bool Open;
 
 	public static bool WaitRelease;
 
 	private static readonly List<Item> items = new List<Item>();
 
+	private static int curSection;
+
+	private static int buildSection;
+
+	// selected item (index into items, always inside curSection)
 	private static int sel;
+
+	// true = the page has the focus, false = the sidebar
+	private static bool inPage;
 
 	private static float comboSince = -1f;
 
@@ -48,103 +93,166 @@ internal static class SettingsMenu
 
 	private static int lastDirX;
 
+	private static int prevXButtons;
+
 	private static GameObject canvasGo;
 
-	private static Text text;
+	private static Text pageTitle;
+
+	private static Text pageCount;
+
+	private static Text labels;
+
+	private static Text values;
+
+	private static Text help;
+
+	private static Text hint;
+
+	private static Image[] tabBg;
+
+	private static Text[] tabText;
 
 	private static Font cachedFont;
 
 	private static void Build()
 	{
 		items.Clear();
-		Head("View");
-		Choice("View (hold right grip + right stick click 1.7 s)", Plugin.ViewMode);
-		Num("Normal view zoom (smaller = closer)", Plugin.NormalViewZoom, 0.05f, 0.05f, 2f);
+
+		Page(SecGeneral);
+		Bool("Left handed", Plugin.LeftHanded, "Aim / point with the left hand, walk with the right stick.");
+		Act("Re-centre view", () =>
+		{
+			VRRig.I?.RequestRecenter();
+		}, "Also: hold both stick clicks.");
+		Bool("Skip startup logos / intro video", Plugin.SkipIntros, "Takes effect the next time the game starts.");
+
+		Page(SecView);
+		Choice("View", Plugin.ViewMode, "Normal = the game's own camera, in 3D. FirstPerson = you are the character. Switch any time: hold right grip + right stick click 1.7 s.");
+		Num("Normal view zoom", Plugin.NormalViewZoom, 0.05f, 0.05f, 2f, "0.##", "1 = where the game's camera is, smaller = closer to the character.");
 		Num("Normal view height", Plugin.NormalViewHeightOffset, 0.25f, -20f, 20f);
-		Num("Normal view tilt (deg)", Plugin.NormalViewPitch, 5f, -30f, 80f, "0");
-		Num("Build mode: view tilt (1 = like the game)", Plugin.BuildModeTilt, 0.1f, 0f, 1.5f);
-		Bool("Build mode: plain gamepad controls", Plugin.BuildModeGamepad);
-		Num("World scale (bigger = model / diorama look)", Plugin.WorldScale, 0.1f, 0.3f, 10f);
-		Num("First person eye height offset", Plugin.EyeHeightOffset, 0.05f, -2f, 3f);
-		Bool("First person: eye follows the head (off = fixed height)", Plugin.EyeFromHeadBone);
-		Num("First person fixed eye height", Plugin.EyeHeight, 0.05f, 0.5f, 3f);
-		Bool("First person: body faces where you look", Plugin.BodyFacesHead);
-		Bool("Hide body in first person", Plugin.HideBodyInFirstPerson);
+		Num("Normal view tilt (deg)", Plugin.NormalViewPitch, 5f, -30f, 80f, "0", "Tilts the world towards you so you don't have to look so far down.");
+		Num("Build mode: view tilt", Plugin.BuildModeTilt, 0.1f, 0f, 1.5f, "0.##", "1 = like the game (looking down at the grid), 0 = level.");
+		Num("World scale", Plugin.WorldScale, 0.1f, 0.3f, 10f, "0.##", "Bigger = you feel bigger (model / diorama look), smaller = you feel smaller.");
+
+		Page(SecFirstPerson);
+		Bool("Eye follows the head", Plugin.EyeFromHeadBone, "Off = a fixed eye height (below).");
+		Num("Fixed eye height (m)", Plugin.EyeHeight, 0.05f, 0.5f, 3f, "0.##", "Used when 'Eye follows the head' is off.");
+		Num("Eye height offset (m)", Plugin.EyeHeightOffset, 0.05f, -2f, 3f);
+		Bool("Body faces where you look", Plugin.BodyFacesHead, "Off = the character turns to the walking direction, as in the game.");
+		Bool("Hide body", Plugin.HideBodyInFirstPerson, "So you don't look out of the character's head.");
+
+		Page(SecControls);
 		Head("Turning / walking (first person)");
-		Bool("Snap turn", Plugin.SnapTurn);
-		Num("Snap turn angle", Plugin.SnapTurnAngle, 15f, 15f, 90f);
-		Num("Smooth turn speed", Plugin.SmoothTurnSpeed, 15f, 30f, 360f);
-		Choice("Walk direction", Plugin.MovementDirection);
-		Bool("Left handed", Plugin.LeftHanded);
-		Head("Hands");
-		Bool("Character's own hands (off = VR hand models)", Plugin.CharacterHands);
+		Bool("Snap turn", Plugin.SnapTurn, "Off = smooth turn.");
+		Num("Snap turn angle", Plugin.SnapTurnAngle, 15f, 15f, 90f, "0");
+		Num("Smooth turn speed", Plugin.SmoothTurnSpeed, 15f, 30f, 360f, "0");
+		Choice("Walk direction", Plugin.MovementDirection, "Head = where you look, OffHand = where the left controller points, Aim = where the right controller points.");
+		Head("Buttons");
+		if (OpenXRExtra.FrameActive)
+		{
+			Bool("First person: swap X and B", Plugin.FrameSwapXBFirstPerson, "Steam Frame controllers. Menus are not affected.");
+		}
+		else
+		{
+			Bool("First person: swap X and B", Plugin.SwapXBFirstPerson, "B = use tool, X = the B actions. Menus are not affected.");
+		}
+		Bool("Pointer", Plugin.PointerInteract, "Right grip + A = pointer on / off. While on, A interacts with what it points at, or walks there.");
+		Bool("Build mode: plain gamepad controls", Plugin.BuildModeGamepad, "Left stick moves the cursor, right stick turns / tilts / zooms the camera.");
+
+		Page(SecHands);
+		Bool("Character's own hands", Plugin.CharacterHands, "Off = VR hand models.");
 		if (Plugin.CharacterHands.Value)
 		{
-			Bool("  tools float in front - grip near one to take it", Plugin.GrabTools);
+			Bool("  tools float in front - grip to take", Plugin.GrabTools, "A tool you pick floats in front of you; grip near it to take it. Off = it sits in the character's hand.");
 			Choice("  tools in which hand", Plugin.ToolsHand);
-			Act("  Calibrate left hand ... (right grip = grab and move it, A = save, B = default, right stick click = cancel)", () =>
+			Act("  Calibrate left hand ...", () =>
 			{
 				Close();
 				ItemCalibration.StartHand(leftController: true);
-			});
-			Act("  Calibrate right hand ... (left grip = grab and move it, A = save, B = default, right stick click = cancel)", () =>
+			}, "Right grip = grab and move it, A = save, B = default, right stick click = cancel.");
+			Act("  Calibrate right hand ...", () =>
 			{
 				Close();
 				ItemCalibration.StartHand(leftController: false);
-			});
-			Bool("  fishing: grip the reel with your other hand and crank", Plugin.TwoHandedReel);
-			Num("    crank needed (degrees)", Plugin.ReelCrankDegrees, 30f, 30f, 720f, "0");
+			}, "Left grip = grab and move it, A = save, B = default, right stick click = cancel.");
 		}
 		else
 		{
 			Choice("  hand model", Plugin.HandModel);
 			Choice("  hand look", Plugin.HandShader);
-			Act("  Adjust hands ... (grip = grab the other hand, sticks = size, A = save, B = reset)", () =>
+			Act("  Adjust hands ...", () =>
 			{
 				Close();
 				HandModels.StartAdjust();
-			});
-			Bool("  swap hand shape", Plugin.SwapHandShape);
+			}, "Grip = grab the other hand, sticks = size, A = save, B = reset.");
+			Bool("  swap hand shape", Plugin.SwapHandShape, "The left hand looks like a right hand and the other way round? Switch this.");
 			Bool("  right hand mirrors left", Plugin.MirrorRightFromLeft);
-			Bool("  first person: held item in your right hand", Plugin.WeaponInHand);
-			Act("  Calibrate this item ... (left grip = grab and move it, A = save, B = default, right stick click = cancel)", () =>
+			Bool("  held item in your right hand", Plugin.WeaponInHand, "First person: the character's right hand, and what it holds, follows your right controller.");
+			Act("  Calibrate this item ...", () =>
 			{
 				Close();
 				ItemCalibration.Start();
-			});
-			Item1("    item in hand now", () => (HeldItem.CurrentItem.Length <= 0) ? "(none)" : HeldItem.CurrentItem);
+			}, "Left grip = grab and move it, A = save, B = default, right stick click = cancel.");
+			Info("    item in hand now", () => (HeldItem.CurrentItem.Length <= 0) ? "(none)" : HeldItem.CurrentItem);
 		}
-		Bool("Item plays the game's animation when used", Plugin.ItemAnimDetach);
-		Bool("Swing the pickaxe / shovel to use it", Plugin.PhysicalSwing);
+
+		Page(SecTools);
+		Bool("Item plays the game's animation", Plugin.ItemAnimDetach, "While used (watering, digging...) the item leaves your hand, plays the game's animation, then comes back.");
+		Head("Pickaxe / shovel");
+		Bool("Swing to use", Plugin.PhysicalSwing);
 		Num("  swing speed needed (m/s)", Plugin.SwingSpeed, 0.25f, 1f, 6f);
-		Bool("Pickaxe / shovel hit where the tool head is", Plugin.AimWithTool);
-		Bool("Tilt the watering can to water", Plugin.PhysicalPour);
-		Bool("Fishing: rod back + fling to cast, pull up to hook", Plugin.PhysicalCast);
+		Bool("Hit where the tool head is", Plugin.AimWithTool, "Off = in front of the character, as in the game.");
+		Head("Watering can");
+		Bool("Tilt to water", Plugin.PhysicalPour);
+		Head("Fishing");
+		Bool("Rod back + fling to cast, pull up to hook", Plugin.PhysicalCast);
 		Num("  cast speed needed (m/s)", Plugin.CastSpeed, 0.25f, 0.5f, 6f);
 		Num("  hook / reel pull speed needed (m/s)", Plugin.YankSpeed, 0.25f, 0.5f, 6f);
-		Bool("First person: swap X and B", Plugin.SwapXBFirstPerson);
-		Bool("Pointer (right grip + A = on/off, then A = interact / walk)", Plugin.PointerInteract);
+		if (Plugin.CharacterHands.Value)
+		{
+			Bool("Grip the reel with your other hand, crank", Plugin.TwoHandedReel, "Needs 'tools float in front' (Hands).");
+			Num("  crank needed (degrees)", Plugin.ReelCrankDegrees, 30f, 30f, 720f, "0");
+		}
+
+		Page(SecHandHud);
 		Bool("Energy + objectives on left hand", Plugin.HandHud);
 		Num("  their size", Plugin.HandHudScale, 5E-05f, 0.0001f, 0.002f, "0.#####");
-		Vec("  right icons: left / right", Plugin.HandHudRightOffset, 0, 0.02f);
-		Vec("  right icons: up / down", Plugin.HandHudRightOffset, 1, 0.02f);
-		Vec("  right icons: forward / back", Plugin.HandHudRightOffset, 2, 0.02f);
-		Num("  right icons: size", Plugin.HandHudRightScale, 0.1f, 0.3f, 3f);
+		Head("Right hand icons");
+		Vec("  left / right", Plugin.HandHudRightOffset, 0, 0.02f);
+		Vec("  up / down", Plugin.HandHudRightOffset, 1, 0.02f);
+		Vec("  forward / back", Plugin.HandHudRightOffset, 2, 0.02f);
+		Num("  size", Plugin.HandHudRightScale, 0.1f, 0.3f, 3f);
+		Head("Wheels");
 		Bool("Tool wheel on right hand, emote wheel on left", Plugin.HandWheels);
-		Num("  purple cloud size", Plugin.ToolCloudScale, 0.1f, 0.1f, 3f);
 		Num("  wheel size (m)", Plugin.HandWheelSize, 0.05f, 0.1f, 1.5f);
-		Head("Picture");
-		Bool("Same picture in both eyes (if the eyes look different)", Plugin.SameImageBothEyes);
-		Bool("Post processing", Plugin.PostProcessing);
+		Num("  purple cloud size", Plugin.ToolCloudScale, 0.1f, 0.1f, 3f);
+
+		Page(SecScreen);
+		Choice("Screen position", Plugin.UIFollowMode, "Where the HUD / menu screen lives.");
+		Num("Screen distance (m)", Plugin.UIDistance, 0.1f, 0.5f, 4f);
+		Num("Screen width (m)", Plugin.UIWidth, 0.1f, 0.4f, 4f);
+		Num("Screen height", Plugin.UIHeightOffset, 0.05f, -1f, 1f);
+		Head("Prompts");
+		Bool("Prompts float in the world", Plugin.WorldPrompts, "Interact buttons, progress circles, speech bubbles hang at what they belong to.");
+		Num("Prompt size", Plugin.WorldPromptSize, 0.0001f, 0.0001f, 0.005f, "0.####");
+		Bool("Xbox button pictures", Plugin.XboxButtonIcons);
+
+		Page(SecPicture);
+		Bool("Post processing", Plugin.PostProcessing, "The game's colour grading, bloom...");
 		Bool("No depth-of-field blur", Plugin.NoDepthOfField);
 		Bool("No fog / haze", Plugin.NoFog);
+		Choice("Flat game camera", Plugin.FlatCameraMode, "The game's own camera, not seen in VR. Off = fastest, Full = slowest.");
+
+		Page(SecEyes);
 		Bool("Match shadows in both eyes", Plugin.MatchEyeShadows);
+		Num("Detail distance (x game)", Plugin.DetailDistance, 0.25f, 1f, 6f, "0.##", "Models keep their detailed version further away, so they don't switch differently in each eye nearby.");
 		Bool("Match grass / sky / fog in both eyes", Plugin.MatchEyeEffects);
 		Num("  grass distance (x game)", Plugin.GrassDistance, 0.25f, 0.5f, 4f);
 		Num("  grass beyond view edges (m)", Plugin.GrassEdgeMargin, 0.5f, 0f, 10f);
 		Bool("  sky / fog noise", Plugin.SkyNoise);
-		Num("Detail distance (x game)", Plugin.DetailDistance, 0.25f, 1f, 6f);
 		// the game's own render passes, each on / off (to find one that looks different in each eye)
+		Head("Game render passes (testing)");
 		HashSet<string> passNames = new HashSet<string>();
 		foreach (UnityEngine.Rendering.Universal.ScriptableRendererFeature f in RenderFix.Features)
 		{
@@ -153,45 +261,26 @@ internal static class SettingsMenu
 				continue;
 			}
 			UnityEngine.Rendering.Universal.ScriptableRendererFeature feat = f;
-			items.Add(new Item
+			Action toggle = () =>
 			{
-				Label = "  game pass: " + feat.name,
+				Set(() =>
+				{
+					RenderFix.Toggle(feat);
+				});
+			};
+			Add(new Item
+			{
+				Label = "  " + feat.name,
 				Value = () => RenderFix.IsOff(feat) ? "off" : "ON",
-				Change = (int d) =>
-				{
-					Set(() =>
-					{
-						RenderFix.Toggle(feat);
-					});
-				},
-				Activate = () =>
-				{
-					Set(() =>
-					{
-						RenderFix.Toggle(feat);
-					});
-				}
+				Change = (int d) => toggle(),
+				Activate = toggle,
+				Help = "Switch a game pass off to see whether it is the one that looks different in each eye. Not saved."
 			});
 		}
-		Choice("Flat game camera (Full = slower, not seen in VR)", Plugin.FlatCameraMode);
-		Head("Screen (HUD / menus)");
-		Choice("Screen position", Plugin.UIFollowMode);
-		Num("Screen distance", Plugin.UIDistance, 0.1f, 0.5f, 4f);
-		Num("Screen width", Plugin.UIWidth, 0.1f, 0.4f, 4f);
-		Num("Screen height", Plugin.UIHeightOffset, 0.05f, -1f, 1f);
-		Bool("Prompts float in the world", Plugin.WorldPrompts);
-		Num("Prompt size", Plugin.WorldPromptSize, 0.0001f, 0.0001f, 0.005f, "0.####");
-		Bool("Xbox button pictures", Plugin.XboxButtonIcons);
-		Bool("Skip startup logos / intro video (next launch)", Plugin.SkipIntros);
-		Head("");
-		Act("Re-centre view (or hold both stick clicks)", () =>
+
+		if (sel >= items.Count || items[sel].Header != null || items[sel].Section != curSection)
 		{
-			VRRig.I?.RequestRecenter();
-		});
-		Act("Close", Close);
-		if (sel >= items.Count || items[sel].Header != null)
-		{
-			sel = NextSelectable(-1, 1);
+			sel = FirstSelectable(curSection);
 		}
 	}
 
@@ -264,17 +353,28 @@ internal static class SettingsMenu
 		return font;
 	}
 
+	private static void Page(int section)
+	{
+		buildSection = section;
+	}
+
+	private static void Add(Item it)
+	{
+		it.Section = buildSection;
+		items.Add(it);
+	}
+
 	private static void Head(string h)
 	{
-		items.Add(new Item
+		Add(new Item
 		{
 			Header = h
 		});
 	}
 
-	private static void Item1(string label, Func<string> value)
+	private static void Info(string label, Func<string> value)
 	{
-		items.Add(new Item
+		Add(new Item
 		{
 			Label = label,
 			Value = value,
@@ -286,7 +386,7 @@ internal static class SettingsMenu
 
 	private static void Vec(string label, ConfigEntry<string> e, int idx, float step)
 	{
-		items.Add(new Item
+		Add(new Item
 		{
 			Label = label,
 			Value = () => Plugin.Vec(e.Value)[idx].ToString("0.##", CultureInfo.InvariantCulture),
@@ -296,51 +396,37 @@ internal static class SettingsMenu
 				{
 					Vector3 vector = Plugin.Vec(e.Value);
 					vector[idx] = (float)Math.Round((vector[idx] + (float)d * step) / step) * step;
-					if (step >= 1f)
-					{
-						if (vector[idx] > 180f)
-						{
-							vector[idx] -= 360f;
-						}
-						if (vector[idx] <= -180f)
-						{
-							vector[idx] += 360f;
-						}
-					}
 					e.Value = vector.x.ToString("0.###", CultureInfo.InvariantCulture) + "," + vector.y.ToString("0.###", CultureInfo.InvariantCulture) + "," + vector.z.ToString("0.###", CultureInfo.InvariantCulture);
 				});
 			}
 		});
 	}
 
-	private static void Bool(string label, ConfigEntry<bool> e)
+	private static void Bool(string label, ConfigEntry<bool> e, string helpText = null)
 	{
-		items.Add(new Item
+		Action flip = () =>
+		{
+			Set(() =>
+			{
+				e.Value = !e.Value;
+			});
+		};
+		Add(new Item
 		{
 			Label = label,
+			Help = helpText,
 			Value = () => (!e.Value) ? "off" : "ON",
-			Change = (int d) =>
-			{
-				Set(() =>
-				{
-					e.Value = !e.Value;
-				});
-			},
-			Activate = () =>
-			{
-				Set(() =>
-				{
-					e.Value = !e.Value;
-				});
-			}
+			Change = (int d) => flip(),
+			Activate = flip
 		});
 	}
 
-	private static void Num(string label, ConfigEntry<float> e, float step, float min, float max, string fmt = "0.##")
+	private static void Num(string label, ConfigEntry<float> e, float step, float min, float max, string fmt = "0.##", string helpText = null)
 	{
-		items.Add(new Item
+		Add(new Item
 		{
 			Label = label,
+			Help = helpText,
 			Value = () => e.Value.ToString(fmt, CultureInfo.InvariantCulture),
 			Change = (int d) =>
 			{
@@ -352,7 +438,7 @@ internal static class SettingsMenu
 		});
 	}
 
-	private static void Choice(string label, ConfigEntry<string> e)
+	private static void Choice(string label, ConfigEntry<string> e, string helpText = null)
 	{
 		string[] opts = null;
 		try
@@ -378,9 +464,10 @@ internal static class SettingsMenu
 				e.Value = opts[i];
 			});
 		};
-		items.Add(new Item
+		Add(new Item
 		{
 			Label = label,
+			Help = helpText,
 			Value = () => e.Value,
 			Change = cycle,
 			Activate = () =>
@@ -390,44 +477,12 @@ internal static class SettingsMenu
 		});
 	}
 
-	private static void VecTune(string label, ConfigEntry<string> e, int axis, float step, float show)
+	private static void Act(string label, Action a, string helpText = null)
 	{
-		items.Add(new Item
+		Add(new Item
 		{
 			Label = label,
-			Value = () =>
-			{
-				Vector3 vector = Plugin.Vec(e.Value);
-				return (((axis == 0) ? vector.x : ((axis == 1) ? vector.y : vector.z)) * show).ToString("0.#", CultureInfo.InvariantCulture);
-			},
-			Change = (int d) =>
-			{
-				Set(() =>
-				{
-					Vector3 vector = Plugin.Vec(e.Value);
-					if (axis == 0)
-					{
-						vector.x += (float)d * step;
-					}
-					else if (axis == 1)
-					{
-						vector.y += (float)d * step;
-					}
-					else
-					{
-						vector.z += (float)d * step;
-					}
-					e.Value = string.Format(CultureInfo.InvariantCulture, "{0:0.####},{1:0.####},{2:0.####}", vector.x, vector.y, vector.z);
-				});
-			}
-		});
-	}
-
-	private static void Act(string label, Action a)
-	{
-		items.Add(new Item
-		{
-			Label = label,
+			Help = helpText,
 			Activate = a
 		});
 	}
@@ -440,7 +495,7 @@ internal static class SettingsMenu
 			Plugin.NoteOwnSave();
 			string label = (sel < items.Count) ? items[sel].Label : null;
 			Build();
-			int again = items.FindIndex(it => it.Label == label);
+			int again = items.FindIndex(it => it.Section == curSection && it.Label == label);
 			if (again >= 0)
 			{
 				sel = again;
@@ -504,73 +559,132 @@ internal static class SettingsMenu
 			sticksSince = -1f;
 			Toggle();
 		}
+		int xb = OpenXRExtra.Buttons;
+		int xbDown = xb & ~prevXButtons;
+		prevXButtons = xb;
 		if (!Open)
 		{
 			return;
 		}
-		if (canvasGo == null || text == null)
+		if (canvasGo == null || labels == null)
 		{
 			Open = false;
 			return;
 		}
 		if (VRInput.WasPressed(VRControl.MainSecondary))
 		{
-			Close();
-			return;
+			if (inPage)
+			{
+				inPage = false;
+				VRInput.Haptic(mainHand: true, 0.2f, 0.02f);
+			}
+			else
+			{
+				Close();
+				return;
+			}
 		}
-		Vector2 mainStick = VRInput.MainStick;
-		// either stick or the d-pad (Steam Frame) navigates
-		if (mainStick.sqrMagnitude < VRInput.OffStick.sqrMagnitude)
+		// Section switching from anywhere: the bumpers on the Steam Frame (its grips are kept for VR grabbing),
+		// the grips on other controllers (they are LB / RB there).
+		int tab = 0;
+		if (OpenXRExtra.FrameActive)
 		{
-			mainStick = VRInput.OffStick;
+			if ((xbDown & 0x100) != 0)
+			{
+				tab = -1;
+			}
+			else if ((xbDown & 0x200) != 0)
+			{
+				tab = 1;
+			}
 		}
-		int dir = ((mainStick.y > 0.6f) ? (-1) : ((mainStick.y < -0.6f) ? 1 : 0));
-		int num = ((mainStick.x > 0.6f) ? 1 : ((mainStick.x < -0.6f) ? (-1) : 0));
-		int xb = OpenXRExtra.Buttons;
+		else if (VRInput.WasPressed(VRControl.OffGrip))
+		{
+			tab = -1;
+		}
+		else if (VRInput.WasPressed(VRControl.MainGrip))
+		{
+			tab = 1;
+		}
+		if (tab != 0)
+		{
+			SwitchSection(curSection + tab, inPage);
+		}
+		Vector2 stick = VRInput.MainStick;
+		// either stick or the d-pad (Steam Frame) navigates
+		if (stick.sqrMagnitude < VRInput.OffStick.sqrMagnitude)
+		{
+			stick = VRInput.OffStick;
+		}
+		int dirY = ((stick.y > 0.6f) ? (-1) : ((stick.y < -0.6f) ? 1 : 0));
+		int dirX = ((stick.x > 0.6f) ? 1 : ((stick.x < -0.6f) ? (-1) : 0));
 		if ((xb & 0x1) != 0)
 		{
-			dir = -1;
+			dirY = -1;
 		}
 		else if ((xb & 0x2) != 0)
 		{
-			dir = 1;
+			dirY = 1;
 		}
 		if ((xb & 0x4) != 0)
 		{
-			num = -1;
+			dirX = -1;
 		}
 		else if ((xb & 0x8) != 0)
 		{
-			num = 1;
+			dirX = 1;
 		}
-		if (Repeat(dir, ref lastDirY, ref nextRepeatY))
+		bool activate = VRInput.WasPressed(VRControl.MainPrimary) || VRInput.WasPressed(VRControl.MainTrigger);
+		if (!inPage)
 		{
-			sel = NextSelectable(sel, dir);
-		}
-		if (Repeat(num, ref lastDirX, ref nextRepeatX))
-		{
-			Item item = items[sel];
-			if (item.Change != null)
+			if (Repeat(dirY, ref lastDirY, ref nextRepeatY))
 			{
-				item.Change(num);
+				SwitchSection(curSection + dirY, page: false);
+			}
+			bool enter = Repeat(dirX, ref lastDirX, ref nextRepeatX) && dirX > 0;
+			if ((enter || activate) && FirstSelectable(curSection) >= 0)
+			{
+				inPage = true;
+				sel = FirstSelectable(curSection);
+				VRInput.Haptic(mainHand: true, 0.2f, 0.02f);
 			}
 		}
-		if (VRInput.WasPressed(VRControl.MainPrimary) || VRInput.WasPressed(VRControl.MainTrigger))
+		else
 		{
-			Item item2 = items[sel];
-			if (item2.Activate != null)
+			if (Repeat(dirY, ref lastDirY, ref nextRepeatY))
 			{
-				item2.Activate();
+				sel = NextSelectable(sel, dirY);
 			}
-			else if (item2.Change != null)
+			if (Repeat(dirX, ref lastDirX, ref nextRepeatX) && sel >= 0 && sel < items.Count)
 			{
-				item2.Change(1);
+				items[sel].Change?.Invoke(dirX);
+			}
+			if (activate && sel >= 0 && sel < items.Count)
+			{
+				Item item = items[sel];
+				if (item.Activate != null)
+				{
+					item.Activate();
+				}
+				else
+				{
+					item.Change?.Invoke(1);
+				}
 			}
 		}
 		if (Open)
 		{
 			Render();
 		}
+	}
+
+	private static void SwitchSection(int to, bool page)
+	{
+		int n = Sections.Length;
+		curSection = (to % n + n) % n;
+		sel = FirstSelectable(curSection);
+		inPage = page && sel >= 0;
+		VRInput.Haptic(mainHand: true, 0.15f, 0.02f);
 	}
 
 	private static bool Repeat(int dir, ref int last, ref float next)
@@ -595,56 +709,118 @@ internal static class SettingsMenu
 		return false;
 	}
 
+	private static int FirstSelectable(int section)
+	{
+		for (int i = 0; i < items.Count; i++)
+		{
+			if (items[i].Section == section && items[i].Header == null)
+			{
+				return i;
+			}
+		}
+		return -1;
+	}
+
+	/// <summary>The next selectable item in the current section (wraps round inside it).</summary>
 	private static int NextSelectable(int from, int dir)
 	{
 		int count = items.Count;
 		for (int i = 1; i <= count; i++)
 		{
 			int num = ((from + dir * i) % count + count) % count;
-			if (items[num].Header == null)
+			if (items[num].Header == null && items[num].Section == curSection)
 			{
 				return num;
 			}
 		}
-		return 0;
+		return from;
+	}
+
+	private static string Esc(string s)
+	{
+		return s.Replace("<", "‹").Replace(">", "›");
 	}
 
 	private static void Render()
 	{
-		int num = Mathf.Clamp(sel - 8, 0, Mathf.Max(0, items.Count - 17));
-		StringBuilder stringBuilder = new StringBuilder();
-		stringBuilder.Append("<size=46><b>Disney Dreamlight Valley VR  -  settings</b></size>\n");
-		for (int i = num; i < Mathf.Min(items.Count, num + 17); i++)
+		for (int t = 0; t < Sections.Length; t++)
 		{
-			Item item = items[i];
-			if (item.Header != null)
+			bool cur = t == curSection;
+			tabBg[t].color = !cur ? new Color(1f, 1f, 1f, 0.06f) : (inPage ? new Color(0.2f, 0.45f, 0.6f, 0.55f) : new Color(0.3f, 0.7f, 0.95f, 0.85f));
+			tabText[t].color = cur ? Color.white : new Color(0.78f, 0.8f, 0.85f);
+			tabText[t].fontStyle = cur ? FontStyle.Bold : FontStyle.Normal;
+		}
+		pageTitle.text = Sections[curSection] + ((curSection == SecEyes) ? "  <size=26><color=#bbbbbb>(being tested)</color></size>" : "");
+		List<int> page = new List<int>();
+		int selRow = 0;
+		int selectable = 0;
+		int selNo = 0;
+		for (int i = 0; i < items.Count; i++)
+		{
+			if (items[i].Section != curSection)
 			{
-				stringBuilder.Append("\n<color=#f0b848><b>").Append(item.Header).Append("</b></color>\n");
 				continue;
 			}
-			bool flag = i == sel;
-			string text = ((item.Value != null) ? item.Value() : "");
-			if (flag)
+			if (i == sel)
 			{
-				stringBuilder.Append("<color=#7fe0ff><b>> ");
+				selRow = page.Count;
+			}
+			if (items[i].Header == null)
+			{
+				selectable++;
+				if (i == sel)
+				{
+					selNo = selectable;
+				}
+			}
+			page.Add(i);
+		}
+		int top = inPage ? Mathf.Clamp(selRow - PageLines / 2, 0, Mathf.Max(0, page.Count - PageLines)) : 0;
+		int end = Mathf.Min(page.Count, top + PageLines);
+		System.Text.StringBuilder lb = new System.Text.StringBuilder();
+		System.Text.StringBuilder vb = new System.Text.StringBuilder();
+		for (int r = top; r < end; r++)
+		{
+			Item item = items[page[r]];
+			if (r > top)
+			{
+				lb.Append('\n');
+				vb.Append('\n');
+			}
+			if (item.Header != null)
+			{
+				lb.Append("<color=#f0b848><b>").Append(Esc(item.Header)).Append("</b></color>");
+				continue;
+			}
+			bool on = inPage && page[r] == sel;
+			string v = (item.Value != null) ? Esc(item.Value()) : "";
+			if (on)
+			{
+				lb.Append("<color=#7fe0ff><b>► ").Append(Esc(item.Label)).Append("</b></color>");
+				if (v.Length > 0)
+				{
+					vb.Append("<color=#7fe0ff><b>◄  ").Append(v).Append("  ►</b></color>");
+				}
 			}
 			else
 			{
-				stringBuilder.Append("   ");
+				lb.Append("    ").Append(Esc(item.Label));
+				if (v.Length > 0)
+				{
+					vb.Append((v == "ON") ? "<color=#9be88a>" : ((v == "off") ? "<color=#9a9a9a>" : "<color=#ffffff>")).Append(v).Append("</color>");
+				}
 			}
-			stringBuilder.Append(item.Label);
-			if (text.Length > 0)
-			{
-				stringBuilder.Append(":  ").Append(flag ? ("< " + text + " >") : text);
-			}
-			if (flag)
-			{
-				stringBuilder.Append("</b></color>");
-			}
-			stringBuilder.Append('\n');
 		}
-		stringBuilder.Append("\n<size=26><color=#bbbbbb>Stick or d-pad: up/down choose, left/right change   A: toggle / select   B: close</color></size>");
-		SettingsMenu.text.text = stringBuilder.ToString();
+		labels.text = lb.ToString();
+		values.text = vb.ToString();
+		string more = ((top > 0) ? "▲ more   " : "") + ((end < page.Count) ? "▼ more" : "");
+		pageCount.text = (inPage && selectable > 0) ? (more + "    " + selNo + " / " + selectable) : more;
+		string h = (inPage && sel >= 0 && sel < items.Count) ? items[sel].Help : null;
+		help.text = string.IsNullOrEmpty(h) ? "" : Esc(h);
+		string sw = OpenXRExtra.FrameActive ? "Bumpers" : "Grips";
+		hint.text = inPage
+			? ("Up/down: choose   Left/right: change   A / trigger: toggle / run   B: back to sections   " + sw + ": switch section")
+			: ("Up/down: choose section   Right / A: open it   B: close   " + sw + ": switch section");
 	}
 
 	private static void Toggle()
@@ -669,6 +845,7 @@ internal static class SettingsMenu
 			}
 			if (!(canvasGo == null))
 			{
+				inPage = false;
 				Build();
 				Open = true;
 				canvasGo.SetActive(value: true);
@@ -696,47 +873,92 @@ internal static class SettingsMenu
 		VRInput.Haptic(mainHand: false, 0.4f, 0.05f);
 	}
 
+	private static GameObject Child(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)
+	{
+		GameObject go = new GameObject(name);
+		go.layer = 5;
+		go.transform.SetParent(parent, worldPositionStays: false);
+		RectTransform rt = go.AddComponent<RectTransform>();
+		rt.anchorMin = anchorMin;
+		rt.anchorMax = anchorMax;
+		rt.offsetMin = offsetMin;
+		rt.offsetMax = offsetMax;
+		return go;
+	}
+
+	private static Text MakeText(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax, int size, TextAnchor align, Font font)
+	{
+		Text t = Child(name, parent, anchorMin, anchorMax, offsetMin, offsetMax).AddComponent<Text>();
+		t.font = font;
+		t.fontSize = size;
+		t.lineSpacing = 1.15f;
+		t.supportRichText = true;
+		t.color = Color.white;
+		t.alignment = align;
+		t.horizontalOverflow = HorizontalWrapMode.Overflow;
+		t.verticalOverflow = VerticalWrapMode.Overflow;
+		return t;
+	}
+
+	private static Image MakeImage(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax, Color c)
+	{
+		Image img = Child(name, parent, anchorMin, anchorMax, offsetMin, offsetMax).AddComponent<Image>();
+		img.color = c;
+		return img;
+	}
+
 	private static void CreateCanvas()
 	{
-		if (!(UIPanel.UICamera == null))
+		if (UIPanel.UICamera == null)
 		{
-			canvasGo = new GameObject("DDVVR_SettingsMenu");
-			UnityEngine.Object.DontDestroyOnLoad(canvasGo);
-			canvasGo.layer = 5;
-			Canvas canvas = canvasGo.AddComponent<Canvas>();
-			canvas.renderMode = RenderMode.ScreenSpaceCamera;
-			canvas.worldCamera = UIPanel.UICamera;
-			canvas.planeDistance = 0.5f;
-			canvas.sortingOrder = 32000;
-			GameObject gameObject = new GameObject("Background");
-			gameObject.layer = 5;
-			gameObject.transform.SetParent(canvasGo.transform, worldPositionStays: false);
-			gameObject.AddComponent<Image>().color = new Color(0.03f, 0.03f, 0.06f, 0.88f);
-			RectTransform component = gameObject.GetComponent<RectTransform>();
-			component.anchorMin = new Vector2(0.18f, 0.04f);
-			component.anchorMax = new Vector2(0.82f, 0.96f);
-			Vector2 offsetMin = (component.offsetMax = Vector2.zero);
-			component.offsetMin = offsetMin;
-			GameObject gameObject2 = new GameObject("Text");
-			gameObject2.layer = 5;
-			gameObject2.transform.SetParent(gameObject.transform, worldPositionStays: false);
-			text = gameObject2.AddComponent<Text>();
-			Font font = UIFont();
-			text.font = font;
-			text.fontSize = 32;
-			text.lineSpacing = 1.05f;
-			text.supportRichText = true;
-			text.color = Color.white;
-			text.alignment = TextAnchor.UpperLeft;
-			text.horizontalOverflow = HorizontalWrapMode.Overflow;
-			text.verticalOverflow = VerticalWrapMode.Overflow;
-			RectTransform component2 = gameObject2.GetComponent<RectTransform>();
-			component2.anchorMin = Vector2.zero;
-			component2.anchorMax = Vector2.one;
-			component2.offsetMin = new Vector2(40f, 30f);
-			component2.offsetMax = new Vector2(-40f, -30f);
-			canvasGo.SetActive(value: false);
-			Plugin.L.LogInfo("Settings menu ready (font " + ((font != null) ? font.name : "none") + ")");
+			return;
 		}
+		canvasGo = new GameObject("DDVVR_SettingsMenu");
+		UnityEngine.Object.DontDestroyOnLoad(canvasGo);
+		canvasGo.layer = 5;
+		Canvas canvas = canvasGo.AddComponent<Canvas>();
+		canvas.renderMode = RenderMode.ScreenSpaceCamera;
+		canvas.worldCamera = UIPanel.UICamera;
+		canvas.planeDistance = 0.5f;
+		canvas.sortingOrder = 32000;
+		Font font = UIFont();
+		Transform bg = MakeImage("Background", canvasGo.transform, new Vector2(0.1f, 0.04f), new Vector2(0.9f, 0.96f), Vector2.zero, Vector2.zero, new Color(0.03f, 0.03f, 0.06f, 0.9f)).transform;
+		// title bar
+		MakeText("Title", bg, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(36f, -78f), new Vector2(-36f, -14f), 40, TextAnchor.MiddleLeft, font).text = "<b>Disney Dreamlight Valley VR  -  settings</b>";
+		MakeImage("TitleLine", bg, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, -84f), new Vector2(-24f, -82f), new Color(1f, 1f, 1f, 0.25f));
+		// sidebar: one button per section
+		const float sideW = 300f;
+		const float bodyTop = -104f;
+		const float tabH = 58f;
+		const float tabGap = 8f;
+		tabBg = new Image[Sections.Length];
+		tabText = new Text[Sections.Length];
+		for (int i = 0; i < Sections.Length; i++)
+		{
+			float y = bodyTop - i * (tabH + tabGap);
+			tabBg[i] = MakeImage("Tab" + i, bg, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, y - tabH), new Vector2(24f + sideW, y), new Color(1f, 1f, 1f, 0.06f));
+			tabText[i] = MakeText("Label", tabBg[i].transform, Vector2.zero, Vector2.one, new Vector2(20f, 0f), new Vector2(-10f, 0f), 30, TextAnchor.MiddleLeft, font);
+			tabText[i].text = Sections[i];
+		}
+		// divider between the sidebar and the page
+		MakeImage("Divider", bg, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(sideW + 44f, 120f), new Vector2(sideW + 47f, -100f), new Color(1f, 1f, 1f, 0.25f));
+		// the page
+		float px = sideW + 70f;
+		pageTitle = MakeText("PageTitle", bg, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(px, bodyTop - 56f), new Vector2(-36f, bodyTop), 36, TextAnchor.MiddleLeft, font);
+		pageTitle.color = new Color(0.94f, 0.72f, 0.28f);
+		pageTitle.fontStyle = FontStyle.Bold;
+		pageCount = MakeText("PageCount", bg, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(px, bodyTop - 56f), new Vector2(-36f, bodyTop), 24, TextAnchor.MiddleRight, font);
+		pageCount.color = new Color(0.7f, 0.7f, 0.7f);
+		labels = MakeText("Labels", bg, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(px, 130f), new Vector2(-36f, bodyTop - 70f), 30, TextAnchor.UpperLeft, font);
+		values = MakeText("Values", bg, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(px, 130f), new Vector2(-36f, bodyTop - 70f), 30, TextAnchor.UpperRight, font);
+		// footer: help for the chosen setting, then the controls
+		MakeImage("FooterLine", bg, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(24f, 110f), new Vector2(-24f, 112f), new Color(1f, 1f, 1f, 0.25f));
+		help = MakeText("Help", bg, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(36f, 52f), new Vector2(-36f, 106f), 26, TextAnchor.MiddleLeft, font);
+		help.color = new Color(0.85f, 0.9f, 1f);
+		help.horizontalOverflow = HorizontalWrapMode.Wrap;
+		hint = MakeText("Hint", bg, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(36f, 10f), new Vector2(-36f, 48f), 22, TextAnchor.MiddleLeft, font);
+		hint.color = new Color(0.73f, 0.73f, 0.73f);
+		canvasGo.SetActive(value: false);
+		Plugin.L.LogInfo("Settings menu ready (font " + ((font != null) ? font.name : "none") + ")");
 	}
 }
