@@ -50,6 +50,8 @@ internal static class EyeMatch
 		try
 		{
 			h.Patch(AccessTools.Method(typeof(Mdl.Graphic.GrassRenderFeature.GrassPass), "RecordRenderGraph"), prefix: new HarmonyMethod(typeof(EyeMatch), nameof(GrassPre)));
+			h.Patch(AccessTools.Method(typeof(Mdl.Graphic.SkyPrepass), "RecordRenderGraph"), prefix: new HarmonyMethod(typeof(EyeMatch), nameof(SkyPre)));
+			h.Patch(AccessTools.Method(typeof(Mdl.Graphic.FogPass), "RecordRenderGraph"), prefix: new HarmonyMethod(typeof(EyeMatch), nameof(FogBlendPre)));
 			h.Patch(AccessTools.Method(typeof(GeometryUtility), "CalculateFrustumPlanes", new Type[] { typeof(Camera), typeof(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Plane>) }), prefix: new HarmonyMethod(typeof(EyeMatch), nameof(PlanesPre)));
 		}
 		catch (Exception ex)
@@ -120,6 +122,62 @@ internal static class EyeMatch
 		}
 		catch
 		{
+		}
+	}
+
+	// ---------- the sky and fog steps' view directions ----------
+	// (Read from the game's sky shader, Hidden/SkyPrePass; the fog shader Hidden/Disney/FogBlend does the same.) It works out each pixel's direction as
+	// unity_CameraToWorld x (x / P.m00, y / P.m11, 1): only the middle of the inverse projection, as if the view were
+	// centred. A VR eye's view is off-centre (each eye to its own side), so each eye's sky was turned a little to
+	// its side and the gradients did not line up. The sky material gets its own camera-to-world matrix with the
+	// off-centre part folded into the forward column, which gives the exact direction per pixel. Sideways only:
+	// both eyes are off-centre the same way up / down, so that doesn't differ between them. Every camera gets one
+	// (the material is shared); other cameras get the plain matrix, the same as URP's.
+	private static readonly int camToWorldId = Shader.PropertyToID("unity_CameraToWorld");
+
+	private static int skyLogged;
+
+	private static void SkyPre(Mdl.Graphic.SkyPrepass __instance)
+	{
+		Directions(__instance != null ? __instance.material : null, "sky");
+	}
+
+	private static void FogBlendPre(Mdl.Graphic.FogPass __instance)
+	{
+		Directions(__instance != null ? __instance.blendMat : null, "fog");
+	}
+
+	private static void Directions(Material m, string what)
+	{
+		try
+		{
+			Camera cam = current;
+			if (m == null || cam == null)
+			{
+				return;
+			}
+			// URP: unity_CameraToWorld = (Scale(1, 1, -1) x view).inverse
+			Matrix4x4 c = (Matrix4x4.Scale(new Vector3(1f, 1f, -1f)) * cam.worldToCameraMatrix).inverse;
+			bool eye = IsEye(cam, left: true) || IsEye(cam, left: false);
+			if (eye && Plugin.MatchEyeEffects.Value)
+			{
+				Matrix4x4 p = cam.projectionMatrix;
+				float ox = p.m00 != 0f ? p.m02 / p.m00 : 0f;
+				Vector4 fwd = c.GetColumn(2) + c.GetColumn(0) * ox;
+				c.SetColumn(2, fwd);
+				if (skyLogged++ < 4)
+				{
+					Plugin.L.LogInfo("Eyes: " + what + " directions for " + cam.name + " moved sideways by " + ox.ToString("0.000") + " (off-centre view)");
+				}
+			}
+			m.SetMatrix(camToWorldId, c);
+		}
+		catch (Exception ex)
+		{
+			if (skyLogged++ < 8)
+			{
+				Plugin.L.LogWarning("Eyes: " + what + " directions: " + ex.Message);
+			}
 		}
 	}
 
