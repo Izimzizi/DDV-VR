@@ -50,6 +50,13 @@ internal class VRRig
 
 	private RenderTexture rightOut;
 
+	// Native pointers of the two output textures, fetched once ([Camera] FastFrameHandover). GetNativeTexturePtr
+	// waits for Unity's render thread to catch up, so calling it every frame stalls the main thread until the
+	// current frame has been drawn and stops the two threads from overlapping.
+	private System.IntPtr leftOutPtr;
+
+	private System.IntPtr rightOutPtr;
+
 	private GraphicsDeviceType deviceType;
 
 	private bool recenterRequested = true;
@@ -760,11 +767,33 @@ internal class VRRig
 		}
 		try
 		{
+			long tq = PerfDiag.Now;
 			Graphics.Blit(leftRT, leftOut, new Vector2(1f, -1f), new Vector2(0f, 1f));
 			Graphics.Blit(rightRT, rightOut, new Vector2(1f, -1f), new Vector2(0f, 1f));
+			PerfDiag.Named("submit: eye blits", tq);
 			FrameSync.Queued();
-			Native.QueueFrame(leftOut.GetNativeTexturePtr(), rightOut.GetNativeTexturePtr());
+			tq = PerfDiag.Now;
+			System.IntPtr lp, rp;
+			if (Plugin.FastFrameHandover.Value)
+			{
+				if (leftOutPtr == System.IntPtr.Zero || rightOutPtr == System.IntPtr.Zero || !leftOut.IsCreated() || !rightOut.IsCreated())
+				{
+					leftOutPtr = leftOut.GetNativeTexturePtr();
+					rightOutPtr = rightOut.GetNativeTexturePtr();
+				}
+				lp = leftOutPtr;
+				rp = rightOutPtr;
+			}
+			else
+			{
+				lp = leftOut.GetNativeTexturePtr();
+				rp = rightOut.GetNativeTexturePtr();
+			}
+			PerfDiag.Named("submit: texture pointers", tq);
+			tq = PerfDiag.Now;
+			Native.QueueFrame(lp, rp);
 			GL.IssuePluginEvent(Native.GetRenderEventFunc(), 1);
+			PerfDiag.Named("submit: QueueFrame + plugin event", tq);
 		}
 		catch (System.Exception ex)
 		{
@@ -776,7 +805,9 @@ internal class VRRig
 		}
 		try
 		{
+			long tm = PerfDiag.Now;
 			Graphics.Blit((Texture)leftRT, (RenderTexture)null);
+			PerfDiag.Named("submit: desktop mirror blit", tm);
 		}
 		catch
 		{

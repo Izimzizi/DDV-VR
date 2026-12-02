@@ -50,6 +50,8 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> SubmitMatchingPose;
 
+	internal static ConfigEntry<bool> FastFrameHandover;
+
 	internal static ConfigEntry<bool> Haptics;
 
 	internal static ConfigEntry<string> MovementDirection;
@@ -407,6 +409,7 @@ public class Plugin : BasePlugin
 		MovementDirection = Config.Bind("General", "MovementDirection", "Head", new ConfigDescription("First person view: which way 'forward' on the move stick goes: Head (where you look), OffHand (where the left controller points) or Aim (where the right controller points).", new AcceptableValueList<string>("Head", "OffHand", "Aim")));
 		SkipIntros = Config.Bind("General", "SkipIntros", defaultValue: false, "Skip the logo / notice screens at startup and the intro video, to reach the main menu sooner.");
 		VerboseLogging = Config.Bind("General", "VerboseLogging", defaultValue: false, "Extra diagnostics in the log.");
+		FastFrameHandover = Config.Bind("Camera", "FastFrameHandover", defaultValue: true, "Hand each frame to the VR bridge without waiting for Unity's render thread (the eye textures' native pointers are fetched once). false = fetch them every frame as before (for testing).");
 		SubmitMatchingPose = Config.Bind("Camera", "SubmitMatchingPose", defaultValue: true, "Each frame goes to the headset with the display time and eye positions it was drawn with. Fixes the whole view juddering when the game's threads overlap. false = as the VR bridge sends it.");
 		UnityFrameLimiter = Config.Bind("Camera", "UnityFrameLimiter", defaultValue: true, "Unity's frame limiter at the headset's refresh rate. Off = only the VR runtime paces the frames (test this if the view judders).");
 		PerfLog = Config.Bind("Diagnostics", "PerfLog", defaultValue: false, "Every 10 s, logs the frame rate and how long each part of the mod and the OpenXR frame calls take (for finding slowdowns).");

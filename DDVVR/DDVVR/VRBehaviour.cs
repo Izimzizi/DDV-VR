@@ -127,7 +127,9 @@ public class VRBehaviour(IntPtr ptr) : MonoBehaviour(ptr)
 			{
 				long t0 = PerfDiag.Now;
 				VRRig.I?.EndOfFrame();
+				long th = PerfDiag.Now;
 				HeldItem.EndOfFrame();
+				PerfDiag.Named("submit: HeldItem.EndOfFrame (reel / rod)", th);
 				PerfDiag.Add(PerfDiag.EndOfFrame, t0);
 			}
 			catch (Exception ex)

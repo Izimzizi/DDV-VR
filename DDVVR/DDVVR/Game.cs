@@ -216,28 +216,30 @@ internal static class Game
 		{ long tq = PerfDiag.Now; Body3P.Apply(FirstPerson && Plugin.HideBodyInFirstPerson.Value); PerfDiag.Named("tick: Body3P", tq); }
 		long t1 = PerfDiag.Now;
 		RenderFix.Tick();
+		PerfDiag.Named("tick: RenderFix", t1);
 		PerfDiag.Add(PerfDiag.OtherTicks, t1);
 		{ long t0 = PerfDiag.Now; SettingsMenu.Tick(); PerfDiag.Add(PerfDiag.SettingsMenu, t0); }
 		t1 = PerfDiag.Now;
 		GlyphFix.Tick();
+		PerfDiag.Named("tick: GlyphFix", t1);
 		PerfDiag.Add(PerfDiag.OtherTicks, t1);
 		if (!VirtualGamepad.Active)
 		{
 			try
 			{
-				{ long t0 = PerfDiag.Now; EventBridge.Tick(); PerfDiag.Add(PerfDiag.EventBridge, t0); }
+				{ long t0 = PerfDiag.Now; EventBridge.Tick(); PerfDiag.Named("tick: EventBridge", t0); PerfDiag.Add(PerfDiag.EventBridge, t0); }
 			}
 			catch (Exception ex)
 			{
 				Plugin.L.LogWarning("Input event bridge: " + ex.Message);
 			}
 		}
-		{ long t0 = PerfDiag.Now; WorldIcons.Tick(); PerfDiag.Add(PerfDiag.WorldIcons, t0); }
-		{ long t0 = PerfDiag.Now; HandHud.Tick(); PerfDiag.Add(PerfDiag.HandHud, t0); }
+		{ long t0 = PerfDiag.Now; WorldIcons.Tick(); PerfDiag.Named("tick: WorldIcons", t0); PerfDiag.Add(PerfDiag.WorldIcons, t0); }
+		{ long t0 = PerfDiag.Now; HandHud.Tick(); PerfDiag.Named("tick: HandHud", t0); PerfDiag.Add(PerfDiag.HandHud, t0); }
 		{ long t0 = PerfDiag.Now; HeldItem.Tick(); PerfDiag.Add(PerfDiag.HeldItem, t0); }
 		{ long t0 = PerfDiag.Now; CharacterHands.Tick(); PerfDiag.Add(PerfDiag.CharacterHands, t0); }
 		{ long t0 = PerfDiag.Now; ToolSwing.Tick(); ToolPour.Tick(); PerfDiag.Add(PerfDiag.ToolSwing, t0); }
-		{ long t0 = PerfDiag.Now; BodyFacing.Tick(); PerfDiag.Add(PerfDiag.OtherTicks, t0); }
+		{ long t0 = PerfDiag.Now; BodyFacing.Tick(); PerfDiag.Named("tick: BodyFacing", t0); PerfDiag.Add(PerfDiag.OtherTicks, t0); }
 		{ long t0 = PerfDiag.Now; ToolDiag.Tick(); PerfDiag.Add(PerfDiag.ToolDiag, t0); }
 		if (!diagDone && PlayerT != null && VRRig.Ready)
 		{

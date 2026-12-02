@@ -245,6 +245,13 @@ internal static class PerfDiag
 						.Append(" / ").Append(((float)item.Value.Calls / System.Math.Max(1, frames)).ToString("F1"))
 						.Append(" / ").Append(Ms(item.Value.Max));
 				}
+				// the sections behind the slow frames: slowest single call over 2 ms
+				sb.Append("\n  spikes (slowest call ms / calls per frame):");
+				foreach (KeyValuePair<string, Acc> item in named.Where((KeyValuePair<string, Acc> k) => k.Value.Max * 1000.0 / Stopwatch.Frequency > 2.0).OrderByDescending((KeyValuePair<string, Acc> k) => k.Value.Max).Take(15))
+				{
+					sb.Append("\n    ").Append(item.Key).Append(": ").Append(Ms(item.Value.Max))
+						.Append(" / ").Append(((float)item.Value.Calls / System.Math.Max(1, frames)).ToString("F1"));
+				}
 			}
 			Plugin.L.LogInfo(sb.ToString());
 		}
