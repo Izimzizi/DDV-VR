@@ -228,12 +228,27 @@ internal static class RenderFix
 		try
 		{
 			h.Patch(HarmonyLib.AccessTools.Method(typeof(Mdl.Graphic.FogPass), "RecordRenderGraph"), prefix: new HarmonyLib.HarmonyMethod(typeof(RenderFix), nameof(FogPre)));
+			h.Patch(HarmonyLib.AccessTools.Method(typeof(Mdl.Graphic.SkyPrepass), "RecordRenderGraph"), prefix: new HarmonyLib.HarmonyMethod(typeof(RenderFix), nameof(SkyPre)));
 		}
 		catch (Exception ex)
 		{
 			Plugin.L.LogWarning("Weather fog switch not installed: " + ex.Message);
 		}
 	}
+
+	// [Camera] GameSky off: the weather pass's sky step is skipped (its fog and water stay)
+	private static bool SkyPre()
+	{
+		bool draw = Plugin.GameSky.Value;
+		if (draw != skyDrawn)
+		{
+			skyDrawn = draw;
+			Plugin.L.LogInfo("Weather sky step " + (draw ? "on" : "off"));
+		}
+		return draw;
+	}
+
+	private static bool skyDrawn = true;
 
 	private static bool FogPre()
 	{

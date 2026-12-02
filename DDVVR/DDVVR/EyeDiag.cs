@@ -131,7 +131,9 @@ internal static class EyeDiag
 				line.Append("\n      grass mask: eye at ").Append(vp.MultiplyPoint(cam.transform.position).ToString("F3"))
 					.Append(", 3 m ahead at ").Append(vp.MultiplyPoint(ahead).ToString("F3"))
 					.Append(", rect ").Append(gp.grassMaskRect.ToString())
-					.Append(", matches ").Append(MaskMatch(vp));
+					.Append(", matches ").Append(MaskMatch(vp))
+					.Append(", offset ").Append(vp.m03.ToString("F5")).Append(' ').Append(vp.m13.ToString("F5")).Append(' ').Append(vp.m23.ToString("F5"))
+					.Append(", scale ").Append(vp.m00.ToString("F5")).Append(' ').Append(vp.m11.ToString("F5")).Append(' ').Append(vp.m22.ToString("F5"));
 			}
 		}
 		catch (Exception ex)

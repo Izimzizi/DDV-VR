@@ -212,6 +212,8 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> SkyNoise;
 
+	internal static ConfigEntry<bool> GameSky;
+
 	internal static ConfigEntry<float> DetailDistance;
 
 	internal static ConfigEntry<bool> HandWheels;
@@ -460,6 +462,7 @@ public class Plugin : BasePlugin
 		GrassDistance = Config.Bind("Camera", "GrassDistance", 1.5f, "How far the game's grass is drawn, times the game's own distance: further pushes the grass popping in / out at its edge away from you.");
 		GrassEdgeMargin = Config.Bind("Camera", "GrassEdgeMargin", 2f, "Grass is drawn this many metres beyond the edges of each eye's view, so blades don't pop in and out at the edges (differently in each eye). 0 = the game's own culling.");
 		SkyNoise = Config.Bind("Camera", "SkyNoise", defaultValue: true, "The weather pass's noise on the sky / fog (off: a smooth sky / fog, in case its patches look different in each eye).");
+		GameSky = Config.Bind("Camera", "GameSky", defaultValue: true, "The weather pass's own sky step (off: the weather pass still draws its fog and water, but not its sky - to test whether that step is what looks different in each eye).");
 		DetailDistance = Config.Bind("Camera", "DetailDistance", 2f, "Models keep their detailed version this many times further than the game's own setting (Unity LOD bias). Each eye picks the model on its own, so a model (and the grass it cuts out of the ground, like roads and placed objects) can switch at a different moment in each eye: further away, you don't see it. 1 = the game's.");
 		RightStickInGameplay = Config.Bind("Aiming", "RightStickInGameplay", defaultValue: false, "First person: send the right stick to the game as its right stick (instead of hand aiming + turning). Normal view always does this.");
 		MenuStickSteps = Config.Bind("Input", "MenuStickSteps", defaultValue: true, "Menus: the left stick moves one item at a time (then repeats slowly while held) instead of racing through lists.");
