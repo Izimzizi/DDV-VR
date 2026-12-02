@@ -45,6 +45,14 @@ becomes that version's section, and the release notes on GitHub are taken from i
   (on by default). (#10)
 - "Calibrate this item" in the VR settings menu: grab the held item with the other hand and move / turn it to
   set its placement (`[Hands] HeldItemOffsets`). The fishing rod gets its own placement. (#10)
+- **Grass, sky, fog and shadows look the same in both eyes** (`[Camera] MatchEyeEffects` and `MatchEyeShadows`,
+  both on; "Eye matching" in the VR settings menu). Both eyes cull with one shared view, so they draw the same
+  objects. They also share one grass mask, so grass is cut the same way at the edges of roads and placed objects.
+  The sky, fog and water caustics shaders get each eye's off-centre view right; before, each eye's sky and haze
+  were turned about 12° to its own side. The right eye uses the left eye's shadow maps each frame.
+- `[Camera] GrassDistance` (1.5): how far grass is drawn, times the game's distance. `[Camera] DetailDistance`
+  (2): models keep their detailed version further away (LOD bias). `[Camera] SkyNoise` (on): the weather's noise
+  on the sky / fog. All also in the VR settings menu, with switches for the game's render passes for testing.
 
 ### Changed
 
@@ -52,6 +60,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   View + Menu combo is removed (`[SteamPad] SettingsCombo` / `SettingsComboHold` are gone), because it also
   opened the game's menu. Y + left stick click still works. (#10)
 - The VR settings menu's Hands section shows only what applies to the chosen hands. (#10)
+- `[Camera] MatchEyeShadows` now makes the shadows the same in both eyes; before, it only made them sharper and
+  steadier.
 - **The VR settings menu has sections:** a sidebar (General, View, First person, Controls, Hands, Tools, Hand
   HUD, Screen, Picture, Eye matching) and one page per section, with values in their own column and a help line
   for the chosen setting. Sidebar: up/down picks a section, right or A opens it; on a page, B goes back to the
@@ -74,6 +84,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
 ### Fixed
 
 - With `SkipIntros` on, the game could crash at the start menu. (#9, #12)
+- `[Camera] NoFog` now switches the game's fog / haze off for good; before, it came back and flickered.
 ## [0.2.0] - 2026-11-30
 
 First release of DDV-VR, a fork of King-EJ's

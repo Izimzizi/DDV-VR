@@ -351,13 +351,6 @@ internal static class EyeMatch
 		current = cam;
 		if (IsEye(cam, left: true))
 		{
-			try
-			{
-				SkyDome.Tick(VRRig.I);
-			}
-			catch
-			{
-			}
 		}
 		if (!Plugin.MatchEyeEffects.Value)
 		{

@@ -211,7 +211,6 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> SkyNoise;
 
-	internal static ConfigEntry<bool> GameSky;
 
 	internal static ConfigEntry<float> DetailDistance;
 
@@ -334,7 +333,6 @@ public class Plugin : BasePlugin
 		StartupSkip.Install(Harmony);
 		RenderFix.Install(Harmony);
 		EyeMatch.Install(Harmony);
-		EyeDiag.Install(Harmony);
 		SpawnHost();
 		L.LogInfo("Disney Dreamlight Valley VR " + Version + " (DDV-VR fork) loaded (Unity " + Application.unityVersion + ", " + SystemInfo.graphicsDeviceType.ToString() + ")");
 		try
@@ -457,10 +455,9 @@ public class Plugin : BasePlugin
 		ToolCloudScale = Config.Bind("UI", "ToolCloudScale2", 0.6f, "Size of the purple tool cloud inside the tool wheel.");
 		SwapXBFirstPerson = Config.Bind("Controls", "SwapXBFirstPerson", defaultValue: true, "First person: X and B swap places (B = use tool, X = the B actions). Menus are not affected.");
 		MatchEyeShadows = Config.Bind("Camera", "MatchEyeShadows", defaultValue: true, "Shadows the same in both eyes: the right eye uses the left eye's shadow maps each frame (also a sharper shadow map and steadier fitting).");
-		MatchEyeEffects = Config.Bind("Camera", "MatchEyeEffects", defaultValue: true, "The game's grass and sky / fog look the same in both eyes (the right eye reuses the left eye's random numbers and sky / fog set-up).");
+		MatchEyeEffects = Config.Bind("Camera", "MatchEyeEffects", defaultValue: true, "The game's grass, sky, fog and water light patterns look the same in both eyes: both eyes cull with one view and share one grass mask, and the sky / fog / caustics shaders get each eye's off-centre view right.");
 		GrassDistance = Config.Bind("Camera", "GrassDistance", 1.5f, "How far the game's grass is drawn, times the game's own distance: further pushes the grass popping in / out at its edge away from you.");
 		SkyNoise = Config.Bind("Camera", "SkyNoise", defaultValue: true, "The weather pass's noise on the sky / fog (off: a smooth sky / fog, in case its patches look different in each eye).");
-		GameSky = Config.Bind("Camera", "GameSky", defaultValue: true, "The weather pass's own sky step. Off: a plain gradient sky (same in both eyes) is drawn instead; the weather pass keeps its water.");
 		DetailDistance = Config.Bind("Camera", "DetailDistance", 2f, "Models keep their detailed version this many times further than the game's own setting (Unity LOD bias). Each eye picks the model on its own, so a model (and the grass it cuts out of the ground, like roads and placed objects) can switch at a different moment in each eye: further away, you don't see it. 1 = the game's.");
 		RightStickInGameplay = Config.Bind("Aiming", "RightStickInGameplay", defaultValue: false, "First person: send the right stick to the game as its right stick (instead of hand aiming + turning). Normal view always does this.");
 		MenuStickSteps = Config.Bind("Input", "MenuStickSteps", defaultValue: true, "Menus: the left stick moves one item at a time (then repeats slowly while held) instead of racing through lists.");

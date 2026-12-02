@@ -250,7 +250,6 @@ internal static class SettingsMenu
 		Bool("Match grass / sky / fog in both eyes", Plugin.MatchEyeEffects);
 		Num("  grass distance (x game)", Plugin.GrassDistance, 0.25f, 0.5f, 4f);
 		Bool("  sky / fog noise", Plugin.SkyNoise);
-		Bool("  game sky (weather sky step)", Plugin.GameSky, "Off: a plain gradient sky, the same in both eyes, instead of the game's.");
 		// the game's own render passes, each on / off (to find one that looks different in each eye)
 		Head("Game render passes (testing)");
 		HashSet<string> passNames = new HashSet<string>();

@@ -184,7 +184,6 @@ internal static class Game
 		}
 		Body3P.Apply(FirstPerson && Plugin.HideBodyInFirstPerson.Value);
 		RenderFix.Tick();
-		EyeDiag.Tick();
 		SettingsMenu.Tick();
 		GlyphFix.Tick();
 		if (!VirtualGamepad.Active)
