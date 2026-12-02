@@ -27,6 +27,9 @@ internal static class MenuFallback
 	private static int vrPresses;
 	private static int padPresses;
 
+	// The title / start menu is up (checked once a second).
+	public static bool OnStartMenu => startMenu != null;
+
 	public static void Tick()
 	{
 		try

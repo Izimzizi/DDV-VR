@@ -233,6 +233,12 @@ internal static class SettingsMenu
 		Num("Screen distance (m)", Plugin.UIDistance, 0.1f, 0.5f, 4f);
 		Num("Screen width (m)", Plugin.UIWidth, 0.1f, 0.4f, 4f);
 		Num("Screen height", Plugin.UIHeightOffset, 0.05f, -1f, 1f);
+		Bool("Menus stay in first person", Plugin.MenusInFirstPerson, "Map, quest log, settings... open in front of you without leaving first person.");
+		Bool("Screen at the game's resolution", Plugin.UIMatchGameResolution, "Keeps the game's menus whole and centred. Set the game's own resolution higher for sharper text.");
+		Head("Title screen");
+		Bool("Title screen room", Plugin.MenuTheater, "Before the game world: a quiet room with a big fixed screen.");
+		Num("  big screen distance (m)", Plugin.TheaterScreenDistance, 0.25f, 1f, 10f);
+		Num("  big screen width (m)", Plugin.TheaterScreenWidth, 0.25f, 1f, 12f);
 		Head("Prompts");
 		Bool("Prompts float in the world", Plugin.WorldPrompts, "Interact buttons, progress circles, speech bubbles hang at what they belong to.");
 		Num("Prompt size", Plugin.WorldPromptSize, 0.0001f, 0.0001f, 0.005f, "0.####");

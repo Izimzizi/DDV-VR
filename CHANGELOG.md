@@ -54,8 +54,16 @@ becomes that version's section, and the release notes on GitHub are taken from i
   (2): models keep their detailed version further away (LOD bias). `[Camera] SkyNoise` (on): the weather's noise
   on the sky / fog. All also in the VR settings menu, with switches for the game's render passes for testing. (#14)
 
+- **Title screen room:** before the game world (intros, title / start menu, loading) you stand in a quiet room
+  with a starry sky, in front of a big fixed screen with the game's menus. `[UI] MenuTheater` (on by default),
+  `TheaterScreenDistance`, `TheaterScreenWidth`; also in the VR settings menu under Screen.
+
 ### Changed
 
+- **Menus stay in first person:** with the first person view, the map, quest log, settings and other menus open
+  on the screen in front of you instead of switching to the game's camera. Build mode, the wardrobe and
+  conversations, where the game moves its camera to show something, still use it. `[UI] MenusInFirstPerson` (on
+  by default). A menu that opens shows up straight in front of you.
 - **The VR settings menu opens with both stick clicks** (holding them re-centres the view). The Steam Frame's
   View + Menu combo is removed (`[SteamPad] SettingsCombo` / `SettingsComboHold` are gone), because it also
   opened the game's menu. Y + left stick click still works. (#10)
@@ -83,6 +91,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Fixed
 
+- Menus (the title screen, the inventory and others) were cut off or off centre on the VR screen. The game places
+  parts of its menus by the window size, and the VR screen was drawn at a different size; it now follows the game
+  window (`[UI] MatchGameResolution`, on by default).
 - With `SkipIntros` on, the game could crash at the start menu. (#9, #12)
 - `[Camera] NoFog` now switches the game's fog / haze off for good; before, it came back and flickered. (#14)
 ## [0.2.0] - 2026-11-30

@@ -87,6 +87,11 @@ internal static class Game
 
 	public static bool InCutscene;
 
+	// The game world has been played in since the title screen (player and game camera on, no menu).
+	public static bool InWorld;
+
+	private static bool lastMenu;
+
 	private static Camera cutCam;
 
 	private static float nextCut;
@@ -169,7 +174,29 @@ internal static class Game
 			Plugin.L.LogInfo("View: " + Plugin.ViewMode.Value);
 		}
 		InCutscene = CutsceneOn();
-		FirstPerson = ((Plugin.ViewMode.Value == "FirstPerson" && PlayerT != null) & flag2 & flag3) && !flag8 && !InCutscene;
+		if (MenuFallback.OnStartMenu)
+		{
+			InWorld = false;
+		}
+		else if (flag2 && flag3 && !flag8)
+		{
+			InWorld = true;
+		}
+		MenuTheater.Set(Plugin.MenuTheater.Value && !InWorld && !InCutscene);
+		// Menus: the game switches its camera off for its menu screens (map, quest log, settings...) or shows
+		// them with a UI camera; first person stays on for those. When the game keeps its own camera on and
+		// takes the walking controls with no menu screen (build mode, wardrobe, conversations) it is showing
+		// something with that camera, so the view goes to it as before.
+		bool flag11 = !flag8 || (Plugin.MenusInFirstPerson.Value && InWorld && (!flag3 || flag6));
+		FirstPerson = (Plugin.ViewMode.Value == "FirstPerson" && PlayerT != null) & flag2 && flag11 && !InCutscene && !MenuTheater.Active;
+		if (flag8 != lastMenu)
+		{
+			lastMenu = flag8;
+			if (flag8)
+			{
+				UIPanel.RecenterForMenu();
+			}
+		}
 		if (FirstPerson != lastFirst)
 		{
 			lastFirst = FirstPerson;
@@ -510,6 +537,10 @@ internal static class Game
 
 	public static void BeforeRender()
 	{
+		if (VRRig.Ready && VRRig.I != null)
+		{
+			MenuTheater.ApplyEyes(VRRig.I);
+		}
 		if (MainCam == null || MainCam.WasCollected)
 		{
 			return;
@@ -566,6 +597,7 @@ internal static class Game
 			{
 				i.RightEye.cullingMask = num;
 			}
+			MenuTheater.ApplyEyes(i);
 		}
 	}
 
@@ -593,6 +625,14 @@ internal static class Game
 	public static void GetAnchor(VRRig rig, out Vector3 pos, out float yaw, out bool followYaw, out float pitch)
 	{
 		pitch = 0f;
+		if (MenuTheater.Active)
+		{
+			followYaw = true;
+			yaw = 0f;
+			pos = MenuTheater.EyePos;
+			haveSmooth = false;
+			return;
+		}
 		if (BuildMode && haveCamPos && !FirstPerson)
 		{
 			followYaw = true;
@@ -913,7 +953,7 @@ internal static class Game
 		Camera[] array = new Camera[2] { i.LeftEye, i.RightEye };
 		foreach (Camera camera in array)
 		{
-			if (camera == null)
+			if (camera == null || MenuTheater.Active)
 			{
 				continue;
 			}

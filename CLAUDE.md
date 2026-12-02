@@ -28,6 +28,37 @@ non-commercial; `LICENSES README.txt` must ship with any redistribution. **Open 
   GitHub release with it (CONTRIBUTING.md > Releasing). Versions are our own semver from 0.2.0, set only in
   `Plugin.Version`.
 
+## Reading the game's code (set up, use it)
+
+Read the game's code before guessing at a fix or feature that depends on how the game works. This is how the eye
+mismatches were fixed (#14). Everything lives in `.decomp/`, which is git-ignored, never committed and local to
+this PC. If the game updates, re-run the tools.
+
+- **Decompiled C# (IL2CPP):** dumps from Cpp2IL `2022.1.0-pre-release.21` (the game's metadata is v31, which
+  Il2CppDumper doesn't support).
+  - `.decomp/cpp2il/isil/IsilDump/<assembly>/<namespace>/<Type>.txt` holds the disassembly of every method,
+    with named calls and string literals.
+  - `.decomp/cpp2il/cs/DiffableCs/...` holds class outlines with field offsets, to match `[reg+0xNN]` in the
+    dumps.
+  - To re-run (about 25 s): `.decomp/cpp2il/Cpp2IL-2022.1.0-pre-release.21-Windows.exe --game-path "<game>"
+    --output-as isil` (or `diffable-cs`) `--output-to <dir>`.
+- **Shaders:** AssetRipper 2.0 is in `.decomp/assetripper/app`.
+  - `.decomp/assetripper/export` holds `globalgamemanagers.assets`, where the game's hidden render shaders live
+    (e.g. `Hidden/SkyPrePass`, `Hidden/Disney/FogBlend`), exported as YAML.
+  - Run it headless: `AssetRipper.GUI.Free.exe --headless --port N`. Then send form-encoded POSTs to
+    `/Settings/Update` (`ShaderExportMode=Yaml`), `/LoadFolder` (`path=`, a folder holding a copy of the asset
+    files) and `/Export/UnityProject` (`path=`).
+  - Its "Decompile" shader mode gives only a dummy. Use
+    `python -I .decomp/shaders/carve.py <shader>.asset <outdir>` instead, which LZ4-decodes and cuts out the
+    DXBC programs. Then disassemble with
+    `"C:\Program Files (x86)\Windows Kits\10\bin\10.0.26100.0\x64\fxc.exe" -dumpbin -Fc out.asm sNN.dxbc`.
+  - The YAML's `m_MatrixParams` / `m_VectorParams` map `cb0` byte offsets (`m_Index` / 16) to names.
+  - Disassembly already done: `.decomp/shaders/`.
+- **Lessons:**
+  - Patching URP methods with struct arguments breaks them; methods with class arguments are fine.
+  - A `unity_*` camera matrix set on a material is ignored. Set it in a postfix on
+    `ScriptableRenderer.SetCameraMatrices`.
+
 ## Key internals
 
 - `OpenXR.dll` is King-EJ's closed native bridge with the OpenXR loader linked in. `OpenXRExtra.cs` hooks the

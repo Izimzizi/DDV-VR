@@ -15,3 +15,6 @@ dist/
 
 # personal task list, kept locally only
 TODO.md
+
+# decompiled game code / shaders and the tools for them (see CLAUDE.md > Reading the game's code)
+.decomp/
