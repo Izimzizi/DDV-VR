@@ -49,7 +49,7 @@ internal static class QualityDiag
 			{
 				sb.Append("\n  URP ").Append(a.name).Append(": render scale ").Append(a.renderScale.ToString("0.##")).Append(", MSAA ").Append(a.msaaSampleCount)
 					.Append(", HDR ").Append(a.supportsHDR).Append(", shadows: map ").Append(a.mainLightShadowmapResolution).Append(", cascades ").Append(a.shadowCascadeCount)
-					.Append(", distance ").Append(a.shadowDistance.ToString("0")).Append(", soft ").Append(a.supportsSoftShadows)
+					.Append(", distance ").Append(a.shadowDistance.ToString("0")).Append(", soft ").Append(a.supportsSoftShadows).Append(", refresh every ").Append(a.mainLightShadowmapRefreshRate).Append(" frames")
 					.Append("; additional lights ").Append(a.additionalLightsRenderingMode).Append(" max ").Append(a.maxAdditionalLightsCount)
 					.Append("; depth texture ").Append(a.supportsCameraDepthTexture).Append(", opaque texture ").Append(a.supportsCameraOpaqueTexture);
 			}

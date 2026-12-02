@@ -3,18 +3,10 @@ using UnityEngine;
 
 namespace DDVVR;
 
-// Texture streaming (mipmap streaming). Unity loads each texture's detail levels as the cameras need them, within
-// a memory budget. Two VR eyes with a wide view can need more than the game's budget, so Unity keeps loading and
-// dropping detail, and the uploads land on the render thread as frame-time jumps. [Camera] TextureBudget multiplies
-// the game's budget; PerfLog logs the streaming state each window.
+// Texture streaming (mipmap streaming) state for PerfLog: Unity loads each texture's detail levels as the cameras
+// need them, within the game's memory budget, and the uploads land on the render thread.
 internal static class TextureStreaming
 {
-	private static float gameBudget = -1f;
-
-	private static float setBudget = -1f;
-
-	private static float nextApply;
-
 	// per PerfLog window
 	private static int frames;
 
@@ -30,23 +22,6 @@ internal static class TextureStreaming
 	{
 		try
 		{
-			if (Time.unscaledTime > nextApply)
-			{
-				nextApply = Time.unscaledTime + 2f;
-				float cur = QualitySettings.streamingMipmapsMemoryBudget;
-				// the game sets (and may change) its own budget: remember it whenever it isn't the one we set
-				if (setBudget < 0f || Mathf.Abs(cur - setBudget) > 0.5f)
-				{
-					gameBudget = cur;
-				}
-				float want = gameBudget * Mathf.Clamp(Plugin.TextureBudget.Value, 0.5f, 16f);
-				if (Mathf.Abs(cur - want) > 0.5f)
-				{
-					QualitySettings.streamingMipmapsMemoryBudget = want;
-					Plugin.L.LogInfo("Texture streaming budget " + want.ToString("0") + " MB (the game's " + gameBudget.ToString("0") + " MB x " + Plugin.TextureBudget.Value.ToString("0.##") + ")");
-				}
-				setBudget = want;
-			}
 			if (!PerfDiag.On)
 			{
 				return;

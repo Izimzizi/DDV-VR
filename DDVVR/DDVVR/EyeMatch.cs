@@ -55,7 +55,7 @@ internal static class EyeMatch
 		{
 			h.Patch(AccessTools.Method(typeof(Mdl.Graphic.GrassRenderFeature.GrassPass), "RecordRenderGraph"), prefix: new HarmonyMethod(typeof(EyeMatch), nameof(GrassPre)));
 			h.Patch(AccessTools.Method(typeof(UnityEngine.Rendering.Universal.ScriptableRenderer), "SetCameraMatrices"), postfix: new HarmonyMethod(typeof(EyeMatch), nameof(CameraMatricesPost)));
-			h.Patch(AccessTools.Method(typeof(UnityEngine.Rendering.Universal.Internal.MainLightShadowCasterPass), "Setup"), postfix: new HarmonyMethod(typeof(EyeMatch), nameof(ShadowSetupPost)));
+			h.Patch(AccessTools.Method(typeof(UnityEngine.Rendering.Universal.Internal.MainLightShadowCasterPass), "Setup"), prefix: new HarmonyMethod(typeof(EyeMatch), nameof(ShadowSetupPre)), postfix: new HarmonyMethod(typeof(EyeMatch), nameof(ShadowSetupPost)));
 			h.Patch(AccessTools.Method(typeof(GeometryUtility), "CalculateFrustumPlanes", new Type[] { typeof(Camera), typeof(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Plane>) }), prefix: new HarmonyMethod(typeof(EyeMatch), nameof(PlanesPre)));
 		}
 		catch (Exception ex)
@@ -188,8 +188,71 @@ internal static class EyeMatch
 
 	private static int shadowLogged;
 
-	private static void ShadowSetupPost(UnityEngine.Rendering.Universal.Internal.MainLightShadowCasterPass __instance, UnityEngine.Rendering.Universal.UniversalCameraData cameraData, bool __result)
+	// ---------- the right eye keeps the left eye's shadow map ----------
+	// (Read from the game's URP MainLightShadowCasterPass.) With a refresh rate above 1 the pass draws into one
+	// shadow texture kept between cameras, and when it needs no "cascade refresh" it redraws only the first cascade
+	// (each cascade clears only its own square) and keeps the others. The refresh is forced whenever the camera
+	// differs from the last one, so with two eyes every eye drew every cascade every frame. With MatchEyeShadows the
+	// right eye's cascades are the left eye's anyway, so [Camera] ShareEyeShadowMap lets the right eye keep the left
+	// eye's far cascades. The left eye still draws all of them every frame, as before.
+	private static IntPtr lastShadowCam;
+
+	private static int sharedLogged;
+
+	private static int leftShadowCascades = -1;
+
+	private static bool leftShadowKept;
+
+	private static void ShadowSetupPre(UnityEngine.Rendering.Universal.Internal.MainLightShadowCasterPass __instance, UnityEngine.Rendering.Universal.UniversalCameraData cameraData, UnityEngine.Rendering.Universal.UniversalShadowData shadowData, ref int __state)
 	{
+		__state = -1;
+		try
+		{
+			if (__instance == null || cameraData == null || shadowData == null || !Plugin.MatchEyeShadows.Value || !Plugin.ShareEyeShadowMap.Value)
+			{
+				return;
+			}
+			Camera cam = cameraData.camera;
+			bool left = IsEye(cam, left: true);
+			if (!left && !IsEye(cam, left: false))
+			{
+				return;
+			}
+			// a rate above 1 makes Setup keep the shadow texture between cameras
+			__state = shadowData.refreshRate;
+			if (__state < 2)
+			{
+				shadowData.refreshRate = 2;
+			}
+			if (left)
+			{
+				// the left eye always draws every cascade
+				__instance.m_LastFullRefreshCamera = null;
+			}
+		}
+		catch (Exception ex)
+		{
+			if (shadowLogged++ < 3)
+			{
+				Plugin.L.LogWarning("Eyes: shadow map sharing: " + ex.Message);
+			}
+		}
+	}
+
+	private static void ShadowSetupPost(UnityEngine.Rendering.Universal.Internal.MainLightShadowCasterPass __instance, UnityEngine.Rendering.Universal.UniversalCameraData cameraData, UnityEngine.Rendering.Universal.UniversalShadowData shadowData, bool __result, int __state)
+	{
+		IntPtr prevCam = lastShadowCam;
+		try
+		{
+			lastShadowCam = (cameraData == null || cameraData.camera == null) ? IntPtr.Zero : cameraData.camera.Pointer;
+			if (__state >= 0 && shadowData != null)
+			{
+				shadowData.refreshRate = __state;
+			}
+		}
+		catch
+		{
+		}
 		try
 		{
 			if (!__result || __instance == null || cameraData == null || !Plugin.MatchEyeShadows.Value)
@@ -222,6 +285,8 @@ internal static class EyeMatch
 					leftSplits[i] = splits[i];
 				}
 				leftShadowFrame = Time.frameCount;
+				leftShadowCascades = __instance.m_ShadowCasterCascadesCount;
+				leftShadowKept = __state >= 0 && __instance.m_RefreshRate > 1 && __instance.m_needsCascadeRefresh;
 			}
 			else if (IsEye(cam, left: false) && leftShadowFrame == Time.frameCount && leftSlices.Length == slices.Length && leftSplits.Length == splits.Length)
 			{
@@ -233,9 +298,18 @@ internal static class EyeMatch
 				{
 					splits[i] = leftSplits[i];
 				}
-				if (shadowLogged++ < 1)
+				// keep the left eye's far cascades: only when the left eye drew all of them into the kept texture
+				// just now, with nothing else drawing shadows in between
+				bool keep = __state >= 0 && leftShadowKept && prevCam == VRRig.I.LeftEye.Pointer && __instance.m_RefreshRate > 1
+					&& __instance.m_ShadowCasterCascadesCount == leftShadowCascades && leftShadowCascades > 1;
+				if (keep)
 				{
-					Plugin.L.LogInfo("Eyes: the right eye uses the left eye's shadow cascades (" + slices.Length + ")");
+					__instance.m_needsCascadeRefresh = false;
+				}
+				if (shadowLogged++ < 1 || (keep && sharedLogged++ < 1))
+				{
+					Plugin.L.LogInfo("Eyes: the right eye uses the left eye's shadow cascades (" + slices.Length + ")"
+						+ (keep ? ", and keeps " + (leftShadowCascades - 1) + " of " + leftShadowCascades + " drawn by the left eye (game refresh rate " + __state + ")" : ""));
 				}
 			}
 		}

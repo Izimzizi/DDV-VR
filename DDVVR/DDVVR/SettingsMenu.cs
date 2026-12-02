@@ -248,13 +248,13 @@ internal static class SettingsMenu
 		Bool("Post processing", Plugin.PostProcessing, "The game's colour grading, bloom...");
 		Bool("No depth-of-field blur", Plugin.NoDepthOfField);
 		Bool("No fog / haze", Plugin.NoFog);
-		Num("Texture memory (x game)", Plugin.TextureBudget, 0.5f, 0.5f, 8f, "0.#", "Texture streaming budget. Higher = less loading / dropping of texture detail while you look around (more video memory).");
 		Bool("Fast frame hand-over", Plugin.FastFrameHandover, "Doesn't wait for the render thread each frame. Off = as before (for testing).");
 		Bool("Unity frame limiter", Plugin.UnityFrameLimiter, "Off = only the VR runtime paces the frames. Try off if the view judders.");
 		Choice("Flat game camera", Plugin.FlatCameraMode, "The game's own camera, not seen in VR. Off = fastest, Full = slowest.");
 
 		Page(SecEyes);
 		Bool("Match shadows in both eyes", Plugin.MatchEyeShadows);
+		Bool("Right eye reuses the shadow map", Plugin.ShareEyeShadowMap);
 		Num("Detail distance (x game)", Plugin.DetailDistance, 0.25f, 1f, 6f, "0.##", "Models keep their detailed version further away, so they don't switch differently in each eye nearby.");
 		Bool("Match grass / sky / fog in both eyes", Plugin.MatchEyeEffects);
 		Num("  grass distance (x game)", Plugin.GrassDistance, 0.25f, 0.5f, 4f);

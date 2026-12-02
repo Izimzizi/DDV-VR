@@ -62,8 +62,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
   on the sky / fog. All also in the VR settings menu, with switches for the game's render passes for testing. (#14)
 - Diagnostic for developers: `[Diagnostics] PerfLog` (off by default) logs the frame rate, the mod's time per part,
   the OpenXR frame calls and the frame submit check every 10 s.
-- `[Camera] TextureBudget` (1 = the game's): texture streaming memory budget, times the game's. Also in the VR settings
-  menu (Picture).
+- `[Camera] ShareEyeShadowMap` (on by default, with `MatchEyeShadows`): the right eye keeps the far shadow cascades
+  the left eye just drew instead of drawing them all again; it draws only the nearest one. Less render work on
+  presets with more than one cascade (Medium and up). "Right eye reuses the shadow map" in the VR settings menu
+  (Eye matching).
 - `[Camera] UnityFrameLimiter` (on by default): Unity's frame limiter at the headset's refresh rate; off leaves the
   pacing to the VR runtime alone. Also in the VR settings menu (Picture), for testing.
 

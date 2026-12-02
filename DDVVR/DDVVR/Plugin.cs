@@ -214,7 +214,6 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> NoFog;
 
-	internal static ConfigEntry<float> TextureBudget;
 
 
 	internal static ConfigEntry<bool> VirtualGamepad;
@@ -222,6 +221,8 @@ public class Plugin : BasePlugin
 	internal static ConfigEntry<bool> SwapXBFirstPerson;
 
 	internal static ConfigEntry<bool> MatchEyeShadows;
+
+	internal static ConfigEntry<bool> ShareEyeShadowMap;
 
 	internal static ConfigEntry<bool> MatchEyeEffects;
 
@@ -455,6 +456,7 @@ public class Plugin : BasePlugin
 		ToolCloudScale = Config.Bind("UI", "ToolCloudScale2", 0.6f, "Size of the purple tool cloud inside the tool wheel.");
 		SwapXBFirstPerson = Config.Bind("Controls", "SwapXBFirstPerson", defaultValue: true, "First person: X and B swap places (B = use tool, X = the B actions). Menus are not affected.");
 		MatchEyeShadows = Config.Bind("Camera", "MatchEyeShadows", defaultValue: true, "Shadows the same in both eyes: the right eye uses the left eye's shadow maps each frame (also a sharper shadow map and steadier fitting).");
+		ShareEyeShadowMap = Config.Bind("Camera", "ShareEyeShadowMap", defaultValue: true, "With MatchEyeShadows: the right eye keeps the far shadow cascades the left eye just drew instead of drawing them again (less work per frame on presets with more than one cascade).");
 		MatchEyeEffects = Config.Bind("Camera", "MatchEyeEffects", defaultValue: true, "The game's grass, sky, fog and water light patterns look the same in both eyes: both eyes cull with one view and share one grass mask, and the sky / fog / caustics shaders get each eye's off-centre view right.");
 		GrassDistance = Config.Bind("Camera", "GrassDistance", 1.5f, "How far the game's grass is drawn, times the game's own distance: further pushes the grass popping in / out at its edge away from you.");
 		SkyNoise = Config.Bind("Camera", "SkyNoise", defaultValue: true, "The weather pass's noise on the sky / fog (off: a smooth sky / fog, in case its patches look different in each eye).");
@@ -499,7 +501,6 @@ public class Plugin : BasePlugin
 		MenusInFirstPerson = Config.Bind("UI", "MenusInFirstPerson", defaultValue: true, "First person view: stay in first person while a menu (map, quest log, settings, inventory...) is open. Scenes where the game moves its own camera to show something (build mode, wardrobe, conversations) still use the game's camera.");
 		HudOnScreen = Config.Bind("UI", "HudOnScreen", defaultValue: true, "Show the game's HUD and menus on the floating VR screen.");
 		NoDepthOfField = Config.Bind("Camera", "NoDepthOfField", defaultValue: true, "Switch off the game's depth-of-field blur (and motion blur) - blurry backgrounds feel wrong in VR.");
-		TextureBudget = Config.Bind("Camera", "TextureBudget", 1f, "Texture streaming memory budget, times the game's. Two VR eyes can need more texture detail than the game's budget, so Unity keeps loading and dropping it (frame-time jumps). Try 2-4 (uses more video memory).");
 		NoFog = Config.Bind("Camera", "NoFog", defaultValue: true, "Switch off the scene fog / distance haze.");
 		UIPlainRender = Config.Bind("UI", "UIPlainRender", defaultValue: true, "Skip the game's picture effects (painterly / film look, weather) when drawing the VR screen, so it stays see-through.");
 		HandModel = Config.Bind("Hands", "HandModel", "Custom", new ConfigDescription("VR hands: Hand = built-in hand, Custom = your own .obj mesh (CustomHandFile), Box = small blocks, None = invisible. The right hand hides while it holds the weapon (first person).", new AcceptableValueList<string>("Hand", "Custom", "Box", "None")));
