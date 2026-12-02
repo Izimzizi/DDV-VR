@@ -139,6 +139,7 @@ internal static class SettingsMenu
 		Bool("No depth-of-field blur", Plugin.NoDepthOfField);
 		Bool("No fog / haze", Plugin.NoFog);
 		Bool("Match shadows in both eyes", Plugin.MatchEyeShadows);
+		Bool("Match grass / sky / fog in both eyes", Plugin.MatchEyeEffects);
 		Choice("Flat game camera (Lite = fish bubbles, cheap)", Plugin.FlatCameraMode);
 		Head("Screen (HUD / menus)");
 		Choice("Screen position", Plugin.UIFollowMode);

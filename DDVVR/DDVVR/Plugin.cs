@@ -224,6 +224,8 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> MatchEyeShadows;
 
+	internal static ConfigEntry<bool> MatchEyeEffects;
+
 	internal static ConfigEntry<bool> HandWheels;
 
 	internal static ConfigEntry<float> HandWheelScale;
@@ -355,6 +357,7 @@ public class Plugin : BasePlugin
 		global::DDVVR.ToolDiag.Install(Harmony);
 		global::DDVVR.ToolSwing.Install(Harmony);
 		StartupSkip.Install(Harmony);
+		EyeMatch.Install(Harmony);
 		EyeDiag.Install(Harmony);
 		SpawnHost();
 		L.LogInfo("Disney Dreamlight Valley VR " + Version + " (DDV-VR fork) loaded (Unity " + Application.unityVersion + ", " + SystemInfo.graphicsDeviceType.ToString() + ")");
@@ -482,6 +485,7 @@ public class Plugin : BasePlugin
 		ToolCloudScale = Config.Bind("UI", "ToolCloudScale2", 0.6f, "Size of the purple tool cloud inside the tool wheel.");
 		SwapXBFirstPerson = Config.Bind("Controls", "SwapXBFirstPerson", defaultValue: true, "First person: X and B swap places (B = use tool, X = the B actions). Menus are not affected.");
 		MatchEyeShadows = Config.Bind("Camera", "MatchEyeShadows", defaultValue: true, "Steadier shadows that look the same in both eyes (sharper shadow map, stable shadow fitting).");
+		MatchEyeEffects = Config.Bind("Camera", "MatchEyeEffects", defaultValue: true, "The game's grass and sky / fog look the same in both eyes (the right eye reuses the left eye's random numbers and sky / fog set-up).");
 		FlashlightInLeftHand = Config.Bind("Aiming", "FlashlightInLeftHand", defaultValue: true, "First person: the character's flashlight shines from your left controller (point it where you want light).");
 		FlashlightPositionOffset = Config.Bind("Aiming", "FlashlightPositionOffset", "0,0,0.05", "Moves the flashlight in your left hand (metres: x right, y up, z forward).");
 		EyeFix = Config.Bind("Camera", "EyeFix", "DummyFirst", "DummyFirst = an extra small camera draws before the eyes (made both eyes match in other games with this render setup). Empty = off. The automatic eye test may change it.");
