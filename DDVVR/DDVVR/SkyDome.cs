@@ -35,7 +35,8 @@ internal static class SkyDome
 	// called when the left eye starts drawing (once per frame)
 	public static void Tick(VRRig rig)
 	{
-		bool want = !Plugin.GameSky.Value && rig != null && rig.Head != null;
+		// off for now: the fog step covers it, and skipping the fog step loses the water (tested)
+		bool want = false;
 		if (!want)
 		{
 			if (dome != null && dome.activeSelf)
