@@ -55,6 +55,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   on the sky / fog. All also in the VR settings menu, with switches for the game's render passes for testing. (#14)
 - Diagnostic for developers: `[Diagnostics] PerfLog` (off by default) logs the frame rate, the mod's time per part,
   the OpenXR frame calls and the frame submit check every 10 s.
+- `[Camera] LampShadows` (on by default): lamps' shadows as the game has them; off drops the shadows of street
+  lights and other point / spot lights, which both eyes draw. Also in the VR settings menu (Picture).
 - `[Camera] UnityFrameLimiter` (on by default): Unity's frame limiter at the headset's refresh rate; off leaves the
   pacing to the VR runtime alone. Also in the VR settings menu (Picture), for testing.
 
@@ -103,7 +105,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
   positions; each frame now goes out with the ones it was drawn with (`[Camera] SubmitMatchingPose`, on by default,
   "Frames sent with their own eye positions" in the VR settings menu).
 - Smoother frame times: the character hands' skinning, scene searches and the render-effect scan no longer cost
-  several milliseconds a frame or cause regular spikes.
+  several milliseconds a frame or cause regular spikes. Frames are handed to the VR bridge without waiting for
+  Unity's render thread (`[Camera] FastFrameHandover`, on by default), which made busy scenes jump between about 1
+  and 11 ms. The tool check, the feet search and the world prompts no longer search the whole scene or the whole
+  character every second.
 - With `SkipIntros` on, the game could crash at the start menu. (#9, #12)
 - `[Camera] NoFog` now switches the game's fog / haze off for good; before, it came back and flickered. (#14)
 ## [0.2.0] - 2026-11-30

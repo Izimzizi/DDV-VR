@@ -17,6 +17,13 @@ internal static class WorldIcons
 
 	private static float nextScan;
 
+	// gizmo type names by object (the type lookup goes through the game's reflection)
+	private static readonly System.Collections.Generic.Dictionary<IntPtr, string> typeNames = new System.Collections.Generic.Dictionary<IntPtr, string>();
+
+	private static float nextCountLog;
+
+	private static int countLogs;
+
 	private static int logs;
 
 	private static bool hooked;
@@ -170,8 +177,14 @@ internal static class WorldIcons
 		try
 		{
 			gizmos.Clear();
-			foreach (InfoGizmo item in UnityEngine.Object.FindObjectsByType<InfoGizmo>(FindObjectsSortMode.None))
+			long tq = PerfDiag.Now;
+			Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppArrayBase<InfoGizmo> found = UnityEngine.Object.FindObjectsByType<InfoGizmo>(FindObjectsSortMode.None);
+			PerfDiag.Named("icons: find gizmos", tq);
+			tq = PerfDiag.Now;
+			int seenCount = 0;
+			foreach (InfoGizmo item in found)
 			{
+				seenCount++;
 				if (item == null)
 				{
 					continue;
@@ -196,7 +209,15 @@ internal static class WorldIcons
 				}
 				if (!(gameObject == null) && !(gameObject.GetComponent<RectTransform>() != null))
 				{
-					string name = item.GetIl2CppType().Name;
+					if (!typeNames.TryGetValue(item.Pointer, out var name))
+					{
+						name = item.GetIl2CppType().Name;
+						if (typeNames.Count > 4000)
+						{
+							typeNames.Clear();
+						}
+						typeNames[item.Pointer] = name;
+					}
 					if (ScreenOnly(name))
 					{
 						ToPicker(item, name);
@@ -206,6 +227,13 @@ internal static class WorldIcons
 						gizmos.Add(item);
 					}
 				}
+			}
+			PerfDiag.Named("icons: sort gizmos", tq);
+			if (PerfDiag.On && countLogs < 20 && Time.unscaledTime > nextCountLog)
+			{
+				nextCountLog = Time.unscaledTime + 30f;
+				countLogs++;
+				Plugin.L.LogInfo("World icons: " + seenCount + " gizmos in the scene, " + gizmos.Count + " placed in the world");
 			}
 		}
 		catch (Exception ex)

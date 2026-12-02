@@ -248,6 +248,7 @@ internal static class SettingsMenu
 		Bool("Post processing", Plugin.PostProcessing, "The game's colour grading, bloom...");
 		Bool("No depth-of-field blur", Plugin.NoDepthOfField);
 		Bool("No fog / haze", Plugin.NoFog);
+		Bool("Lamp shadows", Plugin.LampShadows, "Street lights and other lamps cast shadows. Off = faster where many lamps are in view (the sun's shadows stay).");
 		Bool("Fast frame hand-over", Plugin.FastFrameHandover, "Doesn't wait for the render thread each frame. Off = as before (for testing).");
 		Bool("Frames sent with their own eye positions", Plugin.SubmitMatchingPose, "Stops the whole view juddering. Off = as the VR bridge sends them (for testing).");
 		Bool("Unity frame limiter", Plugin.UnityFrameLimiter, "Off = only the VR runtime paces the frames. Try off if the view judders.");

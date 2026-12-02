@@ -90,6 +90,9 @@ internal static class HeldItem
 
 	private static float nextTools;
 
+	// the equipped tool when the tool list was last searched: the list is searched again only when it changes
+	private static IntPtr toolsEquipped;
+
 	private static bool toolLogged;
 
 	private static PlayerNavigation nav;
@@ -330,9 +333,15 @@ internal static class HeldItem
 				{
 					if (VRRig.Ready && Game.FirstPerson)
 					{
+						long tq = PerfDiag.Now;
 						CloudToWheel();
+						PerfDiag.Named("pose: HeldItem cloud to wheel", tq);
+						tq = PerfDiag.Now;
 						FeetToGround();
+						PerfDiag.Named("pose: HeldItem feet to ground", tq);
+						tq = PerfDiag.Now;
 						ShowOffToHand();
+						PerfDiag.Named("pose: HeldItem show-off to hand", tq);
 					}
 				}
 				catch
@@ -846,7 +855,8 @@ internal static class HeldItem
 		{
 			return;
 		}
-		if (Time.unscaledTime > nextFeet || (footL != null && footL.WasCollected))
+		// search the character's whole hierarchy only while the feet are not found (it costs several ms)
+		if ((footL == null || footL.WasCollected || footR == null || footR.WasCollected) && Time.unscaledTime > nextFeet)
 		{
 			nextFeet = Time.unscaledTime + 2f;
 			footL = (footR = null);
@@ -2404,9 +2414,21 @@ internal static class HeldItem
 		pinR.Clear();
 		carriedLine = null;
 		carriedRod = null;
-		if (tools == null || Time.unscaledTime > nextTools)
+		// The scene-wide search for tools costs several ms. A tool in use is the equipped one, so search again only
+		// when the player's equipped tool changes (or every 30 s, for safety), not every second as before.
+		IntPtr eq = IntPtr.Zero;
+		try
 		{
-			nextTools = Time.unscaledTime + 1f;
+			Tool e = Game.Ply?.Toolbox?.EquippedTool;
+			eq = (e == null) ? IntPtr.Zero : e.Pointer;
+		}
+		catch
+		{
+		}
+		if (tools == null || eq != toolsEquipped || Time.unscaledTime > nextTools)
+		{
+			toolsEquipped = eq;
+			nextTools = Time.unscaledTime + 30f;
 			try
 			{
 				tools = UnityEngine.Object.FindObjectsByType<Tool>(FindObjectsSortMode.None);
