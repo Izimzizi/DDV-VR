@@ -309,6 +309,16 @@ internal static class EyeMatch
 	private static void OnBegin(Camera cam)
 	{
 		current = cam;
+		if (IsEye(cam, left: true))
+		{
+			try
+			{
+				SkyDome.Tick(VRRig.I);
+			}
+			catch
+			{
+			}
+		}
 		if (!Plugin.MatchEyeEffects.Value)
 		{
 			if (sharedCull && IsEye(cam, left: true))
@@ -335,7 +345,6 @@ internal static class EyeMatch
 					}
 				}
 				ApplySkyNoise();
-				SkyDome.Tick(VRRig.I);
 				leftState = UnityEngine.Random.state;
 				leftFrame = Time.frameCount;
 			}
