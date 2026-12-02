@@ -154,13 +154,14 @@ internal struct XrSessionCreateInfo
 	[FieldOffset(24)] public ulong SystemId;
 }
 
-[StructLayout(LayoutKind.Explicit, Size = 56)]
+// XrPosef is all floats (4-byte aligned), so it follows the enum directly at 20
+[StructLayout(LayoutKind.Explicit, Size = 48)]
 internal struct XrReferenceSpaceCreateInfo
 {
 	[FieldOffset(0)] public int Type;
 	[FieldOffset(8)] public IntPtr Next;
 	[FieldOffset(16)] public int ReferenceSpaceType;
-	[FieldOffset(24)] public XrPosef PoseInReferenceSpace;
+	[FieldOffset(20)] public XrPosef PoseInReferenceSpace;
 }
 
 [StructLayout(LayoutKind.Explicit, Size = 64)]
