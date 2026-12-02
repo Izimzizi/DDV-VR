@@ -456,7 +456,7 @@ public class Plugin : BasePlugin
 		HeldItemOffsets = Config.Bind("Hands", "HeldItemOffsets", "acc_wateringcan=0,0.08,0.04,-30,180,120;acc_gardeningShovel=-0.02,-0.36,-0.1,-90,120,-15;acc_pickaxe=-0.14,-0.08,-0.1,30,-165,15;acc_phone=-0.04,-0.1,0.04,0,165,-60", "Each held item's own placement (set in the VR settings menu while holding it): name=px,py,pz,rx,ry,rz;...");
 		ToolCloudScale = Config.Bind("UI", "ToolCloudScale2", 0.6f, "Size of the purple tool cloud inside the tool wheel.");
 		SwapXBFirstPerson = Config.Bind("Controls", "SwapXBFirstPerson", defaultValue: true, "First person: X and B swap places (B = use tool, X = the B actions). Menus are not affected.");
-		MatchEyeShadows = Config.Bind("Camera", "MatchEyeShadows", defaultValue: true, "Steadier shadows that look the same in both eyes (sharper shadow map, stable shadow fitting).");
+		MatchEyeShadows = Config.Bind("Camera", "MatchEyeShadows", defaultValue: true, "Shadows the same in both eyes: the right eye uses the left eye's shadow maps each frame (also a sharper shadow map and steadier fitting).");
 		MatchEyeEffects = Config.Bind("Camera", "MatchEyeEffects", defaultValue: true, "The game's grass and sky / fog look the same in both eyes (the right eye reuses the left eye's random numbers and sky / fog set-up).");
 		GrassDistance = Config.Bind("Camera", "GrassDistance", 1.5f, "How far the game's grass is drawn, times the game's own distance: further pushes the grass popping in / out at its edge away from you.");
 		SkyNoise = Config.Bind("Camera", "SkyNoise", defaultValue: true, "The weather pass's noise on the sky / fog (off: a smooth sky / fog, in case its patches look different in each eye).");

@@ -51,6 +51,7 @@ internal static class EyeMatch
 		{
 			h.Patch(AccessTools.Method(typeof(Mdl.Graphic.GrassRenderFeature.GrassPass), "RecordRenderGraph"), prefix: new HarmonyMethod(typeof(EyeMatch), nameof(GrassPre)));
 			h.Patch(AccessTools.Method(typeof(UnityEngine.Rendering.Universal.ScriptableRenderer), "SetCameraMatrices"), postfix: new HarmonyMethod(typeof(EyeMatch), nameof(CameraMatricesPost)));
+			h.Patch(AccessTools.Method(typeof(UnityEngine.Rendering.Universal.Internal.MainLightShadowCasterPass), "Setup"), postfix: new HarmonyMethod(typeof(EyeMatch), nameof(ShadowSetupPost)));
 			h.Patch(AccessTools.Method(typeof(GeometryUtility), "CalculateFrustumPlanes", new Type[] { typeof(Camera), typeof(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Plane>) }), prefix: new HarmonyMethod(typeof(EyeMatch), nameof(PlanesPre)));
 		}
 		catch (Exception ex)
@@ -165,6 +166,80 @@ internal static class EyeMatch
 			if (skyLogged++ < 6)
 			{
 				Plugin.L.LogWarning("Eyes: sky / fog directions: " + ex.Message);
+			}
+		}
+	}
+
+	// ---------- one shadow layout for both eyes ----------
+	// (Read from URP's MainLightShadowCasterPass.) Setup fits the sun's shadow cascades to the drawing camera's
+	// view every frame, so each eye had its own shadow maps, placed and sized a little differently: shadow edges
+	// fell on different shadow pixels in each eye. [Camera] MatchEyeShadows: after the right eye's Setup, its
+	// cascades (where each shadow map sits, its split distances and the casters it culls) are replaced by the
+	// left eye's from the same frame, so both eyes draw and read the same shadow maps.
+	private static UnityEngine.Rendering.Universal.ShadowSliceData[] leftSlices;
+
+	private static Vector4[] leftSplits;
+
+	private static int leftShadowFrame = -1;
+
+	private static int shadowLogged;
+
+	private static void ShadowSetupPost(UnityEngine.Rendering.Universal.Internal.MainLightShadowCasterPass __instance, UnityEngine.Rendering.Universal.UniversalCameraData cameraData, bool __result)
+	{
+		try
+		{
+			if (!__result || __instance == null || cameraData == null || !Plugin.MatchEyeShadows.Value)
+			{
+				return;
+			}
+			Camera cam = cameraData.camera;
+			var slices = __instance.m_CascadeSlices;
+			var splits = __instance.m_CascadeSplitDistances;
+			if (cam == null || slices == null || splits == null)
+			{
+				return;
+			}
+			if (IsEye(cam, left: true))
+			{
+				if (leftSlices == null || leftSlices.Length != slices.Length)
+				{
+					leftSlices = new UnityEngine.Rendering.Universal.ShadowSliceData[slices.Length];
+				}
+				if (leftSplits == null || leftSplits.Length != splits.Length)
+				{
+					leftSplits = new Vector4[splits.Length];
+				}
+				for (int i = 0; i < slices.Length; i++)
+				{
+					leftSlices[i] = slices[i];
+				}
+				for (int i = 0; i < splits.Length; i++)
+				{
+					leftSplits[i] = splits[i];
+				}
+				leftShadowFrame = Time.frameCount;
+			}
+			else if (IsEye(cam, left: false) && leftShadowFrame == Time.frameCount && leftSlices.Length == slices.Length && leftSplits.Length == splits.Length)
+			{
+				for (int i = 0; i < slices.Length; i++)
+				{
+					slices[i] = leftSlices[i];
+				}
+				for (int i = 0; i < splits.Length; i++)
+				{
+					splits[i] = leftSplits[i];
+				}
+				if (shadowLogged++ < 1)
+				{
+					Plugin.L.LogInfo("Eyes: the right eye uses the left eye's shadow cascades (" + slices.Length + ")");
+				}
+			}
+		}
+		catch (Exception ex)
+		{
+			if (shadowLogged++ < 3)
+			{
+				Plugin.L.LogWarning("Eyes: shadows: " + ex.Message);
 			}
 		}
 	}
