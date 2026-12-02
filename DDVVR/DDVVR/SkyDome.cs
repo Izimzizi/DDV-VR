@@ -7,9 +7,9 @@ namespace DDVVR;
 
 // [Camera] GameSky off skips the weather pass's sky step (it looked different in each eye); without it the
 // daytime sky is black. This dome stands in: a big sphere around your head, drawn first (behind everything)
-// with a gradient from the horizon colour up to the sky colour, the same in both eyes. The colours are the
-// scene's ambient sky / horizon colours, which follow the time of day. The game's stars still show over it.
-// The sky material's own colours are logged so the dome can be matched to them.
+// with a gradient from the horizon colour up to the sky colour, the same in both eyes, coloured from how high
+// the sun is (the scene's ambient colours are a flat grey). The fog step is skipped with it (it lays the sky
+// step's output over the sky). The game's stars still show over it.
 internal static class SkyDome
 {
 	private static GameObject dome;
@@ -133,15 +133,49 @@ internal static class SkyDome
 		}
 	}
 
+	private static Light sun;
+
+	private static float nextSunLook;
+
+	// The sun: the scene's sun light, else the brightest directional light (looked up again now and then - the
+	// game swaps lights between scenes).
+	private static Light Sun()
+	{
+		if (sun != null && !sun.WasCollected && sun.isActiveAndEnabled)
+		{
+			return sun;
+		}
+		if (Time.unscaledTime < nextSunLook)
+		{
+			return null;
+		}
+		nextSunLook = Time.unscaledTime + 5f;
+		sun = RenderSettings.sun;
+		if (sun == null || !sun.isActiveAndEnabled)
+		{
+			sun = null;
+			foreach (Light l in UnityEngine.Object.FindObjectsOfType<Light>())
+			{
+				if (l != null && l.isActiveAndEnabled && l.type == LightType.Directional && (sun == null || l.intensity > sun.intensity))
+				{
+					sun = l;
+				}
+			}
+		}
+		return sun;
+	}
+
+	// sky colours from how high the sun is: blue by day, warm at the horizon around sunrise / sunset, dark at night
 	private static void Colour()
 	{
-		Color top = RenderSettings.ambientSkyColor;
-		Color horizon = RenderSettings.ambientEquatorColor;
-		if (top.maxColorComponent < 0.001f && horizon.maxColorComponent < 0.001f)
-		{
-			top = new Color(0.33f, 0.58f, 0.92f);
-			horizon = new Color(0.72f, 0.84f, 0.95f);
-		}
+		Light s = Sun();
+		float elev = s != null ? -s.transform.forward.y : 0.5f;
+		float day = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.08f, 0.3f, elev));
+		float warm = Mathf.Clamp01(1f - Mathf.Abs(elev - 0.04f) / 0.18f);
+		Color top = Color.Lerp(new Color(0.012f, 0.02f, 0.06f), new Color(0.27f, 0.52f, 0.9f), day);
+		Color horizon = Color.Lerp(new Color(0.04f, 0.05f, 0.11f), new Color(0.68f, 0.82f, 0.95f), day);
+		horizon = Color.Lerp(horizon, new Color(0.96f, 0.6f, 0.36f), warm * 0.75f);
+		top = Color.Lerp(top, new Color(0.38f, 0.42f, 0.68f), warm * 0.4f);
 		top.a = horizon.a = 1f;
 		if (top == lastTop && horizon == lastHorizon)
 		{
@@ -161,7 +195,8 @@ internal static class SkyDome
 	// what the game's sky step works with: its material's colours, the ambient colours
 	private static void LogSky()
 	{
-		StringBuilder sb = new StringBuilder("Sky dome colours: ambient sky ");
+		Light sl = Sun();
+		StringBuilder sb = new StringBuilder("Sky dome: sun " + (sl != null ? sl.name + " height " + (-sl.transform.forward.y).ToString("0.00") : "none") + ", colours top " + lastTop + " horizon " + lastHorizon + "; ambient sky ");
 		sb.Append(RenderSettings.ambientSkyColor).Append(", horizon ").Append(RenderSettings.ambientEquatorColor).Append(", ground ").Append(RenderSettings.ambientGroundColor).Append(", mode ").Append(RenderSettings.ambientMode);
 		try
 		{

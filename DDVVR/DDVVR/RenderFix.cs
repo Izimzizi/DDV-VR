@@ -252,7 +252,8 @@ internal static class RenderFix
 
 	private static bool FogPre()
 	{
-		bool draw = !Plugin.NoFog.Value;
+		// the fog step lays the sky step's output over the sky: without the sky step (GameSky off) it would be black
+		bool draw = !Plugin.NoFog.Value && Plugin.GameSky.Value;
 		if (draw != fogDrawn)
 		{
 			fogDrawn = draw;
