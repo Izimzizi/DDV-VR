@@ -50,6 +50,7 @@ internal static class EyeMatch
 		try
 		{
 			h.Patch(AccessTools.Method(typeof(Mdl.Graphic.GrassRenderFeature.GrassPass), "RecordRenderGraph"), prefix: new HarmonyMethod(typeof(EyeMatch), nameof(GrassPre)));
+			h.Patch(AccessTools.Method(typeof(GeometryUtility), "CalculateFrustumPlanes", new Type[] { typeof(Camera), typeof(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Plane>) }), prefix: new HarmonyMethod(typeof(EyeMatch), nameof(PlanesPre)));
 		}
 		catch (Exception ex)
 		{
@@ -57,87 +58,68 @@ internal static class EyeMatch
 		}
 	}
 
-	// ---------- grass: drawn past the edges of each eye's view, and further out ----------
-	// The grass pass culls its blades with the drawing eye's view (GrassRenderFeature.frustrumPlanes, worked out
-	// for each camera just before the pass): a blade whose root is just outside one eye's view pops in and out
-	// there, differently in each eye. For the VR eyes the sides are moved out by [Camera] GrassEdgeMargin and the
-	// far end by GrassDistance (the game's own grass distance is scaled the same).
-	private static int grassFrame = -1;
-
-	private static IntPtr grassCam;
-
+	// ---------- grass: one mask window and one culling view for both eyes ----------
+	// (Read from the game's code.) For each camera GrassRenderFeature.AddRenderPasses works out the camera's view
+	// planes (GeometryUtility.CalculateFrustumPlanes(camera, frustrumPlanes)) and from them the patch of ground
+	// the grass can be on; that patch becomes the window of the top-down grass mask (1024 x 1024: roads and placed
+	// objects are stamped into it and cut the grass). Each eye's view differs, so each eye got its own window and
+	// its own grid of mask pixels: at the edge of a cut-out a blade fell on a cut pixel in one eye and an uncut
+	// pixel in the other. For the VR eyes the planes now come from the one view both eyes cull with
+	// (SharedCulling), so both eyes get the same planes, window and mask in a frame.
 	private static float grassDistOrig = -1f;
 
-	private static int grassLogged;
+	private static int planesLogged;
 
-	// (Tried: giving the right eye the left eye's grass mask window, GrassPass.grassMaskVP - the windows differ
-	// per eye, but sharing it made the right eye grow grass on roads: the mask is not drawn from that field.)
+	private static bool PlanesPre(Camera camera, Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Plane> planes)
+	{
+		if (!sharedCull || camera == null || planes == null || !Plugin.MatchEyeEffects.Value || (!IsEye(camera, left: true) && !IsEye(camera, left: false)))
+		{
+			return true;
+		}
+		try
+		{
+			GeometryUtility.CalculateFrustumPlanes(camera.cullingMatrix, planes);
+			if (planesLogged++ < 1)
+			{
+				Plugin.L.LogInfo("Eyes: grass and its mask set up with the shared view (" + camera.name + ")");
+			}
+			return false;
+		}
+		catch (Exception ex)
+		{
+			if (planesLogged++ < 3)
+			{
+				Plugin.L.LogWarning("Eyes: grass view: " + ex.Message);
+			}
+			return true;
+		}
+	}
 
+	// [Camera] GrassDistance scales the game's grass distance (read when the grass is set up for a camera, so the
+	// mask window grows with it)
 	private static void GrassPre()
 	{
 		try
 		{
 			Mdl.Graphic.GrassRenderFeature g = Mdl.Graphic.GrassRenderFeature.instance;
-			if (g == null)
+			Mdl.Graphic.GrassSettings s = g != null ? g.settings : null;
+			if (s == null)
 			{
 				return;
 			}
-			Mdl.Graphic.GrassSettings s = g.settings;
-			if (s != null)
+			if (grassDistOrig < 0f)
 			{
-				if (grassDistOrig < 0f)
-				{
-					grassDistOrig = s.maxGrassDistance;
-				}
-				float want = grassDistOrig * Mathf.Clamp(Plugin.GrassDistance.Value, 0.25f, 8f);
-				if (Mathf.Abs(s.maxGrassDistance - want) > 0.01f)
-				{
-					s.maxGrassDistance = want;
-					Plugin.L.LogInfo("Grass drawn to " + want.ToString("0") + " m (the game's " + grassDistOrig.ToString("0") + " m x " + Plugin.GrassDistance.Value.ToString("0.##") + ")");
-				}
+				grassDistOrig = s.maxGrassDistance;
 			}
-			if (current == null || (!IsEye(current, left: true) && !IsEye(current, left: false)))
+			float want = grassDistOrig * Mathf.Clamp(Plugin.GrassDistance.Value, 0.25f, 8f);
+			if (Mathf.Abs(s.maxGrassDistance - want) > 0.01f)
 			{
-				return;
-			}
-			// once per eye per frame (the planes are worked out again for each camera)
-			if (grassFrame == Time.frameCount && grassCam == current.Pointer)
-			{
-				return;
-			}
-			grassFrame = Time.frameCount;
-			grassCam = current.Pointer;
-			Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Plane> planes = g.frustrumPlanes;
-			if (planes == null || planes.Length < 6)
-			{
-				return;
-			}
-			float margin = Mathf.Max(0f, Plugin.GrassEdgeMargin.Value);
-			for (int i = 0; i < 4; i++)
-			{
-				Plane p = planes[i];
-				p.distance += margin;
-				planes[i] = p;
-			}
-			float mult = Mathf.Clamp(Plugin.GrassDistance.Value, 0.25f, 8f);
-			Plane far = planes[5];
-			float farDist = Vector3.Dot(far.normal, current.transform.position) + far.distance;
-			if (farDist > 0f)
-			{
-				far.distance += (mult - 1f) * farDist;
-				planes[5] = far;
-			}
-			if (grassLogged++ < 2)
-			{
-				Plugin.L.LogInfo("Grass for " + current.name + ": culled " + margin.ToString("0.#") + " m past the view edges, out to " + (farDist * mult).ToString("0") + " m");
+				s.maxGrassDistance = want;
+				Plugin.L.LogInfo("Grass drawn to " + want.ToString("0") + " m (the game's " + grassDistOrig.ToString("0") + " m x " + Plugin.GrassDistance.Value.ToString("0.##") + ")");
 			}
 		}
-		catch (Exception ex)
+		catch
 		{
-			if (grassLogged++ < 2)
-			{
-				Plugin.L.LogWarning("Grass culling: " + ex.Message);
-			}
 		}
 	}
 

@@ -249,7 +249,6 @@ internal static class SettingsMenu
 		Num("Detail distance (x game)", Plugin.DetailDistance, 0.25f, 1f, 6f, "0.##", "Models keep their detailed version further away, so they don't switch differently in each eye nearby.");
 		Bool("Match grass / sky / fog in both eyes", Plugin.MatchEyeEffects);
 		Num("  grass distance (x game)", Plugin.GrassDistance, 0.25f, 0.5f, 4f);
-		Num("  grass beyond view edges (m)", Plugin.GrassEdgeMargin, 0.5f, 0f, 10f);
 		Bool("  sky / fog noise", Plugin.SkyNoise);
 		Bool("  game sky (weather sky step)", Plugin.GameSky, "Off: a plain gradient sky, the same in both eyes, instead of the game's.");
 		// the game's own render passes, each on / off (to find one that looks different in each eye)

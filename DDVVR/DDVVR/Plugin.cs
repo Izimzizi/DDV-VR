@@ -208,7 +208,6 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<float> GrassDistance;
 
-	internal static ConfigEntry<float> GrassEdgeMargin;
 
 	internal static ConfigEntry<bool> SkyNoise;
 
@@ -460,7 +459,6 @@ public class Plugin : BasePlugin
 		MatchEyeShadows = Config.Bind("Camera", "MatchEyeShadows", defaultValue: true, "Steadier shadows that look the same in both eyes (sharper shadow map, stable shadow fitting).");
 		MatchEyeEffects = Config.Bind("Camera", "MatchEyeEffects", defaultValue: true, "The game's grass and sky / fog look the same in both eyes (the right eye reuses the left eye's random numbers and sky / fog set-up).");
 		GrassDistance = Config.Bind("Camera", "GrassDistance", 1.5f, "How far the game's grass is drawn, times the game's own distance: further pushes the grass popping in / out at its edge away from you.");
-		GrassEdgeMargin = Config.Bind("Camera", "GrassEdgeMargin", 2f, "Grass is drawn this many metres beyond the edges of each eye's view, so blades don't pop in and out at the edges (differently in each eye). 0 = the game's own culling.");
 		SkyNoise = Config.Bind("Camera", "SkyNoise", defaultValue: true, "The weather pass's noise on the sky / fog (off: a smooth sky / fog, in case its patches look different in each eye).");
 		GameSky = Config.Bind("Camera", "GameSky", defaultValue: true, "The weather pass's own sky step. Off: a plain gradient sky (same in both eyes) is drawn instead; the weather pass keeps its water.");
 		DetailDistance = Config.Bind("Camera", "DetailDistance", 2f, "Models keep their detailed version this many times further than the game's own setting (Unity LOD bias). Each eye picks the model on its own, so a model (and the grass it cuts out of the ground, like roads and placed objects) can switch at a different moment in each eye: further away, you don't see it. 1 = the game's.");
