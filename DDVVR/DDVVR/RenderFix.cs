@@ -237,8 +237,26 @@ internal static class RenderFix
 	}
 
 	// [Camera] GameSky off: the weather pass's sky step is skipped (its fog and water stay)
+	private static float skyResOrig = -1f;
+
 	private static bool SkyPre()
 	{
+		try
+		{
+			if (skyResOrig < 0f)
+			{
+				skyResOrig = Mdl.Graphic.SkyPrepass.resolutionFactor;
+			}
+			float res = Plugin.SkyFullRes.Value ? 1f : skyResOrig;
+			if (Mdl.Graphic.SkyPrepass.resolutionFactor != res)
+			{
+				Mdl.Graphic.SkyPrepass.resolutionFactor = res;
+				Plugin.L.LogInfo("Weather sky resolution factor " + res + " (the game's " + skyResOrig + ")");
+			}
+		}
+		catch
+		{
+		}
 		bool draw = Plugin.GameSky.Value;
 		if (draw != skyDrawn)
 		{

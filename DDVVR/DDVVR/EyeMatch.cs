@@ -50,6 +50,7 @@ internal static class EyeMatch
 		try
 		{
 			h.Patch(AccessTools.Method(typeof(Mdl.Graphic.GrassRenderFeature.GrassPass), "RecordRenderGraph"), prefix: new HarmonyMethod(typeof(EyeMatch), nameof(GrassPre)));
+			h.Patch(AccessTools.Method(typeof(Mdl.Graphic.GrassRenderFeature.GrassMaskPass), "RecordRenderGraph"), prefix: new HarmonyMethod(typeof(EyeMatch), nameof(MaskPre)));
 		}
 		catch (Exception ex)
 		{
@@ -70,8 +71,73 @@ internal static class EyeMatch
 
 	private static int grassLogged;
 
+	// ---------- one grass mask window for both eyes ----------
+	// Roads and placed objects cut the grass out through a top-down mask. Its window (GrassPass.grassMaskVP) is
+	// placed from each eye's own view - the two came out about 12 m apart in the same frame (the eyes look in
+	// slightly different directions) - so each eye's mask fell on different texels and cut different blades at
+	// every edge. The right eye now uses the left eye's window, both when the mask is drawn and when the grass
+	// reads it.
+	private static Matrix4x4 leftMaskVP;
+
+	private static Rect leftMaskRect;
+
+	private static int maskFrame = -1;
+
+	private static int maskLogged;
+
+	private static void MaskWindow()
+	{
+		if (!Plugin.MatchEyeEffects.Value || current == null)
+		{
+			return;
+		}
+		Mdl.Graphic.GrassRenderFeature g = Mdl.Graphic.GrassRenderFeature.instance;
+		Mdl.Graphic.GrassRenderFeature.GrassPass gp = g != null ? g.grassPass : null;
+		if (gp == null)
+		{
+			return;
+		}
+		if (IsEye(current, left: true))
+		{
+			leftMaskVP = gp.grassMaskVP;
+			leftMaskRect = gp.grassMaskRect;
+			maskFrame = Time.frameCount;
+		}
+		else if (IsEye(current, left: false) && maskFrame == Time.frameCount)
+		{
+			if (maskLogged++ < 2)
+			{
+				Plugin.L.LogInfo("Eyes: right eye grass mask window moved to the left eye's (offset " + gp.grassMaskVP.m03.ToString("F3") + " " + gp.grassMaskVP.m13.ToString("F3") + " -> " + leftMaskVP.m03.ToString("F3") + " " + leftMaskVP.m13.ToString("F3") + ")");
+			}
+			gp.grassMaskVP = leftMaskVP;
+			gp.grassMaskRect = leftMaskRect;
+		}
+	}
+
+	private static void MaskPre()
+	{
+		try
+		{
+			MaskWindow();
+		}
+		catch (Exception ex)
+		{
+			if (maskLogged++ < 2)
+			{
+				Plugin.L.LogWarning("Grass mask window: " + ex.Message);
+			}
+		}
+	}
+
 	private static void GrassPre()
 	{
+		try
+		{
+			MaskWindow();
+		}
+		catch
+		{
+		}
 		try
 		{
 			Mdl.Graphic.GrassRenderFeature g = Mdl.Graphic.GrassRenderFeature.instance;
@@ -257,8 +323,19 @@ internal static class EyeMatch
 		{
 			if (IsEye(cam, left: true))
 			{
-				SharedCulling(VRRig.I);
+				try
+				{
+					SharedCulling(VRRig.I);
+				}
+				catch (Exception ex)
+				{
+					if (cullLogged++ < 3)
+					{
+						Plugin.L.LogWarning("Eyes: shared culling failed: " + ex.GetType().Name + ": " + ex.Message);
+					}
+				}
 				ApplySkyNoise();
+				SkyDome.Tick(VRRig.I);
 				leftState = UnityEngine.Random.state;
 				leftFrame = Time.frameCount;
 			}
@@ -269,10 +346,16 @@ internal static class EyeMatch
 				restore = true;
 			}
 		}
-		catch
+		catch (Exception ex)
 		{
+			if (beginLogged++ < 3)
+			{
+				Plugin.L.LogWarning("Eyes: camera start: " + ex.GetType().Name + ": " + ex.Message);
+			}
 		}
 	}
+
+	private static int beginLogged;
 
 	private static void OnEnd(Camera cam)
 	{

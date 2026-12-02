@@ -251,7 +251,8 @@ internal static class SettingsMenu
 		Num("  grass distance (x game)", Plugin.GrassDistance, 0.25f, 0.5f, 4f);
 		Num("  grass beyond view edges (m)", Plugin.GrassEdgeMargin, 0.5f, 0f, 10f);
 		Bool("  sky / fog noise", Plugin.SkyNoise);
-		Bool("  game sky (weather sky step)", Plugin.GameSky, "Off: the weather keeps its fog and water but draws no sky of its own (test).");
+		Bool("  game sky (weather sky step)", Plugin.GameSky, "Off: a plain gradient sky, the same in both eyes, instead of the game's.");
+		Bool("  game sky at full resolution", Plugin.SkyFullRes, "The game draws its sky smaller and stretches it, which can differ per eye.");
 		// the game's own render passes, each on / off (to find one that looks different in each eye)
 		Head("Game render passes (testing)");
 		HashSet<string> passNames = new HashSet<string>();
