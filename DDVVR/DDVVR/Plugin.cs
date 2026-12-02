@@ -331,6 +331,7 @@ public class Plugin : BasePlugin
 		global::DDVVR.ToolDiag.Install(Harmony);
 		global::DDVVR.ToolSwing.Install(Harmony);
 		StartupSkip.Install(Harmony);
+		RenderFix.Install(Harmony);
 		EyeMatch.Install(Harmony);
 		EyeDiag.Install(Harmony);
 		SpawnHost();

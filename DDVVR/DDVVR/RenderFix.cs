@@ -38,7 +38,7 @@ internal static class RenderFix
 
 	private static bool fogSaved;
 
-	private static bool fogWarned;
+	private static bool fogDrawn = true;
 
 	private static float lodBiasGame = 1f;
 
@@ -218,24 +218,32 @@ internal static class RenderFix
 		catch
 		{
 		}
-		// the game's own fog / haze is its weather render pass (Unity's scene fog is not used): its static switch
+	}
+
+	// The game's own fog / haze is its weather render pass (Unity's scene fog is not used). Its static switch
+	// FogPass.drawFog is set by the game itself as the weather changes (setting it from here flickered), so with
+	// [Camera] NoFog the pass is skipped instead.
+	public static void Install(HarmonyLib.Harmony h)
+	{
 		try
 		{
-			bool draw = !Plugin.NoFog.Value;
-			if (Mdl.Graphic.FogPass.drawFog != draw)
-			{
-				Mdl.Graphic.FogPass.drawFog = draw;
-				Plugin.L.LogInfo("Weather fog / haze " + (draw ? "on" : "off"));
-			}
+			h.Patch(HarmonyLib.AccessTools.Method(typeof(Mdl.Graphic.FogPass), "RecordRenderGraph"), prefix: new HarmonyLib.HarmonyMethod(typeof(RenderFix), nameof(FogPre)));
 		}
 		catch (Exception ex)
 		{
-			if (!fogWarned)
-			{
-				fogWarned = true;
-				Plugin.L.LogWarning("Weather fog switch: " + ex.Message);
-			}
+			Plugin.L.LogWarning("Weather fog switch not installed: " + ex.Message);
 		}
+	}
+
+	private static bool FogPre()
+	{
+		bool draw = !Plugin.NoFog.Value;
+		if (draw != fogDrawn)
+		{
+			fogDrawn = draw;
+			Plugin.L.LogInfo("Weather fog / haze " + (draw ? "on" : "off"));
+		}
+		return draw;
 	}
 
 	private static void Shadows()

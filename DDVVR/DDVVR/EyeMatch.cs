@@ -183,17 +183,81 @@ internal static class EyeMatch
 		return eye != null && cam.Pointer == eye.Pointer;
 	}
 
+	// ---------- one culling view for both eyes ----------
+	// Each eye left out the objects outside its own view, and an object left out is not stamped into the grass
+	// mask either (roads and placed objects cut the grass out a little beyond themselves): next to a building
+	// just outside one eye's view, that eye showed grass in its cut-out and the other did not. Both eyes now
+	// cull with one view from just behind the point between the eyes that holds both eyes' views, so they draw
+	// (and stamp) the same objects. Set when the left eye starts, before either eye culls.
+	private static bool sharedCull;
+
+	private static int cullLogged;
+
+	private static float Tan(Matrix4x4 p, bool vertical, bool high)
+	{
+		return vertical ? ((p.m12 + (high ? 1f : -1f)) / p.m11) : ((p.m02 + (high ? 1f : -1f)) / p.m00);
+	}
+
+	private static void SharedCulling(VRRig rig)
+	{
+		Camera l = rig.LeftEye;
+		Camera r = rig.RightEye;
+		if (l == null || r == null)
+		{
+			return;
+		}
+		Matrix4x4 pl = l.projectionMatrix;
+		Matrix4x4 pr = r.projectionMatrix;
+		if (pl.m00 == 0f || pl.m11 == 0f || pr.m00 == 0f || pr.m11 == 0f)
+		{
+			return;
+		}
+		float tanH = 0f;
+		float tanV = 0f;
+		foreach (Matrix4x4 p in new Matrix4x4[] { pl, pr })
+		{
+			tanH = Mathf.Max(tanH, Mathf.Abs(Tan(p, vertical: false, high: false)), Mathf.Abs(Tan(p, vertical: false, high: true)));
+			tanV = Mathf.Max(tanV, Mathf.Abs(Tan(p, vertical: true, high: false)), Mathf.Abs(Tan(p, vertical: true, high: true)));
+		}
+		tanH *= 1.05f;
+		tanV *= 1.05f;
+		Vector3 lp = l.transform.position;
+		Vector3 rp = r.transform.position;
+		Quaternion q = Quaternion.Slerp(l.transform.rotation, r.transform.rotation, 0.5f);
+		// far enough back that the eyes' views, each starting at its eye, lie inside this one
+		float back = Vector3.Distance(lp, rp) * 0.5f / tanH + 0.02f;
+		Vector3 origin = (lp + rp) * 0.5f - q * Vector3.forward * back;
+		Matrix4x4 view = Matrix4x4.Scale(new Vector3(1f, 1f, -1f)) * Matrix4x4.TRS(origin, q, Vector3.one).inverse;
+		float fov = 2f * Mathf.Atan(tanV) * Mathf.Rad2Deg;
+		Matrix4x4 proj = Matrix4x4.Perspective(fov, tanH / tanV, Mathf.Max(0.01f, l.nearClipPlane), l.farClipPlane + back);
+		Matrix4x4 m = proj * view;
+		l.cullingMatrix = m;
+		r.cullingMatrix = m;
+		sharedCull = true;
+		if (cullLogged++ < 1)
+		{
+			Plugin.L.LogInfo("Eyes: both cull with one view (" + fov.ToString("0") + " deg high, aspect " + (tanH / tanV).ToString("0.00") + ", " + (back * 100f).ToString("0.#") + " cm behind the eyes)");
+		}
+	}
+
 	private static void OnBegin(Camera cam)
 	{
 		current = cam;
 		if (!Plugin.MatchEyeEffects.Value)
 		{
+			if (sharedCull && IsEye(cam, left: true))
+			{
+				sharedCull = false;
+				VRRig.I.LeftEye.ResetCullingMatrix();
+				VRRig.I.RightEye.ResetCullingMatrix();
+			}
 			return;
 		}
 		try
 		{
 			if (IsEye(cam, left: true))
 			{
+				SharedCulling(VRRig.I);
 				ApplySkyNoise();
 				leftState = UnityEngine.Random.state;
 				leftFrame = Time.frameCount;
