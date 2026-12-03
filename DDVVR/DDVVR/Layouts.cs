@@ -249,6 +249,7 @@ internal static class Layouts
 		// fishing, cooking stall, conversations, mini games
 		E("FishingMinigame", "FishingReel", El.A),
 		E("FishingMinigame", "FishingReel", El.X),
+		E("FishingMinigame", "FishingReel", El.ToolUse),
 		E("FishingMinigame", "CameraRotateYaw", El.RightX),
 		E("FishingMinigame", "CameraRotatePitch", El.RightY),
 		E("CookingStall", "CookingStall_DropIngredient", El.LeftX),

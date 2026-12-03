@@ -1,4 +1,5 @@
 using System;
+using Mdl.Avatar;
 using Mdl.Ui;
 using UnityEngine;
 
@@ -7,7 +8,7 @@ namespace DDVVR;
 /// <summary>
 /// Body gestures with the VR controllers, checked once a frame (VRRig):
 ///  - look at the back of the off-hand wrist (like checking a watch): WristLook is on while you do;
-///  - reach over a shoulder and squeeze the grip there: the inventory opens (the game's View button);
+///  - reach over a shoulder and squeeze the grip there: the inventory opens (like the HUD's inventory button);
 ///  - bring a hand to the mouth: logged for now (eating comes with the held-items rework);
 ///  - wave a raised hand from side to side, or clap: the matching emote from your emote wheel plays.
 /// Measured in the head's frame (yaw only), so they work wherever you face. [Gestures] Enabled switches them off.
@@ -17,11 +18,8 @@ internal static class Gestures
 	/// <summary>The off-hand wrist is turned towards your eyes (held for a moment).</summary>
 	public static bool WristLook { get; private set; }
 
-	/// <summary>A short "open the inventory" press for GameControls (true for a few frames).</summary>
-	public static bool InventoryPulse => Time.unscaledTime < inventoryUntil;
-
 	private static float wristSince = -1f;
-	private static float inventoryUntil;
+	private static HudMenu hud;
 	private static readonly bool[] gripWasHeld = new bool[2];
 	private static float mouthLogged;
 
@@ -76,8 +74,8 @@ internal static class Gestures
 	private static void Wrist(Transform head, Transform off, float now)
 	{
 		Vector3 toHead = (head.position - off.position).normalized;
-		// grip pose: +x points out of the back of the left hand and into the palm of the right hand
-		Vector3 back = Plugin.LeftHanded.Value ? -off.right : off.right;
+		// the top of the wrist (where a watch sits) is -x of the left hand's grip pose and +x of the right hand's
+		Vector3 back = Plugin.LeftHanded.Value ? off.right : -off.right;
 		bool facing = Vector3.Dot(back, toHead) > 0.7f;
 		bool lookedAt = Vector3.Dot(head.forward, -toHead) > 0.8f;
 		bool near = (head.position - off.position).magnitude < 0.6f * Plugin.WorldScale.Value;
@@ -112,9 +110,31 @@ internal static class Gestures
 		bool side = Mathf.Abs(local.x) > 0.05f && Mathf.Abs(local.x) < 0.4f;
 		if (justGripped && behind && height && side && !Game.MenuContext)
 		{
-			inventoryUntil = now + 0.1f;
 			Controls.Haptic(h, 0.4f, 0.05f);
+			OpenInventory();
+		}
+	}
+
+	// The same as the HUD's inventory button.
+	private static void OpenInventory()
+	{
+		try
+		{
+			if (hud == null || hud.WasCollected)
+			{
+				hud = UnityEngine.Object.FindObjectOfType<HudMenu>();
+			}
+			if (hud == null)
+			{
+				Plugin.L.LogInfo("Gesture: inventory - the HUD isn't loaded");
+				return;
+			}
+			hud.OnInventoryClicked();
 			Plugin.L.LogInfo("Gesture: reach over the shoulder -> inventory");
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("Gesture: inventory failed: " + ex.Message);
 		}
 	}
 
@@ -131,7 +151,7 @@ internal static class Gestures
 	// A hand above the shoulders moving left / right: three turns of at least 8 cm within about a second.
 	private static void Wave(int i, Vector3 local, float now)
 	{
-		if (local.y < -0.15f || now < emoteCooldown)
+		if (local.y < -0.35f || now < emoteCooldown)
 		{
 			waveTurns[i] = 0;
 			waveDir[i] = 0;
@@ -164,7 +184,9 @@ internal static class Gestures
 		float speed = prevHandsDistance < 0f ? 0f : (prevHandsDistance - d) / Mathf.Max(Time.unscaledDeltaTime, 0.001f);
 		prevHandsDistance = d;
 		bool inFront = mainLocal.z > 0.1f && offLocal.z > 0.1f && mainLocal.y > -0.7f;
-		if (d < 0.1f && speed > 1.2f && inFront && now >= emoteCooldown)
+		inFront &= !ToolReel.Held;
+		// the controllers' centres stay ~15 cm apart when the hands meet
+		if (d < 0.18f && speed > 0.8f && inFront && now >= emoteCooldown)
 		{
 			PlayEmote("clap");
 		}
@@ -189,15 +211,22 @@ internal static class Gestures
 				Plugin.L.LogInfo("Gesture: " + word + " - the emote wheel isn't loaded yet");
 				return;
 			}
-			string seen = "";
-			for (int slot = 0; slot < 8; slot++)
+			PlayerAvatar avatar = Game.PlayerT != null ? Game.PlayerT.GetComponentInParent<PlayerAvatar>() : null;
+			var emotes = avatar != null ? avatar.GetSelectedAvatarEmotesData() : null;
+			if (emotes == null)
 			{
-				var emote = emoteMenu.EmoteForSlot(slot);
+				Plugin.L.LogInfo("Gesture: " + word + " - your emotes aren't loaded");
+				return;
+			}
+			string seen = "";
+			for (int i = 0; i < emotes.Count; i++)
+			{
+				var emote = emotes[i];
 				if (emote == null)
 				{
 					continue;
 				}
-				string name = emote.Name ?? "";
+				string name = (emote.Name ?? "") + " / " + (emote.DisplayName ?? "");
 				seen += (seen.Length > 0 ? ", " : "") + name;
 				if (name.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0)
 				{

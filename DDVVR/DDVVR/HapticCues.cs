@@ -24,10 +24,12 @@ internal static class HapticCues
 	{
 		int n = 0;
 		HarmonyMethod post = new HarmonyMethod(typeof(HapticCues), nameof(ActionPost));
-		foreach (Type t in typeof(PlayerAction).Assembly.GetTypes().Where(t => typeof(PlayerAction).IsAssignableFrom(t) && !t.IsAbstract))
+		// StartAction(avatar, task): class arguments only. Methods with a struct argument (ExecuteAction has a
+		// CancellationToken) must not be patched: the patch breaks them (pick-ups stopped working).
+		foreach (Type t in typeof(PlayerAction).Assembly.GetTypes().Where(t => typeof(PlayerAction).IsAssignableFrom(t)))
 		{
-			MethodInfo m = t.GetMethod("ExecuteAction", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
-			if (m == null)
+			MethodInfo m = t.GetMethod("StartAction", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+			if (m == null || m.GetParameters().Any(p => p.ParameterType.IsValueType))
 			{
 				continue;
 			}
@@ -41,7 +43,7 @@ internal static class HapticCues
 				Plugin.Verbose("Haptic cue: " + t.Name + ": " + ex.Message);
 			}
 		}
-		Plugin.L.LogInfo("Haptic cues: " + n + " interaction types");
+		Plugin.L.LogInfo("Haptic cues: " + n + " interaction hooks");
 	}
 
 	private static void ActionPost(PlayerAvatar avatar)

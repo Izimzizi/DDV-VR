@@ -41,6 +41,8 @@ internal static class GameControls
 
 	private static readonly bool[] button = new bool[34];
 	private static readonly bool[] prevButton = new bool[34];
+	private static readonly bool[] latched = new bool[34];
+	private static bool wasMenu;
 	private static readonly float[] axis = new float[4];
 	private static int computedFrame = -1;
 	private static bool anyDown;
@@ -399,6 +401,22 @@ internal static class GameControls
 		Array.Clear(button, 0, button.Length);
 		Array.Clear(axis, 0, axis.Length);
 		ComputeInto();
+		// A button still held from a menu (e.g. the one that picked a tool on the wheel) must not reach the
+		// gameplay controls when the menu closes, or the other way round: it counts only after it is let go.
+		bool menuNow = VRRig.Ready && Game.MenuContext;
+		if (menuNow != wasMenu)
+		{
+			wasMenu = menuNow;
+			Array.Copy(button, latched, button.Length);
+		}
+		for (int i = 0; i < button.Length; i++)
+		{
+			if (latched[i])
+			{
+				latched[i] = button[i];
+				button[i] = false;
+			}
+		}
 		anyDown = false;
 		for (int i = 0; i < button.Length; i++)
 		{
@@ -512,7 +530,6 @@ internal static class GameControls
 		// the mod's own ways to act
 		Set(Layouts.El.ToolUse, !menu && (ToolSwing.InjectX || ToolCast.HoldX));
 		Set(Layouts.El.PointerUse, Pointer.InjectA);
-		Set(Layouts.El.View, Gestures.InventoryPulse);
 	}
 
 	// Quest / Index X and Y: a short press is the button itself (sent when let go), a long press is View / Menu
