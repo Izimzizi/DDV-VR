@@ -257,6 +257,7 @@ internal static class PerfDiag
 		{
 			return;
 		}
+		FrameStats.Tick();
 		if (startTime < 0f)
 		{
 			startTime = Time.realtimeSinceStartup;
@@ -314,7 +315,8 @@ internal static class PerfDiag
 					.Append(", main-thread managed allocations ").Append(((System.GC.GetAllocatedBytesForCurrentThread() - frameAlloc0) / 1024.0 / System.Math.Max(1, frames)).ToString("F1")).Append(" KB/frame")
 					.Append(", ").Append(TextureStreaming.Report())
 					.Append(", frames over 20 ms ").Append(slowFrames).Append(" (").Append(slowFramesGc).Append(" with a GC)")
-				.Append(", per frame avg / max ms:");
+				.Append("\n  ").Append(FrameStats.Report())
+				.Append("\n  mod, per frame avg / max ms:");
 			for (int i = 0; i < Count; i++)
 			{
 				int n = calls[i];
