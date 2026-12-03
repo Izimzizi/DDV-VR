@@ -48,6 +48,18 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> UnityFrameLimiter;
 
+	internal static ConfigEntry<float> MaxShadowCascades;
+
+	internal static ConfigEntry<float> CullDistance;
+
+	internal static ConfigEntry<string> SmartCull;
+
+	internal static ConfigEntry<float> SmartCullSize;
+
+	internal static ConfigEntry<bool> OcclusionCulling;
+
+	internal static ConfigEntry<bool> ExtraLights;
+
 	internal static ConfigEntry<bool> FastFrameHandover;
 
 	internal static ConfigEntry<bool> Haptics;
@@ -214,7 +226,6 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> NoFog;
 
-	internal static ConfigEntry<float> TextureBudget;
 
 
 	internal static ConfigEntry<bool> VirtualGamepad;
@@ -389,6 +400,12 @@ public class Plugin : BasePlugin
 		SkipIntros = Config.Bind("General", "SkipIntros", defaultValue: false, "Skip the logo / notice screens at startup and the intro video, to reach the main menu sooner.");
 		VerboseLogging = Config.Bind("General", "VerboseLogging", defaultValue: false, "Extra diagnostics in the log.");
 		FastFrameHandover = Config.Bind("Camera", "FastFrameHandover", defaultValue: true, "Hand each frame to the VR bridge without waiting for Unity's render thread (the eye textures' native pointers are fetched once). false = fetch them every frame as before (for testing).");
+		SmartCull = Config.Bind("Camera", "SmartCull", "Auto", new ConfigDescription("Hide small objects far away, by how big they look from your head (buildings, ground and trees stay). Off; Fixed = hide objects smaller than SmartCullSize; Auto = hide only as much as needed to keep the headset's frame rate, at most what Fixed would hide.", new AcceptableValueList<string>("Off", "Fixed", "Auto")));
+		OcclusionCulling = Config.Bind("Camera", "OcclusionCulling", defaultValue: true, "The eyes skip objects hidden behind others (the game\'s own occlusion data). Off is only for testing what it saves.");
+		SmartCullSize = Config.Bind("Camera", "SmartCullSize", 1f, "Smart cull: objects that look smaller than this many degrees (and are over 25 m away) are hidden; Auto goes up to it. 1 = a 1 m object past about 57 m.");
+		CullDistance = Config.Bind("Camera", "CullDistance", 0f, "The eyes stop drawing objects past this many metres (on the layers the game's Ultra Low preset culls at 75 m). 0 = off, as the game's preset.");
+		ExtraLights = Config.Bind("Camera", "ExtraLights", defaultValue: true, "Lamps and other lights besides the sun. Off = only the sun lights the world (less work per eye).");
+		MaxShadowCascades = Config.Bind("Camera", "MaxShadowCascades", 0f, "At most this many sun shadow layers (cascades); each is drawn for both eyes. 0 = the game's preset (Ultra High has 4, Medium 2). Same shadow distance, coarser far shadows.");
 		UnityFrameLimiter = Config.Bind("Camera", "UnityFrameLimiter", defaultValue: true, "Unity's frame limiter at the headset's refresh rate. Off = only the VR runtime paces the frames (test this if the view judders).");
 		PerfLog = Config.Bind("Diagnostics", "PerfLog", defaultValue: false, "Every 10 s, logs the frame rate and how long each part of the mod and the OpenXR frame calls take (for finding slowdowns).");
 		ToolDiag = Config.Bind("Diagnostics", "ToolDiag", defaultValue: false, "Logs tool use, fishing steps and where the fishing rod sits, and records controller motion around them to BepInEx\\ddvvr_tooldiag.csv (for developing physical tool use).");
@@ -499,7 +516,6 @@ public class Plugin : BasePlugin
 		MenusInFirstPerson = Config.Bind("UI", "MenusInFirstPerson", defaultValue: true, "First person view: stay in first person while a menu (map, quest log, settings, inventory...) is open. Scenes where the game moves its own camera to show something (build mode, wardrobe, conversations) still use the game's camera.");
 		HudOnScreen = Config.Bind("UI", "HudOnScreen", defaultValue: true, "Show the game's HUD and menus on the floating VR screen.");
 		NoDepthOfField = Config.Bind("Camera", "NoDepthOfField", defaultValue: true, "Switch off the game's depth-of-field blur (and motion blur) - blurry backgrounds feel wrong in VR.");
-		TextureBudget = Config.Bind("Camera", "TextureBudget", 1f, "Texture streaming memory budget, times the game's. Two VR eyes can need more texture detail than the game's budget, so Unity keeps loading and dropping it (frame-time jumps). Try 2-4 (uses more video memory).");
 		NoFog = Config.Bind("Camera", "NoFog", defaultValue: true, "Switch off the scene fog / distance haze.");
 		UIPlainRender = Config.Bind("UI", "UIPlainRender", defaultValue: true, "Skip the game's picture effects (painterly / film look, weather) when drawing the VR screen, so it stays see-through.");
 		HandModel = Config.Bind("Hands", "HandModel", "Custom", new ConfigDescription("VR hands: Hand = built-in hand, Custom = your own .obj mesh (CustomHandFile), Box = small blocks, None = invisible. The right hand hides while it holds the weapon (first person).", new AcceptableValueList<string>("Hand", "Custom", "Box", "None")));

@@ -61,9 +61,19 @@ becomes that version's section, and the release notes on GitHub are taken from i
   (2): models keep their detailed version further away (LOD bias). `[Camera] SkyNoise` (on): the weather's noise
   on the sky / fog. All also in the VR settings menu, with switches for the game's render passes for testing. (#14)
 - Diagnostic for developers: `[Diagnostics] PerfLog` (off by default) logs the frame rate, the mod's time per part,
-  the OpenXR frame calls and the frame submit check every 10 s.
-- `[Camera] TextureBudget` (1 = the game's): texture streaming memory budget, times the game's. Also in the VR settings
-  menu (Picture).
+  the OpenXR frame calls, the frame submit check and Unity's own main-thread / render-thread / GPU frame times
+  and the main thread's time per stage of Unity's frame (scripts, animation, particles, rendering...) every 10 s.
+- **Smart cull:** `[Camera] SmartCull` (Auto by default) hides small objects far away, by how big they look from
+  your head, so buildings, ground and trees stay. Fixed hides objects smaller than `SmartCullSize` degrees (1) past
+  25 m; Auto hides only as much as needed to keep the headset's frame rate (at most what Fixed would hide), and shows
+  them again when there is time to spare. Only still objects (no characters, animals or effects). Also in the VR settings menu (Picture).
+- `[Camera] OcclusionCulling` (on): the eyes use the game's own skipping of objects hidden behind others; off is for
+  testing what it saves. In the VR settings menu (Picture).
+- `[Camera] CullDistance` (0 = off): the eyes stop drawing objects past this many metres, on the layers the
+  game's Ultra Low preset culls. `[Camera] ExtraLights` (on): off leaves only the sun lighting the world. Both in the
+  VR settings menu (Picture), for less work per eye on high presets.
+- `[Camera] MaxShadowCascades` (0 = the game's): at most this many sun shadow layers; each is drawn for both eyes,
+  so fewer layers is less work per frame. "Shadow layers" in the VR settings menu (Picture).
 - `[Camera] UnityFrameLimiter` (on by default): Unity's frame limiter at the headset's refresh rate; off leaves the
   pacing to the VR runtime alone. Also in the VR settings menu (Picture), for testing.
 
@@ -116,6 +126,12 @@ becomes that version's section, and the release notes on GitHub are taken from i
   Unity's render thread (`[Camera] FastFrameHandover`, on by default), which made busy scenes jump between about 1
   and 11 ms. The tool check, the feet search and the world prompts no longer search the whole scene or the whole
   character every second.
+- The render effects the game switches with its graphics preset (SSAO) stayed as they were when the mod first saw
+  them (off at the title screen), so SSAO never came on and its switch in the VR settings menu did nothing. They now
+  follow the game's preset; the menu switch turns them off.
+- Switching the flat game camera back to Full gave it the post-processing setting saved when it was first switched
+  off (often from the title screen or another preset, without post-processing). It now gets the game's current
+  setting.
 - With the flat game camera Off or Lite, the eyes could stay without post-processing (it was read from the flat
   camera once, e.g. on the title screen) and the Post processing switch did nothing. The eyes now follow the
   game's own post-processing setting.
