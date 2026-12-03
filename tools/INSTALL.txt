@@ -21,5 +21,5 @@ UNINSTALL
 Delete winhttp.dll, doorstop_config.ini, .doorstop_version and the BepInEx and dotnet folders.
 
 LICENCES
-Free, non-commercial. See "LICENSES README.txt" (the VR mod and OpenXR.dll by King-EJ / Astien) and the
-licenses folder (BepInEx and UnityDoorstop: LGPL 2.1; the .NET runtime: MIT).
+Free, non-commercial. See "LICENSES README.txt" (the VR mod by King-EJ / Astien) and the licenses folder
+(BepInEx and UnityDoorstop: LGPL 2.1; the .NET runtime: MIT; the Khronos OpenXR loader: Apache 2.0).

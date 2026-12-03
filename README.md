@@ -26,8 +26,8 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md) for building, testing, the rules for ch
 ## Release package
 
 `powershell -File tools/package.ps1` builds the mod and makes `dist/DDV-VR-v<version>.zip`, ready to copy into a fresh
-game folder. It contains BepInEx 6 be.788 (IL2CPP) with its .NET runtime, `DDVVR.dll`, `OpenXR.dll`, `hand_left.obj`,
-the licences and `INSTALL.txt`. BepInEx and `OpenXR.dll` are taken from a working game install (`GameDir`). Unity's base
+game folder. It contains BepInEx 6 be.788 (IL2CPP) with its .NET runtime, `DDVVR.dll`, `openxr_loader.dll`, `hand_left.obj`,
+the licences and `INSTALL.txt`. BepInEx and `openxr_loader.dll` (the official Khronos OpenXR loader) are taken from a working game install (`GameDir`). Unity's base
 libraries are not included; BepInEx downloads them on the first start. No `ddv.vr.cfg` is shipped (the defaults are used).
 
 ## Build & install
@@ -56,12 +56,12 @@ cd DDVVR      && dotnet build -c Release -o build
 - `HeldItem.cs` loose tools: the fishing rod hangs on its own bone (`avatarFull/root_rod`), not under the
   hand. Tools within `[Hands] LooseToolReach` (1.2 m) of the hand keep their animated offset to the hand
   and move with it.
-- `OpenXRExtra.cs` (new): an in-process OpenXR layer. It hooks the runtime's `xrNegotiateLoaderRuntimeInterface`
-  (SteamVR `vrclient_x64.dll`) and wraps `xrGetInstanceProcAddr`. It enables `XR_VALVE_frame_controller_interaction`,
-  adds an action set (A B X Y, d-pad, bumpers, Menu, View) and suggests `/interaction_profiles/valve/frame_controller`
-  bindings (the mod's own Index bindings copied over, plus the extras). It reads the extras after every
-  `xrSyncActions`. Turn it off with `[OpenXR] FrameBindings = false`. XInput (SteamPad) gave nothing over Steam Link.
-- `SteamPad.cs` (new): the native OpenXR.dll only binds Quest/Index inputs (A/B/X/Y, trigger, squeeze, stick,
+- `OwnXR.cs`, `OwnXRInput.cs` (new): our own OpenXR bridge in managed code against the Khronos OpenXR loader,
+  replacing King-EJ's closed `OpenXR.dll`. It submits each frame with the exact display time and eye poses it was
+  drawn with, enables `XR_VALVE_frame_controller_interaction`, adds an action set (A B X Y, d-pad, bumpers, Menu,
+  View) and suggests `/interaction_profiles/valve/frame_controller` bindings next to Quest/Index ones. Turn the
+  Frame bindings off with `[OpenXR] FrameBindings = false`.
+- `SteamPad.cs` (new): the original OpenXR.dll only bound Quest/Index inputs (A/B/X/Y, trigger, squeeze, stick,
   stick click), so the Steam Frame's d-pad, bumpers, View, Menu and right-hand X/Y never arrive. Steam Input
   still exposes the controllers as an XInput gamepad; SteamPad reads it (`XInputGetState`) and ORs the
   buttons listed in `[SteamPad] Buttons` into the mod's pad. `Mode = Auto` stops adding them if Rewired
@@ -78,6 +78,6 @@ cd DDVVR      && dotnet build -c Release -o build
 
 ## Licence
 
-The original mod and OpenXR.dll are by King-EJ / Astien under a custom licence: free redistribution or
+The original mod is by King-EJ / Astien under a custom licence: free redistribution or
 modification, **no commercial use**. See `LICENSES README.txt` (copied from the upstream repo), which must be
 included in any redistribution. This fork is free and non-commercial under the same terms.

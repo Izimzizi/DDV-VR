@@ -11,11 +11,13 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Added
 
-- **Own OpenXR bridge** (test): `[OpenXR] Bridge = Own` talks to the headset through the mod's own managed code
-  and the Khronos OpenXR loader (`openxr_loader.dll`, Apache 2.0) instead of the closed `OpenXR.dll`. Each frame
-  is submitted with the exact display time, eye poses and FOVs it was drawn with, and eyes and hands are located
-  at the exact frame time. Same controls (Quest/Index and the Steam Frame layout). Direct3D 11 only; `Original`
-  stays the default. `[Diagnostics] PerfLog` times the new calls too.
+- **Own OpenXR bridge:** the mod talks to the headset through its own managed code and the official Khronos
+  OpenXR loader (`openxr_loader.dll` 1.1.65, Apache 2.0). King-EJ's closed `OpenXR.dll` is no longer used or
+  shipped. Each frame is submitted with the exact display time, eye poses and FOVs it was drawn with (no more
+  whole-view judder from the old bridge sending the next frame's values), eyes and hands are located at the exact
+  frame time, and the frame calls take less time (xrWaitFrame + xrBeginFrame about 4 ms less per frame). Same
+  controls (Quest/Index and the Steam Frame layout). Direct3D 11 only. `[Camera] SubmitMatchingPose` is gone
+  (the fix it switched is built in).
 - Setting to skip the startup intros: `[General] SkipIntros` (off by default; also in the VR settings menu
   under Screen). With it on, the logo / notice screens, the intro video and Unity's own splash are skipped, so
   the game reaches the main menu sooner. The start menu's copyright / warning screen still shows. (#8, #9, #12)

@@ -149,7 +149,7 @@ internal static class SettingsMenu
 		Num("Smooth turn speed", Plugin.SmoothTurnSpeed, 15f, 30f, 360f, "0");
 		Choice("Walk direction", Plugin.MovementDirection, "Head = where you look, OffHand = where the left controller points, Aim = where the right controller points.");
 		Head("Buttons");
-		if (OpenXRExtra.FrameActive)
+		if (FrameControls.FrameActive)
 		{
 			Bool("First person: swap X and B", Plugin.FrameSwapXBFirstPerson, "Steam Frame controllers. Menus are not affected.");
 		}
@@ -250,7 +250,6 @@ internal static class SettingsMenu
 		Bool("No fog / haze", Plugin.NoFog);
 		Num("Texture memory (x game)", Plugin.TextureBudget, 0.5f, 0.5f, 8f, "0.#", "Texture streaming budget. Higher = less loading / dropping of texture detail while you look around (more video memory).");
 		Bool("Fast frame hand-over", Plugin.FastFrameHandover, "Doesn't wait for the render thread each frame. Off = as before (for testing).");
-		Bool("Frames sent with their own eye positions", Plugin.SubmitMatchingPose, "Stops the whole view juddering. Off = as the VR bridge sends them (for testing).");
 		Bool("Unity frame limiter", Plugin.UnityFrameLimiter, "Off = only the VR runtime paces the frames. Try off if the view judders.");
 		Choice("Flat game camera", Plugin.FlatCameraMode, "The game's own camera, not seen in VR. Off = fastest, Full = slowest.");
 
@@ -568,7 +567,7 @@ internal static class SettingsMenu
 			sticksSince = -1f;
 			Toggle();
 		}
-		int xb = OpenXRExtra.Buttons;
+		int xb = FrameControls.Buttons;
 		int xbDown = xb & ~prevXButtons;
 		prevXButtons = xb;
 		if (!Open)
@@ -596,7 +595,7 @@ internal static class SettingsMenu
 		// Section switching from anywhere: the bumpers on the Steam Frame (its grips are kept for VR grabbing),
 		// the grips on other controllers (they are LB / RB there).
 		int tab = 0;
-		if (OpenXRExtra.FrameActive)
+		if (FrameControls.FrameActive)
 		{
 			if ((xbDown & 0x100) != 0)
 			{
@@ -826,7 +825,7 @@ internal static class SettingsMenu
 		pageCount.text = (inPage && selectable > 0) ? (more + "    " + selNo + " / " + selectable) : more;
 		string h = (inPage && sel >= 0 && sel < items.Count) ? items[sel].Help : null;
 		help.text = string.IsNullOrEmpty(h) ? "" : Esc(h);
-		string sw = OpenXRExtra.FrameActive ? "Bumpers" : "Grips";
+		string sw = FrameControls.FrameActive ? "Bumpers" : "Grips";
 		hint.text = inPage
 			? ("Up/down: choose   Left/right: change   A / trigger: toggle / run   B: back to sections   " + sw + ": switch section")
 			: ("Up/down: choose section   Right / A: open it   B: close   " + sw + ": switch section");

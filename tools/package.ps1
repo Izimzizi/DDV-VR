@@ -1,5 +1,5 @@
 # Builds a ready-to-copy release zip: BepInEx 6 (IL2CPP) + the VR mod, for a fresh game folder.
-# BepInEx, the .NET runtime, OpenXR.dll and openxr_loader.dll are taken from a working game install (GameDir in
+# BepInEx, the .NET runtime and openxr_loader.dll are taken from a working game install (GameDir in
 # Directory.Build.props, or -GameDir). Unity's own libraries are NOT included: BepInEx downloads them on the
 # first start (Unity's licence doesn't allow redistributing them separately).
 param(
@@ -45,8 +45,7 @@ Copy-From '.doorstop_version'
 Copy-From 'dotnet'
 Copy-From 'BepInEx\core'
 Copy-From 'BepInEx\config\BepInEx.cfg'
-Copy-From 'BepInEx\plugins\DDVVR\OpenXR.dll'
-Copy-From 'BepInEx\plugins\DDVVR\openxr_loader.dll'   # Khronos loader for [OpenXR] Bridge = Own (Apache 2.0)
+Copy-From 'BepInEx\plugins\DDVVR\openxr_loader.dll'   # Khronos OpenXR loader (Apache 2.0), from the official SDK release
 Copy-From 'BepInEx\plugins\DDVVR\hand_left.obj'
 New-Item -ItemType Directory -Force (Join-Path $stage 'BepInEx\patchers') | Out-Null
 Copy-Item (Join-Path $root 'DDVVR\build\DDVVR.dll') (Join-Path $stage 'BepInEx\plugins\DDVVR\DDVVR.dll') -Force

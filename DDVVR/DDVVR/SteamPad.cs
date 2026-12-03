@@ -130,10 +130,10 @@ public static class SteamPad
 		rawLT = rawRT = 0;
 		rawLX = rawLY = rawRX = rawRY = 0;
 		Connected = false;
-		if (OpenXRExtra.Active && OpenXRExtra.FrameActive)
+		if (FrameControls.Active && FrameControls.FrameActive)
 		{
 			// buttons from the OpenXR extra actions (Steam Frame); A/B/X/Y already go through the VR controls
-			raw = (ushort)(OpenXRExtra.Buttons & 0x0FFF);
+			raw = (ushort)(FrameControls.Buttons & 0x0FFF);
 			Connected = true;
 			return;
 		}
@@ -264,7 +264,7 @@ public static class SteamPad
 		{
 			return;
 		}
-		if (GameReadsItNatively && !(OpenXRExtra.Active && OpenXRExtra.FrameActive))
+		if (GameReadsItNatively && !(FrameControls.Active && FrameControls.FrameActive))
 		{
 			return;
 		}

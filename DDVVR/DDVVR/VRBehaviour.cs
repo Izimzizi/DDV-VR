@@ -42,7 +42,6 @@ public class VRBehaviour(IntPtr ptr) : MonoBehaviour(ptr)
 				VRRig.I?.Update();
 				PerfDiag.Add(PerfDiag.Update, t0);
 				PerfDiag.Frame();
-				FrameSync.Report();
 			}
 		}
 		catch (Exception ex)

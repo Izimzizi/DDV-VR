@@ -6,10 +6,10 @@ using UnityEngine;
 
 namespace DDVVR;
 
-// Controller input of the own bridge: one action set with the actions the closed bridge had (trigger, grip, primary
+// Controller input of the bridge: one action set (trigger, grip, primary
 // and secondary button, stick click, stick, haptics, grip pose) for both hands, bound for Quest (Touch), Index, the
-// Khronos simple controller and the Steam Frame, plus OpenXRExtra's extra action set (A, B, X, Y, d-pad, bumpers,
-// Menu, View) for the Frame layout. The results are published where the mod already reads them (OpenXRExtra.Buttons,
+// Khronos simple controller and the Steam Frame, plus the extra action set (A, B, X, Y, d-pad, bumpers,
+// Menu, View) for the Frame layout. The results are published where the mod reads them (FrameControls.Buttons,
 // FrameActive), so VRInput, SteamPad and the settings menu work the same on both bridges.
 internal static unsafe partial class OwnXR
 {
@@ -31,7 +31,7 @@ internal static unsafe partial class OwnXR
 	private static volatile bool profileDirty;
 
 	private static ulong aTrigger, aGrip, aPrimary, aSecondary, aStickClick, aStick, aHaptic, aPose;
-	private static readonly ulong[] extraActions = new ulong[OpenXRExtra.Extras.Length];
+	private static readonly ulong[] extraActions = new ulong[FrameControls.Extras.Length];
 	private static readonly ulong[] handPath = new ulong[2];
 	private static readonly ulong[] handSpace = new ulong[2];
 	private static readonly XrPosef[] lastHand = new XrPosef[2] { XrPosef.Identity, XrPosef.Identity };
@@ -70,9 +70,9 @@ internal static unsafe partial class OwnXR
 		mainSet = extraSet = 0;
 		handSpace[0] = handSpace[1] = 0;
 		lastProfile[0] = lastProfile[1] = null;
-		OpenXRExtra.OwnActive = false;
-		OpenXRExtra.FrameActive = false;
-		OpenXRExtra.Buttons = 0;
+		FrameControls.Active = false;
+		FrameControls.FrameActive = false;
+		FrameControls.Buttons = 0;
 	}
 
 	private static ulong XrPath(string s)
@@ -154,11 +154,11 @@ internal static unsafe partial class OwnXR
 		bool extras = Plugin.FrameBindings.Value;
 		if (extras)
 		{
-			// same names as the hook in OpenXRExtra, so rebinds made in SteamVR's binding screen carry over
+			// same names as before, so rebinds made in SteamVR's binding screen carry over
 			extraSet = CreateSet("ddvvr_extra", "DDV VR extra buttons", 0);
-			for (int i = 0; i < OpenXRExtra.Extras.Length; i++)
+			for (int i = 0; i < FrameControls.Extras.Length; i++)
 			{
-				extraActions[i] = CreateAction(extraSet, OpenXRExtra.Extras[i].id, OpenXRExtra.Extras[i].label, XrT.ActionBoolean, false);
+				extraActions[i] = CreateAction(extraSet, FrameControls.Extras[i].id, FrameControls.Extras[i].label, XrT.ActionBoolean, false);
 			}
 		}
 		SuggestStandardProfiles();
@@ -180,7 +180,7 @@ internal static unsafe partial class OwnXR
 			throw new Exception("xrAttachSessionActionSets failed (" + Result(r) + ")");
 		}
 		extraAttached = extraSet != 0;
-		OpenXRExtra.OwnActive = extraAttached;
+		FrameControls.Active = extraAttached;
 		for (int h = 0; h < 2; h++)
 		{
 			XrActionSpaceCreateInfo sci = new XrActionSpaceCreateInfo { Type = XrT.TypeActionSpaceCreateInfo, Action = aPose, SubactionPath = handPath[h], PoseInActionSpace = XrPosef.Identity };
@@ -303,16 +303,16 @@ internal static unsafe partial class OwnXR
 		}
 	}
 
-	// Same as OpenXRExtra.SuggestFrame: the mod's Index bindings moved onto the Frame plus the extra buttons; if the
+	// The mod's Index bindings moved onto the Frame plus the extra buttons; if the
 	// runtime refuses them all at once, the extra buttons are added one by one and the refused ones left out.
 	private static void SuggestFrame()
 	{
 		const string Profile = "/interaction_profiles/valve/frame_controller";
 		List<Bind> app = IndexBindings(frame: true);
 		List<Bind> all = new List<Bind>(app);
-		for (int i = 0; i < OpenXRExtra.Extras.Length; i++)
+		for (int i = 0; i < FrameControls.Extras.Length; i++)
 		{
-			foreach (string p in OpenXRExtra.Extras[i].paths)
+			foreach (string p in FrameControls.Extras[i].paths)
 			{
 				all.Add(new Bind(extraActions[i], p));
 			}
@@ -331,9 +331,9 @@ internal static unsafe partial class OwnXR
 		}
 		List<Bind> ok = new List<Bind>(app);
 		List<string> refused = new List<string>();
-		for (int i = 0; i < OpenXRExtra.Extras.Length; i++)
+		for (int i = 0; i < FrameControls.Extras.Length; i++)
 		{
-			foreach (string p in OpenXRExtra.Extras[i].paths)
+			foreach (string p in FrameControls.Extras[i].paths)
 			{
 				ok.Add(new Bind(extraActions[i], p));
 				if (Suggest(Profile, ok) < 0)
@@ -393,18 +393,18 @@ internal static unsafe partial class OwnXR
 			{
 				if (GetBool(extraActions[i], 0))
 				{
-					bits |= OpenXRExtra.Extras[i].bit;
+					bits |= FrameControls.Extras[i].bit;
 				}
 			}
-			OpenXRExtra.Buttons = bits;
+			FrameControls.Buttons = bits;
 			if ((bits & ~prevExtra) != 0 && pressLogs++ < 30)
 			{
 				StringBuilder sb = new StringBuilder();
 				for (int i = 0; i < extraActions.Length; i++)
 				{
-					if ((bits & ~prevExtra & OpenXRExtra.Extras[i].bit) != 0)
+					if ((bits & ~prevExtra & FrameControls.Extras[i].bit) != 0)
 					{
-						sb.Append(' ').Append(OpenXRExtra.Extras[i].label);
+						sb.Append(' ').Append(FrameControls.Extras[i].label);
 					}
 				}
 				Log("press" + sb);
@@ -428,7 +428,7 @@ internal static unsafe partial class OwnXR
 			primary[h] = secondary[h] = stickClick[h] = false;
 			stick[h] = Vector2.zero;
 		}
-		OpenXRExtra.Buttons = 0;
+		FrameControls.Buttons = 0;
 	}
 
 	private static void CheckProfile(int h)
@@ -446,9 +446,9 @@ internal static unsafe partial class OwnXR
 		lastProfile[h] = p;
 		Log((h == 0 ? "/user/hand/left" : "/user/hand/right") + " uses " + (p.Length > 0 ? p : "(nothing yet)"));
 		bool frame = (lastProfile[0] ?? "").EndsWith("/valve/frame_controller") || (lastProfile[1] ?? "").EndsWith("/valve/frame_controller");
-		if (frame != OpenXRExtra.FrameActive)
+		if (frame != FrameControls.FrameActive)
 		{
-			OpenXRExtra.FrameActive = frame;
+			FrameControls.FrameActive = frame;
 			Log(frame ? "Steam Frame controllers -> Frame layout (real d-pad, bumpers, Menu, View; grips free for VR)" : "Quest/Index-style controllers -> original mod controls");
 		}
 	}

@@ -84,7 +84,7 @@ internal static class VRInput
 
 	/// <summary>Pad buttons the Steam Frame has for real (d-pad, LB, RB, Start, Back). With Frame controllers
 	/// these come only from the real buttons; with Quest/Index controllers the original VR shortcuts stay.</summary>
-	public static uint FrameOwned => (OpenXRExtra.FrameActive && Plugin.FrameLayout.Value) ? 0x3C0Fu : 0u;
+	public static uint FrameOwned => (FrameControls.FrameActive && Plugin.FrameLayout.Value) ? 0x3C0Fu : 0u;
 
 	public static int MainIndex => (!Plugin.LeftHanded.Value) ? 1 : 0;
 
@@ -276,10 +276,10 @@ internal static class VRInput
 		SetDigital(VRControl.OffPrimary, XR.Primary(offIndex));
 		SetDigital(VRControl.OffSecondary, XR.Secondary(offIndex));
 		SetDigital(VRControl.OffStickClick, XR.StickClick(offIndex));
-		if (OpenXRExtra.Active && OpenXRExtra.FrameActive)
+		if (FrameControls.Active && FrameControls.FrameActive)
 		{
 			// Steam Frame: A/B/X/Y all sit on the right controller. X/Y act as the mod's "left X/Y" (OffPrimary/OffSecondary).
-			int xb = OpenXRExtra.Buttons;
+			int xb = FrameControls.Buttons;
 			if ((xb & 0x1000) != 0) SetDigital(VRControl.MainPrimary, on: true);
 			if ((xb & 0x2000) != 0) SetDigital(VRControl.MainSecondary, on: true);
 			if ((xb & 0x4000) != 0) SetDigital(VRControl.OffPrimary, on: true);
@@ -454,7 +454,7 @@ internal static class VRInput
 		{
 			PadButtons |= 64u;
 		}
-		if (!menuContext && Game.FirstPerson && (OpenXRExtra.FrameActive ? Plugin.FrameSwapXBFirstPerson.Value : Plugin.SwapXBFirstPerson.Value))
+		if (!menuContext && Game.FirstPerson && (FrameControls.FrameActive ? Plugin.FrameSwapXBFirstPerson.Value : Plugin.SwapXBFirstPerson.Value))
 		{
 			uint num = 128u;
 			uint num2 = 32u;

@@ -229,23 +229,15 @@ internal class VRRig
 			}
 		}
 		Plugin.L.LogInfo("Graphics API: " + deviceType.ToString() + ", render pipeline: " + text);
-		XR.SetGraphicsAPI(GraphicsApiCode(deviceType));
-		if (deviceType == GraphicsDeviceType.Direct3D11 || deviceType == GraphicsDeviceType.Direct3D12)
+		if (deviceType == GraphicsDeviceType.Direct3D11)
 		{
 			RenderTexture renderTexture = new RenderTexture(16, 16, 0);
 			renderTexture.Create();
-			if (deviceType == GraphicsDeviceType.Direct3D11)
-			{
-				XR.SetD3D11Device(renderTexture.GetNativeTexturePtr());
-			}
-			else
-			{
-				XR.SetD3D12Device(renderTexture.GetNativeTexturePtr());
-			}
+			XR.SetD3D11Device(renderTexture.GetNativeTexturePtr());
 		}
 		else
 		{
-			Plugin.L.LogWarning("Unsupported graphics API for the OpenXR bridge: " + deviceType.ToString() + ". Launch the game with -force-d3d11.");
+			Plugin.L.LogWarning("Unsupported graphics API for the OpenXR bridge: " + deviceType.ToString() + " (Direct3D 11 only). Launch the game with -force-d3d11.");
 		}
 	}
 
@@ -263,7 +255,7 @@ internal class VRRig
 
 	public bool TryStartOpenXR(int attempt)
 	{
-		Plugin.L.LogInfo("Initialising OpenXR (attempt " + attempt + ", " + XR.Name + " bridge)...");
+		Plugin.L.LogInfo("Initialising OpenXR (attempt " + attempt + ")...");
 		if (XR.Start() && SetupRenderTextures())
 		{
 			Ready = true;
@@ -290,17 +282,6 @@ internal class VRRig
 		Ready = false;
 	}
 
-	private static int GraphicsApiCode(GraphicsDeviceType t)
-	{
-		return t switch
-		{
-			GraphicsDeviceType.Direct3D11 => 2, 
-			GraphicsDeviceType.Direct3D12 => 18, 
-			GraphicsDeviceType.Vulkan => 21, 
-			GraphicsDeviceType.OpenGLCore => 0, 
-			_ => 2, 
-		};
-	}
 
 	private void ApplyRefreshRate()
 	{
@@ -769,7 +750,6 @@ internal class VRRig
 			Graphics.Blit(leftRT, leftOut, new Vector2(1f, -1f), new Vector2(0f, 1f));
 			Graphics.Blit(rightRT, rightOut, new Vector2(1f, -1f), new Vector2(0f, 1f));
 			PerfDiag.Named("submit: eye blits", tq);
-			FrameSync.Queued();
 			tq = PerfDiag.Now;
 			System.IntPtr lp, rp;
 			if (Plugin.FastFrameHandover.Value)
@@ -813,16 +793,14 @@ internal class VRRig
 
 	private void UpdatePoses()
 	{
-		// the original bridge's display time is in whole milliseconds (it converts it back for its pose lookups);
-		// FrameSync records the exact XrTime from xrWaitFrame. The own bridge uses the exact XrTime throughout.
+		// exact XrTime of the frame (ns); eyes and hands are located at it and the frame is submitted with it
 		XR.WaitFrame();
 		long lastPredictedDisplayTime = XR.DisplayTime;
 		TrackingValid = lastPredictedDisplayTime > 0;
 		if (TrackingValid)
 		{
-			XR.GetEyePose(0, p3, q4, lastPredictedDisplayTime);
-			XR.GetEyePose(1, p3b, q4b, lastPredictedDisplayTime);
-			FrameSync.Record(FrameSync.WaitTime, p3, q4, p3b, q4b);
+			XR.GetEyePose(0, p3, q4);
+			XR.GetEyePose(1, p3b, q4b);
 			LeftEye.transform.localPosition = ToPos(p3);
 			LeftEye.transform.localRotation = ToRot(q4);
 			RightEye.transform.localPosition = ToPos(p3b);

@@ -48,8 +48,6 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> UnityFrameLimiter;
 
-	internal static ConfigEntry<bool> SubmitMatchingPose;
-
 	internal static ConfigEntry<bool> FastFrameHandover;
 
 	internal static ConfigEntry<bool> Haptics;
@@ -113,8 +111,6 @@ public class Plugin : BasePlugin
 	internal static ConfigEntry<string> ToolHeadEnds;
 
 	internal static ConfigEntry<bool> FrameBindings;
-
-	internal static ConfigEntry<string> Bridge;
 
 	internal static ConfigEntry<bool> FrameLayout;
 
@@ -334,23 +330,11 @@ public class Plugin : BasePlugin
 		L = Log;
 		Instance = this;
 		BindConfig();
-		XR.Own = Bridge.Value == "Own";
-		if (XR.Own && !OwnXR.LoadLoader())
+		if (!OwnXR.LoadLoader())
 		{
-			L.LogWarning("[OpenXR] Bridge = Own, but openxr_loader.dll is not in BepInEx/plugins/DDVVR - using the original OpenXR.dll bridge.");
-			XR.Own = false;
+			L.LogError("openxr_loader.dll (the Khronos OpenXR loader) is missing from BepInEx/plugins/DDVVR - VR disabled.");
+			return;
 		}
-		if (!XR.Own)
-		{
-			// the own bridge creates the Steam Frame actions itself; the hook is for the closed bridge only
-			OpenXRExtra.Install();
-			if (!LoadNativeBridge())
-			{
-				L.LogError("OpenXR.dll could not be loaded - VR disabled.");
-				return;
-			}
-		}
-		L.LogInfo("OpenXR bridge: " + XR.Name);
 		try
 		{
 			ClassInjector.RegisterTypeInIl2Cpp<VRBehaviour>();
@@ -393,27 +377,6 @@ public class Plugin : BasePlugin
 		}
 	}
 
-	private static bool LoadNativeBridge()
-	{
-		string[] array = new string[2]
-		{
-			Path.Combine(Paths.PluginPath, "DDVVR", "OpenXR.dll"),
-			Path.Combine(Paths.PluginPath, "OpenXR.dll")
-		};
-		foreach (string text in array)
-		{
-			if (File.Exists(text))
-			{
-				if (Native.LoadLibrary(text) != IntPtr.Zero)
-				{
-					L.LogInfo("Loaded native OpenXR bridge: " + text);
-					return true;
-				}
-				L.LogError("LoadLibrary failed for " + text + " (Win32 error " + Marshal.GetLastWin32Error() + ")");
-			}
-		}
-		return false;
-	}
 
 	private void BindConfig()
 	{
@@ -426,7 +389,6 @@ public class Plugin : BasePlugin
 		SkipIntros = Config.Bind("General", "SkipIntros", defaultValue: false, "Skip the logo / notice screens at startup and the intro video, to reach the main menu sooner.");
 		VerboseLogging = Config.Bind("General", "VerboseLogging", defaultValue: false, "Extra diagnostics in the log.");
 		FastFrameHandover = Config.Bind("Camera", "FastFrameHandover", defaultValue: true, "Hand each frame to the VR bridge without waiting for Unity's render thread (the eye textures' native pointers are fetched once). false = fetch them every frame as before (for testing).");
-		SubmitMatchingPose = Config.Bind("Camera", "SubmitMatchingPose", defaultValue: true, "Each frame goes to the headset with the display time and eye positions it was drawn with. Fixes the whole view juddering when the game's threads overlap. false = as the VR bridge sends it.");
 		UnityFrameLimiter = Config.Bind("Camera", "UnityFrameLimiter", defaultValue: true, "Unity's frame limiter at the headset's refresh rate. Off = only the VR runtime paces the frames (test this if the view judders).");
 		PerfLog = Config.Bind("Diagnostics", "PerfLog", defaultValue: false, "Every 10 s, logs the frame rate and how long each part of the mod and the OpenXR frame calls take (for finding slowdowns).");
 		ToolDiag = Config.Bind("Diagnostics", "ToolDiag", defaultValue: false, "Logs tool use, fishing steps and where the fishing rod sits, and records controller motion around them to BepInEx\\ddvvr_tooldiag.csv (for developing physical tool use).");
@@ -439,7 +401,6 @@ public class Plugin : BasePlugin
 		NormalViewPitch = Config.Bind("View", "NormalViewPitch", 0f, "Normal view: tilts the whole world towards you (degrees) so you don't have to look so far down. 0 = off (natural), e.g. 25.");
 		BuildModeTilt = Config.Bind("View", "BuildModeTilt", 1f, "Build mode (furniture / decorating): how much the view tilts with the game's camera. 1 = exactly like the game (looking down at the grid), 0.5 = half, 0 = level.");
 		FrameBindings = Config.Bind("OpenXR", "FrameBindings", true, "Add the Steam Frame controller layout (d-pad, bumpers, View, Menu, X/Y on the right controller) and extra button actions to the OpenXR session. The extra actions can also be rebound in SteamVR's controller binding screen for the game. Restart the game after changing.");
-		Bridge = Config.Bind("OpenXR", "Bridge", "Original", new ConfigDescription("Which OpenXR bridge talks to the headset. Original = King-EJ's OpenXR.dll. Own = the mod's own bridge (managed code with the Khronos OpenXR loader, openxr_loader.dll): submits each frame with the exact time and eye poses it was drawn with. Direct3D 11 only. Restart the game after changing.", new AcceptableValueList<string>("Original", "Own")));
 		FrameLayout = Config.Bind("OpenXR", "FrameLayout", true, "Detected automatically: with Steam Frame controllers the d-pad, bumpers, Menu and View come from the Frame's real buttons (1:1 like a gamepad) and the grips are left for VR interaction (no LB/RB, no grip shortcuts). With Quest/Index controllers the original controls in [Controls] are used unchanged. false = always use the original controls.");
 		FrameSwapXBFirstPerson = Config.Bind("OpenXR", "FrameSwapXBFirstPerson", false, "Steam Frame controllers: swap X and B in first person (like [Controls] SwapXBFirstPerson, which is for Quest-style controllers). Off by default because X and B sit in their normal gamepad places on the Frame.");
 		SteamPadMode = Config.Bind("SteamPad", "Mode", "Auto", "Extra buttons from Steam Input (Steam Frame: d-pad, bumpers, View, Menu, X/Y on the right controller), read as an XInput gamepad. Auto = use them unless the game already reads that gamepad itself. Always = always add them. Off = only the VR (OpenXR) buttons. Not used while the ViGEm virtual pad is on.");

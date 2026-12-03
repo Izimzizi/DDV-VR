@@ -9,8 +9,8 @@ using UnityEngine;
 
 namespace DDVVR;
 
-// Our own OpenXR bridge ([OpenXR] Bridge = Own), in managed code against the Khronos openxr_loader.dll. It replaces
-// King-EJ's closed OpenXR.dll with the same surface (see XR.cs):
+// The mod's own OpenXR bridge, in managed code against the official Khronos openxr_loader.dll (the mod calls it
+// through XR.cs):
 //  - instance + session with XR_KHR_D3D11_enable (the D3D11 device comes from a Unity texture, fetched once),
 //  - LOCAL reference space for everything, VIEW space for the head,
 //  - main thread: xrWaitFrame, then the eye views, head and hands located at that frame's exact XrTime,
@@ -133,7 +133,7 @@ internal static unsafe partial class OwnXR
 	{
 		try
 		{
-			Plugin.L.LogInfo("OpenXR (own bridge): " + s);
+			Plugin.L.LogInfo("OpenXR: " + s);
 		}
 		catch
 		{
@@ -144,7 +144,7 @@ internal static unsafe partial class OwnXR
 	{
 		try
 		{
-			Plugin.L.LogWarning("OpenXR (own bridge): " + s);
+			Plugin.L.LogWarning("OpenXR: " + s);
 		}
 		catch
 		{
@@ -386,7 +386,7 @@ internal static unsafe partial class OwnXR
 			}
 			if (d3dDevice == IntPtr.Zero)
 			{
-				Warn("no D3D11 device (the own bridge supports Direct3D 11 only)");
+				Warn("no D3D11 device (the bridge supports Direct3D 11 only; start the game with -force-d3d11)");
 				return;
 			}
 			instance = 0;
@@ -771,7 +771,6 @@ internal static unsafe partial class OwnXR
 		displayPeriod = fs.PredictedDisplayPeriod;
 		shouldRender = fs.ShouldRender != 0;
 		PerfDiag.XrPeriod(displayPeriod);
-		FrameSync.OnWait(displayTime);
 		long t1 = PerfDiag.Now;
 		LocateViews(displayTime);
 		PerfDiag.Named("xr own: xrLocateViews", t1);
