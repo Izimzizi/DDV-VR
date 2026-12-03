@@ -408,6 +408,7 @@ internal static class PerfDiag
 					.Append(", frames over 20 ms ").Append(slowFrames).Append(" (").Append(slowFramesGc).Append(" with a GC)")
 				.Append("\n  ").Append(FrameStats.Report())
 				.Append("\n  ").Append(LoopStats.Report())
+				.Append("\n  ").Append(SmartCull.Report())
 				.Append("\n  mod, per frame avg / max ms:");
 			for (int i = 0; i < Count; i++)
 			{
