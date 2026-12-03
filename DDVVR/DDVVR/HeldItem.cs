@@ -89,6 +89,7 @@ internal static class HeldItem
 	private static Tool[] tools;
 
 	private static float nextTools;
+	private static int quickSearches;
 
 	// the equipped tool when the tool list was last searched: the list is searched again only when it changes
 	private static IntPtr toolsEquipped;
@@ -2463,11 +2464,18 @@ internal static class HeldItem
 		}
 		if (tools == null || eq != toolsEquipped || Time.unscaledTime > nextTools)
 		{
+			// The fishing rod's own bone (root_rod) is switched on a moment after the rod is equipped, and may be
+			// created then: inactive tools are included, and the search is repeated a few times in the first
+			// seconds after a change, or the rod would stay unseen (at the character's side, not grabbable) for 30 s.
+			if (eq != toolsEquipped)
+			{
+				quickSearches = 4;
+			}
 			toolsEquipped = eq;
-			nextTools = Time.unscaledTime + 30f;
+			nextTools = Time.unscaledTime + (quickSearches-- > 0 ? 0.5f : 30f);
 			try
 			{
-				tools = UnityEngine.Object.FindObjectsByType<Tool>(FindObjectsSortMode.None);
+				tools = UnityEngine.Object.FindObjectsByType<Tool>(FindObjectsInactive.Include, FindObjectsSortMode.None);
 			}
 			catch
 			{
@@ -2646,7 +2654,7 @@ internal static class HeldItem
 			nextTools = Time.unscaledTime + 1f;
 			try
 			{
-				tools = UnityEngine.Object.FindObjectsByType<Tool>(FindObjectsSortMode.None);
+				tools = UnityEngine.Object.FindObjectsByType<Tool>(FindObjectsInactive.Include, FindObjectsSortMode.None);
 			}
 			catch
 			{

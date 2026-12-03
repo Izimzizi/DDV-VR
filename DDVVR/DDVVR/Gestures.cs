@@ -24,12 +24,6 @@ internal static class Gestures
 	private static readonly bool[] gripWasHeld = new bool[2];
 	private static float mouthLogged;
 
-	// waving: direction changes of a raised hand moving sideways
-	private static readonly int[] waveDir = new int[2];
-	private static readonly int[] waveTurns = new int[2];
-	private static readonly float[] waveLastTurn = new float[2];
-	private static readonly float[] waveTurnX = new float[2];
-	private static readonly Vector3[] prevLocal = new Vector3[2];
 	private static float waveCooldown;
 
 	private static PlayerNavigation nav;
@@ -63,10 +57,8 @@ internal static class Gestures
 		Shoulder(Hand.Main, mainLocal, now);
 		Shoulder(Hand.Off, offLocal, now);
 		Mouth(mainLocal, offLocal, now);
-		Wave(0, mainLocal, now);
-		Wave(1, offLocal, now);
-		prevLocal[0] = mainLocal;
-		prevLocal[1] = offLocal;
+		Wave(0, mainLocal, main, yawOnly, now);
+		Wave(1, offLocal, off, yawOnly, now);
 	}
 
 	// The back of the off-hand wrist faces the eyes and the head looks at it.
@@ -147,33 +139,75 @@ internal static class Gestures
 		}
 	}
 
-	// A raised hand moving left / right: three turns of at least 8 cm within about a second.
-	private static void Wave(int i, Vector3 local, float now)
+	// A raised hand waving: the hand moving left / right, or the wrist rocking (the controller rolling), back and
+	// forth. Two turns (back the other way after at least 4 cm / 20 degrees) within 0.8 s of each other.
+	private sealed class Swing
+	{
+		private int dir;
+		private float extreme;
+		private float lastTurn = -10f;
+		private int turns;
+
+		public void Reset()
+		{
+			dir = 0;
+			turns = 0;
+		}
+
+		// true when this sample completes the wave
+		public bool Feed(float v, float min, float now)
+		{
+			if (dir == 0)
+			{
+				dir = 1;
+				extreme = v;
+				return false;
+			}
+			if ((v - extreme) * dir > 0f)
+			{
+				extreme = v;
+				return false;
+			}
+			if (Mathf.Abs(v - extreme) < min)
+			{
+				return false;
+			}
+			// turned back far enough
+			turns = now - lastTurn < 0.8f ? turns + 1 : 1;
+			lastTurn = now;
+			dir = -dir;
+			extreme = v;
+			if (turns >= 2)
+			{
+				turns = 0;
+				return true;
+			}
+			return false;
+		}
+	}
+
+	private static readonly Swing[] waveSide = { new Swing(), new Swing() };
+	private static readonly Swing[] waveRoll = { new Swing(), new Swing() };
+
+	private static void Wave(int i, Vector3 local, Transform hand, Quaternion yawOnly, float now)
 	{
 		if (local.y < -0.35f || now < waveCooldown)
 		{
-			waveTurns[i] = 0;
-			waveDir[i] = 0;
+			waveSide[i].Reset();
+			waveRoll[i].Reset();
 			return;
 		}
-		float dx = local.x - prevLocal[i].x;
-		int dir = dx > 0.002f ? 1 : dx < -0.002f ? -1 : waveDir[i];
-		if (dir != waveDir[i] && waveDir[i] != 0)
+		// the controller's roll around the way you face
+		Vector3 fwd = yawOnly * Vector3.forward;
+		float roll = Vector3.SignedAngle(yawOnly * Vector3.up, Vector3.ProjectOnPlane(hand.up, fwd), fwd);
+		bool side = waveSide[i].Feed(local.x, 0.04f, now);
+		bool rock = waveRoll[i].Feed(roll, 20f, now);
+		if (side || rock)
 		{
-			bool wide = Mathf.Abs(local.x - waveTurnX[i]) > 0.08f;
-			waveTurns[i] = wide && now - waveLastTurn[i] < 0.6f ? waveTurns[i] + 1 : (wide ? 1 : waveTurns[i]);
-			if (wide)
-			{
-				waveLastTurn[i] = now;
-				waveTurnX[i] = local.x;
-			}
-			if (waveTurns[i] >= 3)
-			{
-				waveTurns[i] = 0;
-				Talk();
-			}
+			waveSide[i].Reset();
+			waveRoll[i].Reset();
+			Talk();
 		}
-		waveDir[i] = dir;
 	}
 
 	/// <summary>A wave asks the game to talk to the villager in front of you: its Interact is pressed for a few frames
