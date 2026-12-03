@@ -221,21 +221,32 @@ internal static class SmartCull
 		{
 			return;
 		}
+		// A few late frames a second happen anyway (Ultra Low too: about 4%), whatever is drawn, so only clearly
+		// more raises the level; and it never goes past SmartCullSize (what Fixed would hide).
 		float ratio = (float)windowMissed / Math.Max(1, windowFrames);
 		float before = level;
-		if (ratio > 0.03f)
+		float max = Mathf.Min(Mathf.Clamp(Plugin.SmartCullSize.Value, 0.25f, 5f) * Mathf.Deg2Rad, MaxLevel);
+		if (ratio > 0.08f)
 		{
-			level = (level <= 0f) ? 0.004f : Mathf.Min(level * 1.3f, MaxLevel);
+			level = (level <= 0f) ? 0.0044f : Mathf.Min(level * 1.25f, max);
 			goodWindows = 0;
 		}
-		else if (windowMissed == 0 && ++goodWindows >= 5 && level > 0f)
+		else if (ratio <= 0.02f && ++goodWindows >= 5 && level > 0f)
 		{
 			level *= 0.9f;
-			if (level < 0.003f)
+			if (level < 0.0035f)
 			{
 				level = 0f;
 			}
 			goodWindows = 0;
+		}
+		else if (ratio > 0.02f)
+		{
+			goodWindows = 0;
+		}
+		if (level > max)
+		{
+			level = max;
 		}
 		if (PerfDiag.On && before != level && logs < 200)
 		{

@@ -81,6 +81,8 @@ internal static class Game
 
 	private static bool lastEyePost;
 
+	private static bool lastEyeOcc;
+
 	private static bool menuCamOn;
 
 	private static float nextMenuCam;
@@ -1007,7 +1009,7 @@ internal static class Game
 			camera.backgroundColor = MainCam.backgroundColor;
 			camera.farClipPlane = Mathf.Max(MainCam.farClipPlane, Plugin.MinFarClip.Value);
 			camera.allowHDR = MainCam.allowHDR;
-			camera.useOcclusionCulling = MainCam.useOcclusionCulling;
+			camera.useOcclusionCulling = MainCam.useOcclusionCulling && Plugin.OcclusionCulling.Value;
 			if (universalAdditionalCameraData == null)
 			{
 				continue;
@@ -1042,7 +1044,7 @@ internal static class Game
 		bool eyePost = flag && Plugin.PostProcessing.Value;
 		if (full)
 		{
-			Plugin.L.LogInfo("VR eyes follow the game camera settings (mask 0x" + cullingMask.ToString("X8") + ", post-processing " + eyePost + ")");
+			Plugin.L.LogInfo("VR eyes follow the game camera settings (mask 0x" + cullingMask.ToString("X8") + ", post-processing " + eyePost + ", occlusion culling: game " + MainCam.useOcclusionCulling + ", eyes " + (MainCam.useOcclusionCulling && Plugin.OcclusionCulling.Value) + ")");
 		}
 		else if (eyePost != lastEyePost)
 		{

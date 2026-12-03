@@ -249,8 +249,9 @@ internal static class SettingsMenu
 		Bool("No depth-of-field blur", Plugin.NoDepthOfField);
 		Bool("No fog / haze", Plugin.NoFog);
 		Bool("Fast frame hand-over", Plugin.FastFrameHandover, "Doesn't wait for the render thread each frame. Off = as before (for testing).");
-		Choice("Smart cull (small far objects)", Plugin.SmartCull, "Hides small objects far away; buildings, ground and trees stay. Auto = only as much as the frame rate needs.");
-		Num("  smart cull size (deg, Fixed)", Plugin.SmartCullSize, 0.25f, 0.25f, 5f, "0.##", "Fixed: objects that look smaller than this are hidden past 25 m.");
+		Choice("Smart cull (small far objects)", Plugin.SmartCull, "Hides small objects far away; buildings, ground and trees stay. Auto = only as much as the frame rate needs, up to the size below.");
+		Num("  smart cull size (deg)", Plugin.SmartCullSize, 0.25f, 0.25f, 5f, "0.##", "Objects that look smaller than this are hidden past 25 m (Auto: at most this).");
+		Bool("Occlusion culling (objects behind others)", Plugin.OcclusionCulling, "The game's own skipping of hidden objects. Off only to test what it saves.");
 		Num("Cull distance (m, 0 = off)", Plugin.CullDistance, 25f, 0f, 300f, "0", "The eyes stop drawing objects past this distance (Ultra Low uses 75 m). Less work per eye.");
 		Bool("Extra lights (lamps...)", Plugin.ExtraLights, "Off = only the sun lights the world. Less work per eye.");
 		Num("Shadow layers (0 = game)", Plugin.MaxShadowCascades, 1f, 0f, 4f, "0", "At most this many sun shadow layers; each is drawn for both eyes. Fewer = less work, coarser far shadows.");

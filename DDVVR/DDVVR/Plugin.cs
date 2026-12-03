@@ -56,6 +56,8 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<float> SmartCullSize;
 
+	internal static ConfigEntry<bool> OcclusionCulling;
+
 	internal static ConfigEntry<bool> ExtraLights;
 
 	internal static ConfigEntry<bool> FastFrameHandover;
@@ -398,8 +400,9 @@ public class Plugin : BasePlugin
 		SkipIntros = Config.Bind("General", "SkipIntros", defaultValue: false, "Skip the logo / notice screens at startup and the intro video, to reach the main menu sooner.");
 		VerboseLogging = Config.Bind("General", "VerboseLogging", defaultValue: false, "Extra diagnostics in the log.");
 		FastFrameHandover = Config.Bind("Camera", "FastFrameHandover", defaultValue: true, "Hand each frame to the VR bridge without waiting for Unity's render thread (the eye textures' native pointers are fetched once). false = fetch them every frame as before (for testing).");
-		SmartCull = Config.Bind("Camera", "SmartCull", "Off", new ConfigDescription("Hide small objects far away, by how big they look from your head (buildings, ground and trees stay). Off; Fixed = hide objects smaller than SmartCullSize; Auto = hide only as much as needed to keep the headset's frame rate.", new AcceptableValueList<string>("Off", "Fixed", "Auto")));
-		SmartCullSize = Config.Bind("Camera", "SmartCullSize", 1f, "SmartCull Fixed: objects that look smaller than this many degrees (and are over 25 m away) are hidden. 1 = a 1 m object past about 57 m.");
+		SmartCull = Config.Bind("Camera", "SmartCull", "Off", new ConfigDescription("Hide small objects far away, by how big they look from your head (buildings, ground and trees stay). Off; Fixed = hide objects smaller than SmartCullSize; Auto = hide only as much as needed to keep the headset's frame rate, at most what Fixed would hide.", new AcceptableValueList<string>("Off", "Fixed", "Auto")));
+		OcclusionCulling = Config.Bind("Camera", "OcclusionCulling", defaultValue: true, "The eyes skip objects hidden behind others (the game\'s own occlusion data). Off is only for testing what it saves.");
+		SmartCullSize = Config.Bind("Camera", "SmartCullSize", 1f, "Smart cull: objects that look smaller than this many degrees (and are over 25 m away) are hidden; Auto goes up to it. 1 = a 1 m object past about 57 m.");
 		CullDistance = Config.Bind("Camera", "CullDistance", 0f, "The eyes stop drawing objects past this many metres (on the layers the game's Ultra Low preset culls at 75 m). 0 = off, as the game's preset.");
 		ExtraLights = Config.Bind("Camera", "ExtraLights", defaultValue: true, "Lamps and other lights besides the sun. Off = only the sun lights the world (less work per eye).");
 		MaxShadowCascades = Config.Bind("Camera", "MaxShadowCascades", 0f, "At most this many sun shadow layers (cascades); each is drawn for both eyes. 0 = the game's preset (Ultra High has 4, Medium 2). Same shadow distance, coarser far shadows.");

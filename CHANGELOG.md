@@ -65,8 +65,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
   and the main thread's time per stage of Unity's frame (scripts, animation, particles, rendering...) every 10 s.
 - **Smart cull:** `[Camera] SmartCull` (Off by default) hides small objects far away, by how big they look from
   your head, so buildings, ground and trees stay. Fixed hides objects smaller than `SmartCullSize` degrees (1) past
-  25 m; Auto hides only as much as needed to keep the headset's frame rate, and shows them again when there is time
-  to spare. Only still objects (no characters, animals or effects). Also in the VR settings menu (Picture).
+  25 m; Auto hides only as much as needed to keep the headset's frame rate (at most what Fixed would hide), and shows
+  them again when there is time to spare. Only still objects (no characters, animals or effects). Also in the VR settings menu (Picture).
+- `[Camera] OcclusionCulling` (on): the eyes use the game's own skipping of objects hidden behind others; off is for
+  testing what it saves. In the VR settings menu (Picture).
 - `[Camera] CullDistance` (0 = off): the eyes stop drawing objects past this many metres, on the layers the
   game's Ultra Low preset culls. `[Camera] ExtraLights` (on): off leaves only the sun lighting the world. Both in the
   VR settings menu (Picture), for less work per eye on high presets.
