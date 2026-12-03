@@ -63,7 +63,9 @@ internal static class BodyFacing
 				return;
 			}
 			VRRig rig = VRRig.I;
+			long tq = PerfDiag.Now;
 			bool on = Plugin.BodyFacesHead.Value && rig != null && rig.TrackingValid && Game.FirstPerson && Game.Driving && !Game.MenuContext && !Game.BuildMode && !Game.InCutscene && !HeldItem.PlayerBusy();
+			PerfDiag.Named("tick: BodyFacing busy check", tq);
 			Quaternion want = bodyRest;
 			// standing still: the character itself turns to where you look, so the game highlights and uses
 			// what you look at (while walking it keeps the walking direction, or the walk would stop)
@@ -81,7 +83,9 @@ internal static class BodyFacing
 					Quaternion face = Quaternion.LookRotation(f.normalized, Vector3.up);
 					if (Quaternion.Angle(player.rotation, face) > 3f)
 					{
+						long tr = PerfDiag.Now;
 						Game.Ply.ForceAvatarRotation(face);
+						PerfDiag.Named("tick: BodyFacing turn character (game)", tr);
 					}
 				}
 				if (f.sqrMagnitude > 0.01f && body != null)

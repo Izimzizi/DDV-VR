@@ -94,7 +94,7 @@ internal static class Diagnostics
 		try
 		{
 			stringBuilder.Append("\nCanvases:");
-			foreach (Canvas item in UnityEngine.Object.FindObjectsOfType<Canvas>())
+			foreach (Canvas item in UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
 			{
 				if (item != null && item.isRootCanvas)
 				{

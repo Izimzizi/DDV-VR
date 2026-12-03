@@ -44,6 +44,12 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> ToolDiag;
 
+	internal static ConfigEntry<bool> PerfLog;
+
+	internal static ConfigEntry<bool> UnityFrameLimiter;
+
+	internal static ConfigEntry<bool> FastFrameHandover;
+
 	internal static ConfigEntry<bool> Haptics;
 
 	internal static ConfigEntry<string> MovementDirection;
@@ -208,6 +214,9 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> NoFog;
 
+	internal static ConfigEntry<float> TextureBudget;
+
+
 	internal static ConfigEntry<bool> VirtualGamepad;
 
 	internal static ConfigEntry<bool> SwapXBFirstPerson;
@@ -321,10 +330,9 @@ public class Plugin : BasePlugin
 		L = Log;
 		Instance = this;
 		BindConfig();
-		OpenXRExtra.Install();
-		if (!LoadNativeBridge())
+		if (!OwnXR.LoadLoader())
 		{
-			L.LogError("OpenXR.dll could not be loaded - VR disabled.");
+			L.LogError("openxr_loader.dll (the Khronos OpenXR loader) is missing from BepInEx/plugins/DDVVR - VR disabled.");
 			return;
 		}
 		try
@@ -369,27 +377,6 @@ public class Plugin : BasePlugin
 		}
 	}
 
-	private static bool LoadNativeBridge()
-	{
-		string[] array = new string[2]
-		{
-			Path.Combine(Paths.PluginPath, "DDVVR", "OpenXR.dll"),
-			Path.Combine(Paths.PluginPath, "OpenXR.dll")
-		};
-		foreach (string text in array)
-		{
-			if (File.Exists(text))
-			{
-				if (Native.LoadLibrary(text) != IntPtr.Zero)
-				{
-					L.LogInfo("Loaded native OpenXR bridge: " + text);
-					return true;
-				}
-				L.LogError("LoadLibrary failed for " + text + " (Win32 error " + Marshal.GetLastWin32Error() + ")");
-			}
-		}
-		return false;
-	}
 
 	private void BindConfig()
 	{
@@ -401,6 +388,9 @@ public class Plugin : BasePlugin
 		MovementDirection = Config.Bind("General", "MovementDirection", "Head", new ConfigDescription("First person view: which way 'forward' on the move stick goes: Head (where you look), OffHand (where the left controller points) or Aim (where the right controller points).", new AcceptableValueList<string>("Head", "OffHand", "Aim")));
 		SkipIntros = Config.Bind("General", "SkipIntros", defaultValue: false, "Skip the logo / notice screens at startup and the intro video, to reach the main menu sooner.");
 		VerboseLogging = Config.Bind("General", "VerboseLogging", defaultValue: false, "Extra diagnostics in the log.");
+		FastFrameHandover = Config.Bind("Camera", "FastFrameHandover", defaultValue: true, "Hand each frame to the VR bridge without waiting for Unity's render thread (the eye textures' native pointers are fetched once). false = fetch them every frame as before (for testing).");
+		UnityFrameLimiter = Config.Bind("Camera", "UnityFrameLimiter", defaultValue: true, "Unity's frame limiter at the headset's refresh rate. Off = only the VR runtime paces the frames (test this if the view judders).");
+		PerfLog = Config.Bind("Diagnostics", "PerfLog", defaultValue: false, "Every 10 s, logs the frame rate and how long each part of the mod and the OpenXR frame calls take (for finding slowdowns).");
 		ToolDiag = Config.Bind("Diagnostics", "ToolDiag", defaultValue: false, "Logs tool use, fishing steps and where the fishing rod sits, and records controller motion around them to BepInEx\\ddvvr_tooldiag.csv (for developing physical tool use).");
 		Haptics = Config.Bind("General", "Haptics", defaultValue: true, "Controller vibration.");
 		ViewMode = Config.Bind("View", "ViewMode", "Normal", new ConfigDescription("Normal = you look down on the game from where its own camera is (like the flat game, but in 3D). FirstPerson = you are the character (view at its head, aim with your hand). ViewToggleButton switches.", new AcceptableValueList<string>("Normal", "FirstPerson")));
@@ -509,6 +499,7 @@ public class Plugin : BasePlugin
 		MenusInFirstPerson = Config.Bind("UI", "MenusInFirstPerson", defaultValue: true, "First person view: stay in first person while a menu (map, quest log, settings, inventory...) is open. Scenes where the game moves its own camera to show something (build mode, wardrobe, conversations) still use the game's camera.");
 		HudOnScreen = Config.Bind("UI", "HudOnScreen", defaultValue: true, "Show the game's HUD and menus on the floating VR screen.");
 		NoDepthOfField = Config.Bind("Camera", "NoDepthOfField", defaultValue: true, "Switch off the game's depth-of-field blur (and motion blur) - blurry backgrounds feel wrong in VR.");
+		TextureBudget = Config.Bind("Camera", "TextureBudget", 1f, "Texture streaming memory budget, times the game's. Two VR eyes can need more texture detail than the game's budget, so Unity keeps loading and dropping it (frame-time jumps). Try 2-4 (uses more video memory).");
 		NoFog = Config.Bind("Camera", "NoFog", defaultValue: true, "Switch off the scene fog / distance haze.");
 		UIPlainRender = Config.Bind("UI", "UIPlainRender", defaultValue: true, "Skip the game's picture effects (painterly / film look, weather) when drawing the VR screen, so it stays see-through.");
 		HandModel = Config.Bind("Hands", "HandModel", "Custom", new ConfigDescription("VR hands: Hand = built-in hand, Custom = your own .obj mesh (CustomHandFile), Box = small blocks, None = invisible. The right hand hides while it holds the weapon (first person).", new AcceptableValueList<string>("Hand", "Custom", "Box", "None")));

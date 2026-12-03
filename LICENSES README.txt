@@ -9,24 +9,6 @@ You include this "VR MOD README.txt" file and all referenced licenses in any red
 Redistribution is only permitted free of charge.
 Any violation of these terms automatically terminates your right to redistribute this software.
 
-Plugin Name: OpenXR
-Author: Astien (© 2025)
-Version: 1.0.0
-
-License for OpenXR.dll:
-
-This plugin (OpenXR.dll) is distributed under the following license:
-
-Custom License – Free Redistribution or Modification, No Commercial Use
-© 2025 Astien — All rights reserved except as stated below.
-
-You are allowed to redistribute this plugin freely, provided that:
-You do not use or redistribute it for commercial purposes (including paid mods, paid bundles, or monetized content).
-You include this License in any redistribution.
-Redistribution is only permitted free of charge.
-Any violation of these terms automatically terminates your right to redistribute this software.
-
-
 Third-Party Components and Licenses:
 
 1. BepInEx
@@ -62,3 +44,10 @@ Official repository: https://github.com/nefarius/ViGEmBus
 If this VR mod uses and/or redistributes NewtonSoft.Json dlls, they are under MIT license.
 License is available in Licenses folder as LICENSE-Newtonsoft.Json.txt.
 Official repository: https://github.com/JamesNK/Newtonsoft.Json
+
+6. OpenXR loader (openxr_loader.dll)
+
+The mod's OpenXR bridge uses and redistributes the Khronos OpenXR loader, which is licensed under the
+Apache License 2.0 (or MIT, at your choice). Copyright (c) The Khronos Group Inc. and contributors.
+This license is available in Licenses folder as LICENSE-OpenXR-loader.txt.
+Official repository: https://github.com/KhronosGroup/OpenXR-SDK-Source

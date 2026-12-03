@@ -84,7 +84,7 @@ internal static class VRInput
 
 	/// <summary>Pad buttons the Steam Frame has for real (d-pad, LB, RB, Start, Back). With Frame controllers
 	/// these come only from the real buttons; with Quest/Index controllers the original VR shortcuts stay.</summary>
-	public static uint FrameOwned => (OpenXRExtra.FrameActive && Plugin.FrameLayout.Value) ? 0x3C0Fu : 0u;
+	public static uint FrameOwned => (FrameControls.FrameActive && Plugin.FrameLayout.Value) ? 0x3C0Fu : 0u;
 
 	public static int MainIndex => (!Plugin.LeftHanded.Value) ? 1 : 0;
 
@@ -262,24 +262,24 @@ internal static class VRInput
 	{
 		int mainIndex = MainIndex;
 		int offIndex = OffIndex;
-		Native.GetThumbstickAxis(mainIndex, out var x, out var y);
+		XR.Stick(mainIndex, out var x, out var y);
 		MainStick = Dead(new Vector2(x, y));
-		Native.GetThumbstickAxis(offIndex, out x, out y);
+		XR.Stick(offIndex, out x, out y);
 		OffStick = Dead(new Vector2(x, y));
-		SetAnalog(VRControl.MainTrigger, Native.GetTriggerValue(mainIndex));
-		SetAnalog(VRControl.MainGrip, Native.GetGripValue(mainIndex));
-		SetAnalog(VRControl.OffTrigger, Native.GetTriggerValue(offIndex));
-		SetAnalog(VRControl.OffGrip, Native.GetGripValue(offIndex));
-		SetDigital(VRControl.MainPrimary, Native.GetPrimaryButton(mainIndex));
-		SetDigital(VRControl.MainSecondary, Native.GetSecondaryButton(mainIndex));
-		SetDigital(VRControl.MainStickClick, Native.GetThumbstickClick(mainIndex));
-		SetDigital(VRControl.OffPrimary, Native.GetPrimaryButton(offIndex));
-		SetDigital(VRControl.OffSecondary, Native.GetSecondaryButton(offIndex));
-		SetDigital(VRControl.OffStickClick, Native.GetThumbstickClick(offIndex));
-		if (OpenXRExtra.Active && OpenXRExtra.FrameActive)
+		SetAnalog(VRControl.MainTrigger, XR.Trigger(mainIndex));
+		SetAnalog(VRControl.MainGrip, XR.Grip(mainIndex));
+		SetAnalog(VRControl.OffTrigger, XR.Trigger(offIndex));
+		SetAnalog(VRControl.OffGrip, XR.Grip(offIndex));
+		SetDigital(VRControl.MainPrimary, XR.Primary(mainIndex));
+		SetDigital(VRControl.MainSecondary, XR.Secondary(mainIndex));
+		SetDigital(VRControl.MainStickClick, XR.StickClick(mainIndex));
+		SetDigital(VRControl.OffPrimary, XR.Primary(offIndex));
+		SetDigital(VRControl.OffSecondary, XR.Secondary(offIndex));
+		SetDigital(VRControl.OffStickClick, XR.StickClick(offIndex));
+		if (FrameControls.Active && FrameControls.FrameActive)
 		{
 			// Steam Frame: A/B/X/Y all sit on the right controller. X/Y act as the mod's "left X/Y" (OffPrimary/OffSecondary).
-			int xb = OpenXRExtra.Buttons;
+			int xb = FrameControls.Buttons;
 			if ((xb & 0x1000) != 0) SetDigital(VRControl.MainPrimary, on: true);
 			if ((xb & 0x2000) != 0) SetDigital(VRControl.MainSecondary, on: true);
 			if ((xb & 0x4000) != 0) SetDigital(VRControl.OffPrimary, on: true);
@@ -454,7 +454,7 @@ internal static class VRInput
 		{
 			PadButtons |= 64u;
 		}
-		if (!menuContext && Game.FirstPerson && (OpenXRExtra.FrameActive ? Plugin.FrameSwapXBFirstPerson.Value : Plugin.SwapXBFirstPerson.Value))
+		if (!menuContext && Game.FirstPerson && (FrameControls.FrameActive ? Plugin.FrameSwapXBFirstPerson.Value : Plugin.SwapXBFirstPerson.Value))
 		{
 			uint num = 128u;
 			uint num2 = 32u;
@@ -736,7 +736,7 @@ internal static class VRInput
 		}
 		try
 		{
-			Native.SendHapticPulse(mainHand ? MainIndex : OffIndex, amplitude, seconds);
+			XR.Haptic(mainHand ? MainIndex : OffIndex, amplitude, seconds);
 		}
 		catch
 		{

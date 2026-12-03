@@ -31,11 +31,15 @@ internal static class EyeMatch
 		{
 			beginCam = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<ScriptableRenderContext, Camera>>((Action<ScriptableRenderContext, Camera>)((ScriptableRenderContext ctx, Camera cam) =>
 			{
+				long tq = PerfDiag.Now;
 				OnBegin(cam);
+				PerfDiag.Named("render: EyeMatch begin camera", tq);
 			}));
 			endCam = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<ScriptableRenderContext, Camera>>((Action<ScriptableRenderContext, Camera>)((ScriptableRenderContext ctx, Camera cam) =>
 			{
+				long tq = PerfDiag.Now;
 				OnEnd(cam);
+				PerfDiag.Named("render: EyeMatch end camera", tq);
 			}));
 			Il2CppSystem.Action<ScriptableRenderContext, Camera> b = RenderPipelineManager.beginCameraRendering;
 			RenderPipelineManager.beginCameraRendering = (b == null) ? beginCam : Il2CppSystem.Delegate.Combine(b, beginCam).Cast<Il2CppSystem.Action<ScriptableRenderContext, Camera>>();

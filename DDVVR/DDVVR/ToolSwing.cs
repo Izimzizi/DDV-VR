@@ -644,14 +644,14 @@ internal static class ToolSwing
 		Vector3 me = Game.PlayerT.position;
 		try
 		{
-			foreach (MiningRock r in UnityEngine.Object.FindObjectsOfType<MiningRock>())
+			foreach (MiningRock r in UnityEngine.Object.FindObjectsByType<MiningRock>(FindObjectsSortMode.None))
 			{
 				if (r != null && (r.transform.position - me).sqrMagnitude < 16f)
 				{
 					rocks.Add(r.transform);
 				}
 			}
-			foreach (Blocker r in UnityEngine.Object.FindObjectsOfType<Blocker>())
+			foreach (Blocker r in UnityEngine.Object.FindObjectsByType<Blocker>(FindObjectsSortMode.None))
 			{
 				if (r != null && (r.transform.position - me).sqrMagnitude < 16f)
 				{

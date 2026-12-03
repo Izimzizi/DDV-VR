@@ -43,6 +43,9 @@ internal static class VirtualGamepad
 
 	private static int errors;
 
+	[DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
+	private static extern IntPtr LoadLibraryW(string path);
+
 	[DllImport("ViGEmClient", CallingConvention = CallingConvention.Cdecl)]
 	private static extern IntPtr vigem_alloc();
 
@@ -90,7 +93,7 @@ internal static class VirtualGamepad
 				Plugin.L.LogWarning("Virtual Xbox pad: ViGEmClient.dll missing next to DDVVR.dll");
 				return;
 			}
-			if (Native.LoadLibrary(text) == IntPtr.Zero)
+			if (LoadLibraryW(text) == IntPtr.Zero)
 			{
 				Plugin.L.LogWarning("Virtual Xbox pad: could not load ViGEmClient.dll (error " + Marshal.GetLastWin32Error() + ")");
 				return;

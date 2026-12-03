@@ -70,6 +70,10 @@ internal static class UIPanel
 
 	private static readonly System.Collections.Generic.Dictionary<System.IntPtr, CameraClearFlags> origClear = new System.Collections.Generic.Dictionary<System.IntPtr, CameraClearFlags>();
 
+	private static readonly System.Collections.Generic.Dictionary<System.IntPtr, long> camStart = new System.Collections.Generic.Dictionary<System.IntPtr, long>();
+
+	private static readonly System.Collections.Generic.Dictionary<System.IntPtr, string> camNames = new System.Collections.Generic.Dictionary<System.IntPtr, string>();
+
 	private static readonly HashSet<System.IntPtr> seen = new HashSet<System.IntPtr>();
 
 	public static int Width => width;
@@ -202,11 +206,28 @@ internal static class UIPanel
 		{
 			beginCam = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<ScriptableRenderContext, Camera>>((System.Action<ScriptableRenderContext, Camera>)((ScriptableRenderContext ctx, Camera cam) =>
 			{
+				long tq = PerfDiag.Now;
+				if (PerfDiag.On && cam != null)
+				{
+					camStart[cam.Pointer] = tq;
+				}
 				OnBeginCamera(cam);
+				PerfDiag.Named("render: UI screen begin camera", tq);
 			}));
 			endCam = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<ScriptableRenderContext, Camera>>((System.Action<ScriptableRenderContext, Camera>)((ScriptableRenderContext ctx, Camera cam) =>
 			{
+				long tq = PerfDiag.Now;
+				if (PerfDiag.On && cam != null && camStart.TryGetValue(cam.Pointer, out var t0))
+				{
+					if (!camNames.TryGetValue(cam.Pointer, out var nm))
+					{
+						nm = "camera (CPU, begin to end): " + cam.name;
+						camNames[cam.Pointer] = nm;
+					}
+					PerfDiag.Named(nm, t0);
+				}
 				OnEndCamera(cam);
+				PerfDiag.Named("render: UI screen end camera", tq);
 			}));
 			Il2CppSystem.Action<ScriptableRenderContext, Camera> beginCameraRendering = RenderPipelineManager.beginCameraRendering;
 			RenderPipelineManager.beginCameraRendering = ((beginCameraRendering == null) ? beginCam : Il2CppSystem.Delegate.Combine(beginCameraRendering, beginCam).Cast<Il2CppSystem.Action<ScriptableRenderContext, Camera>>());
@@ -340,7 +361,7 @@ internal static class UIPanel
 	{
 		StringBuilder stringBuilder = new StringBuilder("Big UI graphics on the VR screen:");
 		int num = 0;
-		foreach (Graphic item in UnityEngine.Object.FindObjectsOfType<Graphic>())
+		foreach (Graphic item in UnityEngine.Object.FindObjectsByType<Graphic>(FindObjectsSortMode.None))
 		{
 			try
 			{
@@ -701,7 +722,7 @@ internal static class UIPanel
 	private static void ScanCanvases()
 	{
 		int num = UICamera.cullingMask;
-		foreach (Canvas item in UnityEngine.Object.FindObjectsOfType<Canvas>())
+		foreach (Canvas item in UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
 		{
 			if (item == null || !item.isRootCanvas || WorldIcons.IsOurs(item) || HandHud.IsOurs(item))
 			{

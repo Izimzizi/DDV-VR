@@ -9,7 +9,7 @@ decompiled v0.1.26 plus our own fixes. Open work is tracked in [GitHub issues](h
 The mod is **free and non-commercial**. By contributing you agree your changes are released under the same terms
 (see [`LICENSES README.txt`](<LICENSES README.txt>)), which must ship with every redistribution.
 
-Never commit binaries: no game, Unity, BepInEx, interop or `OpenXR.dll` files, and no release zips. `.gitignore`
+Never commit binaries: no game, Unity, BepInEx, interop or `openxr_loader.dll` files, and no release zips. `.gitignore`
 blocks most of them and CI checks it.
 
 ## What you need
@@ -74,12 +74,14 @@ pwsh -File tools/check.ps1 -Base origin/main
 | Area | Files |
 |---|---|
 | Plugin entry, config | `DDVVR/DDVVR/Plugin.cs`, `SettingsMenu.cs` |
-| OpenXR layer (Steam Frame bindings) | `OpenXRExtra.cs`, `Native.cs` |
+| OpenXR bridge (frames, poses, controller actions, Steam Frame bindings) | `OwnXR.cs`, `OwnXRInput.cs`, `OwnXRTypes.cs`, `XR.cs`, `FrameControls.cs` |
 | Input into the game | `RewiredBridge.cs` (Harmony patches on Rewired), `EventBridge.cs` (fired Rewired events), `VRInput.cs`, `PadControl.cs`, `SteamPad.cs` |
 | Camera, rendering | `VRRig.cs`, `Game.cs`, `RenderFix.cs` |
 | Hands, tools, UI | `HandModels.cs`, `HeldItem.cs`, `HandHud.cs`, `UIPanel.cs`, `Laser.cs`, `Pointer.cs` |
 
-`OpenXR.dll` is King-EJ's closed native bridge; we don't have its source.
+The OpenXR bridge is our own managed code against the Khronos OpenXR loader (`openxr_loader.dll`, from the
+official [OpenXR SDK release](https://github.com/KhronosGroup/OpenXR-SDK-Source/releases), x64 build in the
+`OpenXR.Loader` NuGet package). King-EJ's closed `OpenXR.dll` is no longer used.
 
 ## Bug reports
 
@@ -138,8 +140,8 @@ maintainer builds and tests every change locally before merging.
 
 ### Releasing
 
-Releases are made by hand, from the maintainer's PC (the zip needs BepInEx and `OpenXR.dll` from a game
-install):
+Releases are made by hand, from the maintainer's PC (the zip needs BepInEx and `openxr_loader.dll` from a
+game install):
 
 1. On a `version-<version>` branch from the latest `main`: set `Version` in `Plugin.cs`, then run
    `powershell -File tools/changelog.ps1 -Release`. It moves everything under `## [Unreleased]` into a new

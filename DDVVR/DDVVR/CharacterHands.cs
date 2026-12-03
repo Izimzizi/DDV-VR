@@ -46,6 +46,13 @@ internal static class CharacterHands
 
 		public Vector4[] OutTan;
 
+		// the same in game memory, filled directly each frame (no conversion or new arrays per frame)
+		public Il2CppStructArray<Vector3> PosArr;
+
+		public Il2CppStructArray<Vector3> NorArr;
+
+		public Il2CppStructArray<Vector4> TanArr;
+
 		public GameObject Go;
 
 		public Mesh Mesh;
@@ -73,6 +80,10 @@ internal static class CharacterHands
 	private static Transform[] bones;
 
 	private static Matrix4x4[] boneMats;
+
+	// bone matrices as plain floats (rows 0..2, 4 each): Unity's Vector3 / Matrix4x4 methods are calls into the game's
+	// native code here, far too slow for thousands of vertices a frame, so the skinning uses plain float maths
+	private static float[] bm;
 
 	private static readonly List<HandMesh> hands = new List<HandMesh>();
 
@@ -218,11 +229,20 @@ internal static class CharacterHands
 		}
 		try
 		{
+			if (bm == null || bm.Length != bones.Length * 12)
+			{
+				bm = new float[bones.Length * 12];
+			}
 			for (int i = 0; i < bones.Length; i++)
 			{
 				if (bones[i] != null)
 				{
-					boneMats[i] = bones[i].localToWorldMatrix;
+					Matrix4x4 m = bones[i].localToWorldMatrix;
+					boneMats[i] = m;
+					int o = i * 12;
+					bm[o] = m.m00; bm[o + 1] = m.m01; bm[o + 2] = m.m02; bm[o + 3] = m.m03;
+					bm[o + 4] = m.m10; bm[o + 5] = m.m11; bm[o + 6] = m.m12; bm[o + 7] = m.m13;
+					bm[o + 8] = m.m20; bm[o + 9] = m.m21; bm[o + 10] = m.m22; bm[o + 11] = m.m23;
 				}
 			}
 			foreach (HandMesh h in hands)
@@ -252,49 +272,10 @@ internal static class CharacterHands
 					Matrix4x4 target = Matrix4x4.TRS(tp, tr, h.Bone.lossyScale);
 					to = target * h.Bone.worldToLocalMatrix;
 				}
-				Vector3 p = h.Bone.position;
-				Vector3 n = HeldItem.HandleAxis(h.Bone).normalized;
-				int count = h.Count;
-				for (int v = 0; v < count; v++)
-				{
-					Vector3 w = Vector3.zero;
-					Vector3 nn = Vector3.zero;
-					Vector3 t = Vector3.zero;
-					int k0 = v * Inf;
-					for (int k = k0; k < k0 + Inf; k++)
-					{
-						float wt = h.InfW[k];
-						if (wt <= 0f)
-						{
-							break;
-						}
-						Matrix4x4 m = boneMats[h.InfBone[k]];
-						w += wt * m.MultiplyPoint3x4(h.InfPos[k]);
-						nn += wt * m.MultiplyVector(h.InfNor[k]);
-						t += wt * m.MultiplyVector(h.InfTan[k]);
-					}
-					float tw = h.TanW[v];
-					if (mirror)
-					{
-						w -= 2f * Vector3.Dot(w - p, n) * n;
-						nn -= 2f * Vector3.Dot(nn, n) * n;
-						t -= 2f * Vector3.Dot(t, n) * n;
-						tw = 0f - tw;
-					}
-					if (move)
-					{
-						w = to.MultiplyPoint3x4(w);
-						nn = to.MultiplyVector(nn);
-						t = to.MultiplyVector(t);
-					}
-					h.OutPos[v] = w;
-					h.OutNor[v] = nn.normalized;
-					t.Normalize();
-					h.OutTan[v] = new Vector4(t.x, t.y, t.z, tw);
-				}
-				h.Mesh.vertices = h.OutPos;
-				h.Mesh.normals = h.OutNor;
-				h.Mesh.tangents = h.OutTan;
+				SkinFast(h, mirror, h.Bone.position, HeldItem.HandleAxis(h.Bone), move, to);
+				h.Mesh.vertices = h.PosArr;
+				h.Mesh.normals = h.NorArr;
+				h.Mesh.tangents = h.TanArr;
 				h.Mesh.RecalculateBounds();
 				h.Renderer.forceRenderingOff = false;
 			}
@@ -304,6 +285,108 @@ internal static class CharacterHands
 			failed = true;
 			Show(false);
 			Plugin.L.LogWarning("Character hands: posing failed: " + ex.Message + " - switched off for this session");
+		}
+	}
+
+	// Skinning with plain floats, written straight into the mesh's game-memory arrays.
+	private static unsafe void SkinFast(HandMesh h, bool mirror, Vector3 p, Vector3 axis, bool move, Matrix4x4 to)
+	{
+		int count = h.Count;
+		if (h.PosArr == null || h.PosArr.Length != count)
+		{
+			h.PosArr = new Il2CppStructArray<Vector3>(count);
+			h.NorArr = new Il2CppStructArray<Vector3>(count);
+			h.TanArr = new Il2CppStructArray<Vector4>(count);
+		}
+		// Il2Cpp array data starts after its header (object header, bounds, length)
+		float* pos = (float*)(h.PosArr.Pointer + 4 * IntPtr.Size);
+		float* nor = (float*)(h.NorArr.Pointer + 4 * IntPtr.Size);
+		float* tan = (float*)(h.TanArr.Pointer + 4 * IntPtr.Size);
+		float px = p.x, py = p.y, pz = p.z;
+		float nl = (float)Math.Sqrt(axis.x * axis.x + axis.y * axis.y + axis.z * axis.z);
+		float nx = 0f, ny = 0f, nz = 0f;
+		if (nl > 1e-6f)
+		{
+			nx = axis.x / nl;
+			ny = axis.y / nl;
+			nz = axis.z / nl;
+		}
+		float t00 = to.m00, t01 = to.m01, t02 = to.m02, t03 = to.m03;
+		float t10 = to.m10, t11 = to.m11, t12 = to.m12, t13 = to.m13;
+		float t20 = to.m20, t21 = to.m21, t22 = to.m22, t23 = to.m23;
+		float[] b = bm;
+		int[] infBone = h.InfBone;
+		float[] infW = h.InfW;
+		Vector3[] infPos = h.InfPos;
+		Vector3[] infNor = h.InfNor;
+		Vector3[] infTan = h.InfTan;
+		float[] tanW = h.TanW;
+		for (int v = 0; v < count; v++)
+		{
+			float wx = 0f, wy = 0f, wz = 0f, ax = 0f, ay = 0f, az = 0f, tx = 0f, ty = 0f, tz = 0f;
+			int k0 = v * Inf;
+			for (int k = k0; k < k0 + Inf; k++)
+			{
+				float wt = infW[k];
+				if (wt <= 0f)
+				{
+					break;
+				}
+				int o = infBone[k] * 12;
+				Vector3 ip = infPos[k];
+				Vector3 inn = infNor[k];
+				Vector3 it = infTan[k];
+				wx += wt * (b[o] * ip.x + b[o + 1] * ip.y + b[o + 2] * ip.z + b[o + 3]);
+				wy += wt * (b[o + 4] * ip.x + b[o + 5] * ip.y + b[o + 6] * ip.z + b[o + 7]);
+				wz += wt * (b[o + 8] * ip.x + b[o + 9] * ip.y + b[o + 10] * ip.z + b[o + 11]);
+				ax += wt * (b[o] * inn.x + b[o + 1] * inn.y + b[o + 2] * inn.z);
+				ay += wt * (b[o + 4] * inn.x + b[o + 5] * inn.y + b[o + 6] * inn.z);
+				az += wt * (b[o + 8] * inn.x + b[o + 9] * inn.y + b[o + 10] * inn.z);
+				tx += wt * (b[o] * it.x + b[o + 1] * it.y + b[o + 2] * it.z);
+				ty += wt * (b[o + 4] * it.x + b[o + 5] * it.y + b[o + 6] * it.z);
+				tz += wt * (b[o + 8] * it.x + b[o + 9] * it.y + b[o + 10] * it.z);
+			}
+			float tw = tanW[v];
+			if (mirror)
+			{
+				float d = (wx - px) * nx + (wy - py) * ny + (wz - pz) * nz;
+				wx -= 2f * d * nx; wy -= 2f * d * ny; wz -= 2f * d * nz;
+				d = ax * nx + ay * ny + az * nz;
+				ax -= 2f * d * nx; ay -= 2f * d * ny; az -= 2f * d * nz;
+				d = tx * nx + ty * ny + tz * nz;
+				tx -= 2f * d * nx; ty -= 2f * d * ny; tz -= 2f * d * nz;
+				tw = 0f - tw;
+			}
+			if (move)
+			{
+				float x = wx, y = wy, z = wz;
+				wx = t00 * x + t01 * y + t02 * z + t03;
+				wy = t10 * x + t11 * y + t12 * z + t13;
+				wz = t20 * x + t21 * y + t22 * z + t23;
+				x = ax; y = ay; z = az;
+				ax = t00 * x + t01 * y + t02 * z;
+				ay = t10 * x + t11 * y + t12 * z;
+				az = t20 * x + t21 * y + t22 * z;
+				x = tx; y = ty; z = tz;
+				tx = t00 * x + t01 * y + t02 * z;
+				ty = t10 * x + t11 * y + t12 * z;
+				tz = t20 * x + t21 * y + t22 * z;
+			}
+			float l = (float)Math.Sqrt(ax * ax + ay * ay + az * az);
+			if (l > 1e-8f)
+			{
+				ax /= l; ay /= l; az /= l;
+			}
+			l = (float)Math.Sqrt(tx * tx + ty * ty + tz * tz);
+			if (l > 1e-8f)
+			{
+				tx /= l; ty /= l; tz /= l;
+			}
+			int i3 = v * 3;
+			pos[i3] = wx; pos[i3 + 1] = wy; pos[i3 + 2] = wz;
+			nor[i3] = ax; nor[i3 + 1] = ay; nor[i3 + 2] = az;
+			int i4 = v * 4;
+			tan[i4] = tx; tan[i4 + 1] = ty; tan[i4 + 2] = tz; tan[i4 + 3] = tw;
 		}
 	}
 

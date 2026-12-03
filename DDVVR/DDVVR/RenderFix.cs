@@ -120,6 +120,10 @@ internal static class RenderFix
 		ApplyDisabled();
 	}
 
+	private static int fxScenes = -1;
+
+	private static float nextFxScan;
+
 	private static void Effects()
 	{
 		if (Time.unscaledTime < nextFx)
@@ -127,9 +131,18 @@ internal static class RenderFix
 			return;
 		}
 		nextFx = Time.unscaledTime + 3f;
+		// searching every picture-effect profile is slow (a frame hitch): only when a scene was loaded or
+		// unloaded, and every 30 s to be safe; the found effects are kept switched every 3 s
+		int scenes = UnityEngine.SceneManagement.SceneManager.sceneCount;
+		bool scan = scenes != fxScenes || Time.unscaledTime > nextFxScan;
+		fxScenes = scenes;
+		if (scan)
+		{
+			nextFxScan = Time.unscaledTime + 30f;
+		}
 		try
 		{
-			foreach (VolumeProfile item in Resources.FindObjectsOfTypeAll<VolumeProfile>())
+			foreach (VolumeProfile item in scan ? Resources.FindObjectsOfTypeAll<VolumeProfile>() : new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<VolumeProfile>(0))
 			{
 				if (item == null || item.components == null)
 				{

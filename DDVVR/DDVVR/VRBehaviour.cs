@@ -38,7 +38,10 @@ public class VRBehaviour(IntPtr ptr) : MonoBehaviour(ptr)
 				{
 					StartLoops();
 				}
+				long t0 = PerfDiag.Now;
 				VRRig.I?.Update();
+				PerfDiag.Add(PerfDiag.Update, t0);
+				PerfDiag.Frame();
 			}
 		}
 		catch (Exception ex)
@@ -51,7 +54,9 @@ public class VRBehaviour(IntPtr ptr) : MonoBehaviour(ptr)
 	{
 		try
 		{
+			long t0 = PerfDiag.Now;
 			VRRig.I?.LateUpdate();
+			PerfDiag.Add(PerfDiag.LateUpdate, t0);
 		}
 		catch (Exception ex)
 		{
@@ -119,8 +124,12 @@ public class VRBehaviour(IntPtr ptr) : MonoBehaviour(ptr)
 			yield return wait;
 			try
 			{
+				long t0 = PerfDiag.Now;
 				VRRig.I?.EndOfFrame();
+				long th = PerfDiag.Now;
 				HeldItem.EndOfFrame();
+				PerfDiag.Named("submit: HeldItem.EndOfFrame (reel / rod)", th);
+				PerfDiag.Add(PerfDiag.EndOfFrame, t0);
 			}
 			catch (Exception ex)
 			{

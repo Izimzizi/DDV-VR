@@ -91,8 +91,8 @@ Please use the [bug report form]($repo/issues/new/choose) and attach ``BepInEx\L
 
 ## Licence
 
-Free and non-commercial. The VR mod and ``OpenXR.dll`` are by King-EJ / Astien; see ``LICENSES README.txt`` in the
-zip. BepInEx and UnityDoorstop are LGPL 2.1, the .NET runtime is MIT (``licenses`` folder).
+Free and non-commercial. The VR mod is by King-EJ / Astien; see ``LICENSES README.txt`` in the zip. BepInEx and
+UnityDoorstop are LGPL 2.1, the .NET runtime is MIT, the Khronos OpenXR loader is Apache 2.0 (``licenses`` folder).
 "@
 if ($OutFile) {
     [System.IO.File]::WriteAllText($OutFile, $text + "`n", (New-Object System.Text.UTF8Encoding $false))

@@ -90,6 +90,9 @@ internal static class HeldItem
 
 	private static float nextTools;
 
+	// the equipped tool when the tool list was last searched: the list is searched again only when it changes
+	private static IntPtr toolsEquipped;
+
 	private static bool toolLogged;
 
 	private static PlayerNavigation nav;
@@ -330,9 +333,15 @@ internal static class HeldItem
 				{
 					if (VRRig.Ready && Game.FirstPerson)
 					{
+						long tq = PerfDiag.Now;
 						CloudToWheel();
+						PerfDiag.Named("pose: HeldItem cloud to wheel", tq);
+						tq = PerfDiag.Now;
 						FeetToGround();
+						PerfDiag.Named("pose: HeldItem feet to ground", tq);
+						tq = PerfDiag.Now;
 						ShowOffToHand();
+						PerfDiag.Named("pose: HeldItem show-off to hand", tq);
 					}
 				}
 				catch
@@ -545,14 +554,15 @@ internal static class HeldItem
 
 	private static void Diag()
 	{
-		if (diagLogs >= 30 || Time.unscaledTime < nextDiag)
+		// developer diagnostic (searches the whole scene): only with [Diagnostics] ToolDiag
+		if (!Plugin.ToolDiag.Value || diagLogs >= 30 || Time.unscaledTime < nextDiag)
 		{
 			return;
 		}
 		nextDiag = Time.unscaledTime + 5f;
 		try
 		{
-			foreach (Tool item in UnityEngine.Object.FindObjectsOfType<Tool>())
+			foreach (Tool item in UnityEngine.Object.FindObjectsByType<Tool>(FindObjectsSortMode.None))
 			{
 				if (item == null || !toolSeen.Add(item.Pointer))
 				{
@@ -573,7 +583,7 @@ internal static class HeldItem
 				}
 			}
 			int num2 = ((VRRig.I != null && VRRig.I.LeftEye != null) ? VRRig.I.LeftEye.cullingMask : (-1));
-			Il2CppArrayBase<FishRipple> il2CppArrayBase = UnityEngine.Object.FindObjectsOfType<FishRipple>();
+			Il2CppArrayBase<FishRipple> il2CppArrayBase = UnityEngine.Object.FindObjectsByType<FishRipple>(FindObjectsSortMode.None);
 			if (il2CppArrayBase == null || il2CppArrayBase.Length <= 0 || diagLogs >= 30)
 			{
 				return;
@@ -602,7 +612,7 @@ internal static class HeldItem
 						stringBuilder.Append(" attentionVFX ").Append(Util.Path(hiddenAttentionVFX.transform)).Append(hiddenAttentionVFX.gameObject.activeInHierarchy ? "" : " (off)");
 					}
 					int num4 = 0;
-					foreach (Renderer item3 in UnityEngine.Object.FindObjectsOfType<Renderer>())
+					foreach (Renderer item3 in UnityEngine.Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None))
 					{
 						if (!(item3 == null) && num4 < 8 && !((item3.transform.position - position).sqrMagnitude > 4f) && !(item3.bounds.size.magnitude > 8f))
 						{
@@ -754,7 +764,7 @@ internal static class HeldItem
 		if (Time.unscaledTime > nextCamRew)
 		{
 			nextCamRew = Time.unscaledTime + 1f;
-			Il2CppArrayBase<CameraRelativeRewardPosition> il2CppArrayBase = UnityEngine.Object.FindObjectsOfType<CameraRelativeRewardPosition>();
+			Il2CppArrayBase<CameraRelativeRewardPosition> il2CppArrayBase = UnityEngine.Object.FindObjectsByType<CameraRelativeRewardPosition>(FindObjectsSortMode.None);
 			List<CameraRelativeRewardPosition> list = new List<CameraRelativeRewardPosition>();
 			if (il2CppArrayBase != null)
 			{
@@ -845,7 +855,8 @@ internal static class HeldItem
 		{
 			return;
 		}
-		if (Time.unscaledTime > nextFeet || (footL != null && footL.WasCollected))
+		// search the character's whole hierarchy only while the feet are not found (it costs several ms)
+		if ((footL == null || footL.WasCollected || footR == null || footR.WasCollected) && Time.unscaledTime > nextFeet)
 		{
 			nextFeet = Time.unscaledTime + 2f;
 			footL = (footR = null);
@@ -2403,12 +2414,24 @@ internal static class HeldItem
 		pinR.Clear();
 		carriedLine = null;
 		carriedRod = null;
-		if (tools == null || Time.unscaledTime > nextTools)
+		// The scene-wide search for tools costs several ms. A tool in use is the equipped one, so search again only
+		// when the player's equipped tool changes (or every 30 s, for safety), not every second as before.
+		IntPtr eq = IntPtr.Zero;
+		try
 		{
-			nextTools = Time.unscaledTime + 1f;
+			Tool e = Game.Ply?.Toolbox?.EquippedTool;
+			eq = (e == null) ? IntPtr.Zero : e.Pointer;
+		}
+		catch
+		{
+		}
+		if (tools == null || eq != toolsEquipped || Time.unscaledTime > nextTools)
+		{
+			toolsEquipped = eq;
+			nextTools = Time.unscaledTime + 30f;
 			try
 			{
-				tools = UnityEngine.Object.FindObjectsOfType<Tool>();
+				tools = UnityEngine.Object.FindObjectsByType<Tool>(FindObjectsSortMode.None);
 			}
 			catch
 			{
@@ -2587,7 +2610,7 @@ internal static class HeldItem
 			nextTools = Time.unscaledTime + 1f;
 			try
 			{
-				tools = UnityEngine.Object.FindObjectsOfType<Tool>();
+				tools = UnityEngine.Object.FindObjectsByType<Tool>(FindObjectsSortMode.None);
 			}
 			catch
 			{
