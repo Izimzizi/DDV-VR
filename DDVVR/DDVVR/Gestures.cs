@@ -140,11 +140,12 @@ internal static class Gestures
 	}
 
 	// A raised hand waving: the hand moving left / right, or the wrist rocking (the controller rolling), back and
-	// forth. Two turns (back the other way after at least 4 cm / 20 degrees) within 0.8 s of each other.
+	// forth: there, back and there again (two reversals of at least 5 cm / 25 degrees, each within 0.8 s of the
+	// last). The first move only sets the direction, so raising or lowering the hand doesn't count.
 	private sealed class Swing
 	{
 		private int dir;
-		private float extreme;
+		private float low, high, extreme;
 		private float lastTurn = -10f;
 		private int turns;
 
@@ -152,15 +153,30 @@ internal static class Gestures
 		{
 			dir = 0;
 			turns = 0;
+			low = float.MaxValue;
+			high = float.MinValue;
 		}
+
+		public Swing() => Reset();
 
 		// true when this sample completes the wave
 		public bool Feed(float v, float min, float now)
 		{
 			if (dir == 0)
 			{
-				dir = 1;
+				// not moving one way yet: wait for a move of the minimum size
+				low = Mathf.Min(low, v);
+				high = Mathf.Max(high, v);
+				if (v - low >= min)
+				{
+					dir = 1;
+				}
+				else if (high - v >= min)
+				{
+					dir = -1;
+				}
 				extreme = v;
+				lastTurn = now;
 				return false;
 			}
 			if ((v - extreme) * dir > 0f)
@@ -172,14 +188,19 @@ internal static class Gestures
 			{
 				return false;
 			}
-			// turned back far enough
-			turns = now - lastTurn < 0.8f ? turns + 1 : 1;
+			// reversed far enough
+			if (now - lastTurn > 0.8f)
+			{
+				// too slow: this move starts over
+				turns = 0;
+			}
+			turns++;
 			lastTurn = now;
 			dir = -dir;
 			extreme = v;
 			if (turns >= 2)
 			{
-				turns = 0;
+				Reset();
 				return true;
 			}
 			return false;
@@ -197,11 +218,20 @@ internal static class Gestures
 			waveRoll[i].Reset();
 			return;
 		}
-		// the controller's roll around the way you face
+		bool side = waveSide[i].Feed(local.x, 0.05f, now);
+		// the controller's roll around the way you face; not measured while it points steeply up or down (then
+		// the angle jumps around)
 		Vector3 fwd = yawOnly * Vector3.forward;
-		float roll = Vector3.SignedAngle(yawOnly * Vector3.up, Vector3.ProjectOnPlane(hand.up, fwd), fwd);
-		bool side = waveSide[i].Feed(local.x, 0.04f, now);
-		bool rock = waveRoll[i].Feed(roll, 20f, now);
+		Vector3 up = Vector3.ProjectOnPlane(hand.up, fwd);
+		bool rock = false;
+		if (up.magnitude > 0.7f)
+		{
+			rock = waveRoll[i].Feed(Vector3.SignedAngle(yawOnly * Vector3.up, up, fwd), 25f, now);
+		}
+		else
+		{
+			waveRoll[i].Reset();
+		}
 		if (side || rock)
 		{
 			waveSide[i].Reset();
