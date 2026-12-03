@@ -20,7 +20,7 @@ namespace DDVVR;
 internal static class TemporalAA
 {
 	// DLAA runs on URP's TAA path too (see Dlss.cs)
-	public static bool Wanted => Plugin.AntiAliasing != null && (Plugin.AntiAliasing.Value == "TAA" || Plugin.AntiAliasing.Value == "DLAA");
+	public static bool Wanted => Plugin.AntiAliasing != null && (Plugin.AntiAliasing.Value == "TAA" || Dlss.IsDlss(Plugin.AntiAliasing.Value));
 
 	// what was last logged for each eye (0 = left, 1 = right), so a change is logged once
 	private static readonly string[] lastState = new string[2];

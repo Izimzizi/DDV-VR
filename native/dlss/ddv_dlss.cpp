@@ -97,6 +97,8 @@ struct EvalData
 	int quality;                // NVSDK_NGX_PerfQuality_Value
 	int preset;                 // NVSDK_NGX_DLSS_Hint_Render_Preset (0 = DLSS's default)
 	int flags;                  // NVSDK_NGX_DLSS_Feature_Flags
+	void* output;               // upscaling: the full-size texture DLSS's result goes to (outWidth x outHeight);
+	                            // null: back into color (DLAA, same size)
 };
 
 struct Eye
@@ -306,7 +308,7 @@ static void DoEvaluate(const EvalData* d)
 	{
 		return;
 	}
-	// DLAA: the eye texture is the input. (Upscaling would hand a smaller input; not used yet.)
+	// the eye texture (render size) is the input
 	g_ctx->CopyResource(e.in, color);
 
 	NVSDK_NGX_D3D11_DLSS_Eval_Params p = {};
@@ -330,7 +332,11 @@ static void DoEvaluate(const EvalData* d)
 		}
 		return;
 	}
-	if (d->outWidth == d->renderWidth && d->outHeight == d->renderHeight)
+	if (d->output)
+	{
+		g_ctx->CopyResource((ID3D11Resource*)d->output, e.out);
+	}
+	else if (d->outWidth == d->renderWidth && d->outHeight == d->renderHeight)
 	{
 		g_ctx->CopyResource(color, e.out);
 	}
