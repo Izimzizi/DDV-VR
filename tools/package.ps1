@@ -49,6 +49,14 @@ Copy-From 'BepInEx\plugins\DDVVR\openxr_loader.dll'   # Khronos OpenXR loader (A
 Copy-From 'BepInEx\plugins\DDVVR\hand_left.obj'
 New-Item -ItemType Directory -Force (Join-Path $stage 'BepInEx\patchers') | Out-Null
 Copy-Item (Join-Path $root 'DDVVR\build\DDVVR.dll') (Join-Path $stage 'BepInEx\plugins\DDVVR\DDVVR.dll') -Force
+# DLSS (DLAA option): the mod's native bridge and NVIDIA's runtime (NVIDIA RTX SDKs License, licenses/LICENSE-NVIDIA-DLSS.txt)
+$dlss = Join-Path $root 'native\dlss\build'
+if (-not (Test-Path (Join-Path $dlss 'ddv_dlss.dll'))) {
+    if (-not (Test-Path (Join-Path $root 'native\dlss-sdk\include'))) { & (Join-Path $root 'tools\get-dlss-sdk.ps1') }
+    & (Join-Path $root 'native\dlss\build.ps1')
+}
+Copy-Item (Join-Path $dlss 'ddv_dlss.dll') (Join-Path $stage 'BepInEx\plugins\DDVVR\ddv_dlss.dll') -Force
+Copy-Item (Join-Path $dlss 'nvngx_dlss.dll') (Join-Path $stage 'BepInEx\plugins\DDVVR\nvngx_dlss.dll') -Force
 
 Copy-Item (Join-Path $root 'LICENSES README.txt') $stage
 Copy-Item (Join-Path $root 'licenses') (Join-Path $stage 'licenses') -Recurse

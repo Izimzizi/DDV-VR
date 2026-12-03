@@ -23,7 +23,7 @@ try {
 
     # 2. files the licence and tools/package.ps1 need
     $required = 'LICENSES README.txt', 'licenses/LICENSE-BepInEx.txt', 'licenses/LICENSE-UnityDoorstop.txt',
-                'licenses/LICENSE-dotnet-runtime.txt', 'tools/INSTALL.txt', 'FRAME_LAYOUT.md', 'CHANGELOG.md'
+                'licenses/LICENSE-dotnet-runtime.txt', 'licenses/LICENSE-NVIDIA-DLSS.txt', 'tools/INSTALL.txt', 'FRAME_LAYOUT.md', 'CHANGELOG.md'
     $missing = $required | Where-Object { -not (Test-Path -LiteralPath $_) }
     if ($missing) { Fail "required files missing: $($missing -join ', ')" }
     else { Pass 'licence and package files present' }

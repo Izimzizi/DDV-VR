@@ -346,7 +346,7 @@ internal class VRRig
 			UniversalAdditionalCameraData universalAdditionalCameraData = Util.UData(camera);
 			universalAdditionalCameraData.renderType = CameraRenderType.Base;
 			universalAdditionalCameraData.renderPostProcessing = Plugin.PostProcessing.Value;
-			universalAdditionalCameraData.antialiasing = AntialiasingMode.FastApproximateAntialiasing;
+			universalAdditionalCameraData.antialiasing = Game.EyeAntialiasing(AntialiasingMode.FastApproximateAntialiasing);
 			universalAdditionalCameraData.allowXRRendering = false;
 		}
 		catch (System.Exception ex)
@@ -436,27 +436,60 @@ internal class VRRig
 			Plugin.L.LogError("OpenXR returned an invalid view size.");
 			return false;
 		}
-		leftRT = MakeRT((int)width, (int)height, "VR_LeftRT", 24);
-		rightRT = MakeRT((int)width2, (int)height2, "VR_RightRT", 24);
+		leftRT = MakeRT((int)width, (int)height, "VR_LeftRT", 24, Plugin.EyeMsaa);
+		rightRT = MakeRT((int)width2, (int)height2, "VR_RightRT", 24, Plugin.EyeMsaa);
 		leftOut = MakeRT((int)width, (int)height, "VR_LeftOut", 0);
 		rightOut = MakeRT((int)width2, (int)height2, "VR_RightOut", 0);
 		LeftEye.targetTexture = leftRT;
 		RightEye.targetTexture = rightRT;
 		LeftEye.enabled = true;
 		RightEye.enabled = true;
-		Plugin.L.LogInfo("Eye textures " + width + "x" + height + " / " + width2 + "x" + height2);
+		Plugin.L.LogInfo("Eye textures " + width + "x" + height + " / " + width2 + "x" + height2 + ", MSAA " + leftRT.antiAliasing + "x");
 		ApplyProjection();
 		return true;
 	}
 
-	private static RenderTexture MakeRT(int w, int h, string name, int depth)
+	// [Camera] AntiAliasing changed: redraw the eyes into textures with the new MSAA sample count. URP takes a
+	// camera's sample count from its target texture (once the URP asset's own count is above 1, see
+	// RenderFix.Shadows). The end-of-frame blit into leftOut / rightOut resolves the samples, so the textures handed
+	// to OpenXR stay single-sample.
+	public void ApplyEyeMsaa()
+	{
+		if (!Ready || leftRT == null || rightRT == null)
+		{
+			return;
+		}
+		int msaa = Plugin.EyeMsaa;
+		if (leftRT.antiAliasing == msaa && rightRT.antiAliasing == msaa)
+		{
+			return;
+		}
+		RenderTexture oldL = leftRT, oldR = rightRT;
+		leftRT = MakeRT(oldL.width, oldL.height, "VR_LeftRT", 24, msaa);
+		rightRT = MakeRT(oldR.width, oldR.height, "VR_RightRT", 24, msaa);
+		if (LeftEye != null)
+		{
+			LeftEye.targetTexture = leftRT;
+		}
+		if (RightEye != null)
+		{
+			RightEye.targetTexture = rightRT;
+		}
+		oldL.Release();
+		oldR.Release();
+		UnityEngine.Object.Destroy(oldL);
+		UnityEngine.Object.Destroy(oldR);
+		Plugin.L.LogInfo("Eye textures MSAA " + msaa + "x");
+	}
+
+	private static RenderTexture MakeRT(int w, int h, string name, int depth, int msaa = 1)
 	{
 		RenderTextureDescriptor desc = new RenderTextureDescriptor(w, h, RenderTextureFormat.Default, depth);
 		desc.graphicsFormat = GraphicsFormat.R8G8B8A8_SRGB;
 		desc.sRGB = true;
 		desc.useMipMap = false;
 		desc.autoGenerateMips = false;
-		desc.msaaSamples = 1;
+		desc.msaaSamples = msaa;
 		RenderTexture renderTexture = new RenderTexture(desc);
 		renderTexture.name = name;
 		renderTexture.hideFlags = HideFlags.DontSave;
@@ -556,6 +589,7 @@ internal class VRRig
 			projectionMatrix[i] = proj[i];
 		}
 		cam.projectionMatrix = projectionMatrix;
+		UiPass.Follow(cam, eye);
 		Camera camera = ((eye == 0) ? leftOverlay : rightOverlay);
 		if (camera != null && camera.enabled)
 		{
@@ -572,6 +606,7 @@ internal class VRRig
 	public void Update()
 	{
 		Plugin.CheckConfigReload();
+		Dlss.Tick();
 		Quaternion localRotation = Quaternion.Euler(Plugin.Vec(Plugin.AimRotationOffset.Value));
 		LeftAim.localRotation = localRotation;
 		RightAim.localRotation = localRotation;
@@ -749,6 +784,7 @@ internal class VRRig
 			long tq = PerfDiag.Now;
 			Graphics.Blit(leftRT, leftOut, new Vector2(1f, -1f), new Vector2(0f, 1f));
 			Graphics.Blit(rightRT, rightOut, new Vector2(1f, -1f), new Vector2(0f, 1f));
+			UiPass.Composite(leftOut, rightOut);
 			PerfDiag.Named("submit: eye blits", tq);
 			tq = PerfDiag.Now;
 			System.IntPtr lp, rp;
@@ -783,7 +819,14 @@ internal class VRRig
 		try
 		{
 			long tm = PerfDiag.Now;
-			Graphics.Blit((Texture)leftRT, (RenderTexture)null);
+			if (UiPass.Active)
+			{
+				Graphics.Blit(leftOut, (RenderTexture)null, new Vector2(1f, -1f), new Vector2(0f, 1f));
+			}
+			else
+			{
+				Graphics.Blit((Texture)leftRT, (RenderTexture)null);
+			}
 			PerfDiag.Named("submit: desktop mirror blit", tm);
 		}
 		catch

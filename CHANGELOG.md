@@ -11,6 +11,18 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Added
 
+- Anti-aliasing in the headset: `[Camera] AntiAliasing` (also in the VR settings menu under Picture). MSAA2 /
+  MSAA4 / MSAA8 draw the eyes with hardware multisampling (steady edges; MSAA4 by default), FXAA / SMAA use an
+  edge-smoothing pass (needs post-processing), TAA is URP's temporal anti-aliasing (also smooths the game's
+  cut-out leaves, which MSAA can't; needs post-processing), Auto follows the game's graphics preset as before (its TAA
+  becomes SMAA), None is off. DLAA runs NVIDIA DLSS at full resolution on each eye (NVIDIA RTX
+  graphics cards; needs post-processing): temporal like TAA but sharper; `[Camera] DlssPreset` picks the DLSS
+  model. The mod now ships NVIDIA's `nvngx_dlss.dll` and its own `ddv_dlss.dll` (NVIDIA RTX SDKs License, see
+  `LICENSES README.txt`). Changes apply live. The flat game camera stays without MSAA.
+  `[Camera] UiAntiAliasing` keeps the VR UI (UI screen, world icons, hand HUD) out of the world's anti-aliasing:
+  it is drawn on its own and laid over each eye afterwards, so TAA / DLAA don't smear it and FXAA / SMAA don't blur
+  its text (Auto: with those modes; the UI is then always on top, so world icons show through walls).
+
 - **Own OpenXR bridge:** the mod talks to the headset through its own managed code and the official Khronos
   OpenXR loader (`openxr_loader.dll` 1.1.65, Apache 2.0). King-EJ's closed `OpenXR.dll` is no longer used or
   shipped. Each frame is submitted with the exact display time, eye poses and FOVs it was drawn with (no more

@@ -16,5 +16,8 @@ dist/
 # personal task list, kept locally only
 TODO.md
 
+# NVIDIA DLSS SDK (its own licence; fetched by tools/get-dlss-sdk.ps1, never committed)
+native/dlss-sdk/
+
 # decompiled game code / shaders and the tools for them (see CLAUDE.md > Reading the game's code)
 .decomp/
