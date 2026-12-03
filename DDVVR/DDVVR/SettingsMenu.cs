@@ -246,6 +246,9 @@ internal static class SettingsMenu
 
 		Page(SecPicture);
 		Bool("Post processing", Plugin.PostProcessing, "The game's colour grading, bloom...");
+		Choice("Anti-aliasing", Plugin.AntiAliasing, "Smooths jagged edges. MSAA = steadiest in VR, costs GPU (more samples, more cost). FXAA / SMAA = cheap blur pass, needs post processing. TAA = temporal, also smooths leaves, a little soft; may smear a little on fast moves. DLAA = NVIDIA DLSS, temporal and sharper (RTX cards). Auto = the game's preset.");
+		Choice("DLSS preset", Plugin.DlssPreset, "DLAA only: which DLSS model. Default = DLSS's choice (K). J = like K, a little less ghosting, a little more flicker. L / M = lighter models. F = the older CNN model (deprecated). Applies at once.");
+		Choice("UI anti-aliasing", Plugin.UiAntiAliasing, "Separate = the UI is laid over the world after its anti-aliasing, so TAA / DLAA don't smear it and FXAA / SMAA don't blur its text (world icons then show through walls). SameAsWorld = as before. Auto = Separate with FXAA, SMAA, TAA or DLAA.");
 		Bool("No depth-of-field blur", Plugin.NoDepthOfField);
 		Bool("No fog / haze", Plugin.NoFog);
 		Bool("Fast frame hand-over", Plugin.FastFrameHandover, "Doesn't wait for the render thread each frame. Off = as before (for testing).");

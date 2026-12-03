@@ -22,6 +22,14 @@ internal static class RenderFix
 		public bool Soft;
 
 		public UnityEngine.Rendering.Universal.LightRenderingMode LightsMode;
+
+		public int Msaa;
+	}
+
+	// Re-apply the URP asset settings now (e.g. after [Camera] AntiAliasing changed) instead of at the next 5 s check.
+	public static void RefreshAssets()
+	{
+		nextShadow = 0f;
 	}
 
 	private static bool done;
@@ -370,7 +378,8 @@ internal static class RenderFix
 						Cascades = item.shadowCascadeCount,
 						Sphere = item.conservativeEnclosingSphere,
 						Soft = item.supportsSoftShadows,
-						LightsMode = item.additionalLightsRenderingMode
+						LightsMode = item.additionalLightsRenderingMode,
+						Msaa = item.msaaSampleCount
 					};
 					shadowOrig[item.Pointer] = value;
 					Plugin.L.LogInfo("Shadows (" + item.name + "): map " + value.Res + ", cascades " + item.shadowCascadeCount + ", distance " + item.shadowDistance.ToString("F0") + ", stable fit " + value.Sphere + ", soft " + value.Soft);
@@ -405,6 +414,16 @@ internal static class RenderFix
 				{
 					item.additionalLightsRenderingMode = mode;
 					Plugin.L.LogInfo("Lights (" + item.name + "): extra lights " + mode + " (the game's " + value.LightsMode + ")");
+				}
+				// [Camera] AntiAliasing MSAA: URP uses MSAA only while the asset's count is above 1, and then takes a
+				// camera's count from its target texture (the eyes' textures carry the wanted count, see
+				// VRRig.ApplyEyeMsaa). The flat camera has MSAA switched off in Game.CopyToEyes.
+				int eyeMsaa = Plugin.EyeMsaa;
+				int msaa = (eyeMsaa > 1) ? eyeMsaa : value.Msaa;
+				if (item.msaaSampleCount != msaa)
+				{
+					item.msaaSampleCount = msaa;
+					Plugin.L.LogInfo("MSAA (" + item.name + "): " + msaa + "x (the game's " + value.Msaa + "x)");
 				}
 			}
 			catch (Exception ex)

@@ -183,7 +183,7 @@ internal static class UIPanel
 		GameObject gameObject = GameObject.CreatePrimitive(PrimitiveType.Quad);
 		UnityEngine.Object.Destroy(gameObject.GetComponent<Collider>());
 		gameObject.name = "VR_UIPanel";
-		gameObject.layer = 0;
+		gameObject.layer = UiPass.Layer;
 		UnityEngine.Object.DontDestroyOnLoad(gameObject);
 		panel = gameObject.transform;
 		mat = new Material(Canvas.GetDefaultCanvasMaterial());

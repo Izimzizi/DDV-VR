@@ -616,7 +616,7 @@ internal static class Game
 		VRRig i = VRRig.I;
 		if (i != null)
 		{
-			int num = EyeMask();
+			int num = UiPass.EyeMask(i, EyeMask());
 			i.SetOverlayMask(0);
 			if (i.LeftEye != null && i.LeftEye.cullingMask != num)
 			{
@@ -969,6 +969,25 @@ internal static class Game
 		return num | 1 | 1;
 	}
 
+	// The eyes' post-processing AA ([Camera] AntiAliasing): Auto = the game camera's (its TAA becomes SMAA: TAA's
+	// history and jitter don't suit two off-centre eyes); MSAA modes need no AA pass on top; TAA = URP's TAA
+	// (see TemporalAA.cs).
+	// the flat camera whose MSAA CopyToEyes switched off
+	private static IntPtr flatMsaaOff;
+
+	public static AntialiasingMode EyeAntialiasing(AntialiasingMode game)
+	{
+		switch (Plugin.AntiAliasing.Value)
+		{
+		case "FXAA": return AntialiasingMode.FastApproximateAntialiasing;
+		case "SMAA": return AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+		case "TAA":
+		case "DLAA": return AntialiasingMode.TemporalAntiAliasing;
+		case "Auto": return (game == AntialiasingMode.TemporalAntiAliasing) ? AntialiasingMode.SubpixelMorphologicalAntiAliasing : game;
+		default: return AntialiasingMode.None;
+		}
+	}
+
 	public static void CopyToEyes(bool full)
 	{
 		VRRig i = VRRig.I;
@@ -976,7 +995,28 @@ internal static class Game
 		{
 			return;
 		}
-		int cullingMask = EyeMask();
+		// With eye MSAA the URP asset's sample count is raised, which would also multisample the flat camera
+		// (drawing to the window). Keep it off there.
+		try
+		{
+			if (Plugin.EyeMsaa > 1)
+			{
+				if (MainCam.allowMSAA)
+				{
+					flatMsaaOff = MainCam.Pointer;
+					MainCam.allowMSAA = false;
+				}
+			}
+			else if (flatMsaaOff == MainCam.Pointer)
+			{
+				flatMsaaOff = IntPtr.Zero;
+				MainCam.allowMSAA = true;
+			}
+		}
+		catch
+		{
+		}
+		int cullingMask = UiPass.EyeMask(i, EyeMask());
 		UniversalAdditionalCameraData universalAdditionalCameraData = null;
 		bool flag = true;
 		try
@@ -1018,8 +1058,25 @@ internal static class Game
 			{
 				UniversalAdditionalCameraData universalAdditionalCameraData2 = Util.UData(camera);
 				universalAdditionalCameraData2.renderPostProcessing = flag && Plugin.PostProcessing.Value;
-				AntialiasingMode antialiasing = universalAdditionalCameraData.antialiasing;
-				universalAdditionalCameraData2.antialiasing = ((antialiasing == AntialiasingMode.TemporalAntiAliasing) ? AntialiasingMode.SubpixelMorphologicalAntiAliasing : antialiasing);
+				universalAdditionalCameraData2.antialiasing = EyeAntialiasing(universalAdditionalCameraData.antialiasing);
+				// DLAA: URP's TAA only jitters and draws motion vectors; its blend outputs the current frame as is
+				// (quality VeryLow: no filter; frame influence 1: no history), and DLSS does the rest (Dlss.cs)
+				UnityEngine.Rendering.Universal.TemporalAA.Settings taa = universalAdditionalCameraData2.m_TaaSettings;
+				bool through = Dlss.Wanted;
+				TemporalAAQuality q = through ? TemporalAAQuality.VeryLow : TemporalAAQuality.High;
+				float fi = through ? 1f : 0.1f;
+				if (taa.m_Quality != q || taa.m_FrameInfluence != fi)
+				{
+					taa = UnityEngine.Rendering.Universal.TemporalAA.Settings.Create();
+					taa.m_Quality = q;
+					taa.m_FrameInfluence = fi;
+					if (through)
+					{
+						taa.m_ContrastAdaptiveSharpening = 0f;
+						taa.m_MipBias = 0f;
+					}
+					universalAdditionalCameraData2.m_TaaSettings = taa;
+				}
 				universalAdditionalCameraData2.antialiasingQuality = universalAdditionalCameraData.antialiasingQuality;
 				universalAdditionalCameraData2.renderShadows = universalAdditionalCameraData.renderShadows;
 				universalAdditionalCameraData2.volumeLayerMask = universalAdditionalCameraData.volumeLayerMask;

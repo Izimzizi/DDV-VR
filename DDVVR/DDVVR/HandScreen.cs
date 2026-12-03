@@ -87,7 +87,7 @@ internal class HandScreen
 		GameObject gameObject3 = GameObject.CreatePrimitive(PrimitiveType.Quad);
 		Object.Destroy(gameObject3.GetComponent<Collider>());
 		gameObject3.name = name;
-		gameObject3.layer = 0;
+		gameObject3.layer = UiPass.Layer;
 		Object.DontDestroyOnLoad(gameObject3);
 		Quad = gameObject3.transform;
 		mat = new Material(Canvas.GetDefaultCanvasMaterial());

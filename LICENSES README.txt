@@ -51,3 +51,12 @@ The mod's OpenXR bridge uses and redistributes the Khronos OpenXR loader, which 
 Apache License 2.0 (or MIT, at your choice). Copyright (c) The Khronos Group Inc. and contributors.
 This license is available in Licenses folder as LICENSE-OpenXR-loader.txt.
 Official repository: https://github.com/KhronosGroup/OpenXR-SDK-Source
+
+7. NVIDIA DLSS (nvngx_dlss.dll, ddv_dlss.dll)
+
+The DLAA anti-aliasing option uses NVIDIA DLSS. This mod redistributes NVIDIA's DLSS runtime (nvngx_dlss.dll)
+and contains NVIDIA's NGX SDK library inside ddv_dlss.dll. These parts are NVIDIA's, licensed under the NVIDIA RTX
+SDKs License (in Licenses folder as LICENSE-NVIDIA-DLSS.txt), not under this mod's license: you may not reverse
+engineer them, remove their notices or redistribute them on their own, apart from this mod.
+NVIDIA, GeForce RTX and DLSS are trademarks and/or registered trademarks of NVIDIA Corporation.
+Official repository: https://github.com/NVIDIA/DLSS
