@@ -75,9 +75,9 @@ pwsh -File tools/check.ps1 -Base origin/main
 |---|---|
 | Plugin entry, config | `DDVVR/DDVVR/Plugin.cs`, `SettingsMenu.cs` |
 | OpenXR bridge (frames, poses, controller actions, Steam Frame bindings) | `OwnXR.cs`, `OwnXRInput.cs`, `OwnXRTypes.cs`, `XR.cs`, `FrameControls.cs` |
-| Input into the game | `RewiredBridge.cs` (Harmony patches on Rewired), `EventBridge.cs` (fired Rewired events), `VRInput.cs`, `PadControl.cs`, `SteamPad.cs` |
+| Input into the game | `Controls.cs` (VR controller state), `GameControls.cs` (our Rewired controller), `Layouts.cs` (per-context controls), `Gestures.cs`, `HapticCues.cs`, `SteamPad.cs` |
 | Camera, rendering | `VRRig.cs`, `Game.cs`, `RenderFix.cs` |
-| Hands, tools, UI | `HandModels.cs`, `HeldItem.cs`, `HandHud.cs`, `UIPanel.cs`, `Laser.cs`, `Pointer.cs` |
+| Hands, tools, UI | `CharacterHands.cs`, `HeldItem.cs`, `ControllerMarkers.cs`, `HandHud.cs`, `UIPanel.cs`, `Pointer.cs` |
 
 The OpenXR bridge is our own managed code against the Khronos OpenXR loader (`openxr_loader.dll`, from the
 official [OpenXR SDK release](https://github.com/KhronosGroup/OpenXR-SDK-Source/releases), x64 build in the

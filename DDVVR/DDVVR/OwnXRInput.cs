@@ -10,7 +10,7 @@ namespace DDVVR;
 // and secondary button, stick click, stick, haptics, grip pose) for both hands, bound for Quest (Touch), Index, the
 // Khronos simple controller and the Steam Frame, plus the extra action set (A, B, X, Y, d-pad, bumpers,
 // Menu, View) for the Frame layout. The results are published where the mod reads them (FrameControls.Buttons,
-// FrameActive), so VRInput, SteamPad and the settings menu work the same on both bridges.
+// FrameActive), so Controls, SteamPad and the settings menu work the same on both bridges.
 internal static unsafe partial class OwnXR
 {
 	private static delegate* unmanaged<ulong, XrActionSetCreateInfo*, ulong*, int> xrCreateActionSet;
@@ -228,6 +228,12 @@ internal static unsafe partial class OwnXR
 		Both(l, aStick, "input/thumbstick");
 		Both(l, aHaptic, "output/haptic");
 		Both(l, aPose, "input/grip/pose");
+		// the Quest's own Menu button (left controller) -> the extra "menu" action, so Menu works without holding Y
+		int menu = Array.FindIndex(FrameControls.Extras, e => e.id == "menu");
+		if (menu >= 0 && extraActions[menu] != 0)
+		{
+			l.Add(new Bind(extraActions[menu], "/user/hand/left/input/menu/click"));
+		}
 		return l;
 	}
 

@@ -46,13 +46,9 @@ cd DDVVR      && dotnet build -c Release -o build
 - Start menu: the game's start menu (`Mdl.Ui.NewStartMenu`) is not made of Unity UI buttons. Its main
   loop waits on the `_trigger` field. A on the main panel sets `_trigger = Trigger.Play` (Continue / New game).
 - Focus fix (ruled out as the cause, kept harmless): switches off Rewired's `ignoreInputWhenAppNotInFocus` for Windows.
-- `EventBridge.cs` (input without ViGEm): the upstream bridge never worked on this game, because
-  `DelegateSupport.ConvertDelegate` can't wrap `Action<InputActionEventData>` (non-blittable struct). It now
-  creates its own blank `InputActionEventData` (`il2cpp_object_new`) and fires the game's registered
-  Rewired input events with it. Harmony prefixes on `InputActionEventData.GetAxis/GetButton/GetButtonUp`
-  answer those fake events from the VR controllers.
-- Game `Input.anyKeyDown` / `anyKey` (the game's own wrapper in Imported.dll): VR presses count as
-  "any key". This is what got the start screen working without ViGEm.
+- Input (rewritten): the VR controllers are a controller of their own inside the game's input system (a Rewired
+  custom controller) with per-context layouts (`Layouts.cs`), so Rewired itself makes presses, releases and menu
+  events. The game's `Input.anyKeyDown` (Imported.dll) answers from it while VR runs.
 - `HeldItem.cs` loose tools: the fishing rod hangs on its own bone (`avatarFull/root_rod`), not under the
   hand. Tools within `[Hands] LooseToolReach` (1.2 m) of the hand keep their animated offset to the hand
   and move with it.

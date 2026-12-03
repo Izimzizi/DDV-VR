@@ -34,9 +34,14 @@ A or the trigger selects, B closes.
 **Controllers are detected automatically** (from the OpenXR interaction profile the runtime reports):
 - **Steam Frame**: the layout above. The d-pad, LB/RB, Start and Back come from the real buttons; the grips send
   no gamepad buttons and are kept for VR interaction.
-- **Quest / Index / anything else**: the original mod controls from `[Controls]`, unchanged (grips = LB/RB,
-  left grip + Y/X = Start/Back, left grip + right stick = d-pad, X/Y on the left controller).
-`[OpenXR] FrameLayout = false` always uses the original controls.
+- **Quest / Index / anything else**: the same idea with the grips free. These controllers have no d-pad and no
+  bumpers, so per game context those actions sit on buttons they have (`Layouts.cs`): sprint = left stick click,
+  menu tabs = right stick left / right, build mode rotate = triggers; hold Y = Menu (or the Quest's Menu button),
+  hold X = View; in walking mode B = use tool and X = the B actions (cancel, dismount). Where the stick already
+  does it (menu navigation, precision pan) the d-pad is simply left out.
+
+**Gestures** (`[Gestures]`): reach over a shoulder and squeeze the grip = inventory; wave a raised hand or clap =
+the wave / clap emote from your emote wheel; look at your left wrist = the hand HUD shows.
 
 ## Phase 2: proposed
 

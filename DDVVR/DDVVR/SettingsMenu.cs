@@ -149,16 +149,9 @@ internal static class SettingsMenu
 		Num("Smooth turn speed", Plugin.SmoothTurnSpeed, 15f, 30f, 360f, "0");
 		Choice("Walk direction", Plugin.MovementDirection, "Head = where you look, OffHand = where the left controller points, Aim = where the right controller points.");
 		Head("Buttons");
-		if (FrameControls.FrameActive)
-		{
-			Bool("First person: swap X and B", Plugin.FrameSwapXBFirstPerson, "Steam Frame controllers. Menus are not affected.");
-		}
-		else
-		{
-			Bool("First person: swap X and B", Plugin.SwapXBFirstPerson, "B = use tool, X = the B actions. Menus are not affected.");
-		}
 		Bool("Pointer", Plugin.PointerInteract, "Right grip + A = pointer on / off. While on, A interacts with what it points at, or walks there.");
-		Bool("Build mode: plain gamepad controls", Plugin.BuildModeGamepad, "Left stick moves the cursor, right stick turns / tilts / zooms the camera.");
+		Bool("Gestures", Plugin.GesturesOn, "Over the shoulder + grip = inventory, wave / clap = emote, look at your left wrist = hand HUD.");
+		Bool("Hand HUD only on a wrist look", Plugin.WristHud);
 
 		Page(SecHands);
 		{
@@ -494,7 +487,7 @@ internal static class SettingsMenu
 			{
 				sel = again;
 			}
-			VRInput.Haptic(mainHand: true, 0.25f, 0.03f);
+			Controls.Haptic(Hand.Main, 0.25f, 0.03f);
 		}
 		catch (Exception ex)
 		{
@@ -508,12 +501,12 @@ internal static class SettingsMenu
 		{
 			return;
 		}
-		if (WaitRelease && !VRInput.IsPressed(VRControl.MainSecondary) && !VRInput.IsPressed(VRControl.MainPrimary) && !VRInput.IsPressed(VRControl.OffSecondary) && !VRInput.IsPressed(VRControl.OffStickClick) && !VRInput.IsPressed(VRControl.MainStickClick) && !VRInput.IsPressed(VRControl.MainTrigger))
+		if (WaitRelease && !Controls.Held(Hand.Main, Btn.Secondary) && !Controls.Held(Hand.Main, Btn.Primary) && !Controls.Held(Hand.Off, Btn.Secondary) && !Controls.Held(Hand.Off, Btn.StickClick) && !Controls.Held(Hand.Main, Btn.StickClick) && !Controls.Held(Hand.Main, Btn.Trigger))
 		{
 			WaitRelease = false;
 		}
 		// Both stick clicks: a short click opens / closes the menu, holding them ~0.8 s re-centres the view.
-		bool both = VRInput.IsPressed(VRControl.MainStickClick) && VRInput.IsPressed(VRControl.OffStickClick);
+		bool both = Controls.Held(Hand.Main, Btn.StickClick) && Controls.Held(Hand.Off, Btn.StickClick);
 		if (both)
 		{
 			if (sticksSince < 0f)
@@ -525,11 +518,11 @@ internal static class SettingsMenu
 			{
 				sticksFired = true;
 				VRRig.I?.RequestRecenter();
-				VRInput.Haptic(mainHand: true, 0.6f, 0.1f);
-				VRInput.Haptic(mainHand: false, 0.6f, 0.1f);
+				Controls.Haptic(Hand.Main, 0.6f, 0.1f);
+				Controls.Haptic(Hand.Off, 0.6f, 0.1f);
 			}
 		}
-		else if (sticksSince >= 0f && !VRInput.IsPressed(VRControl.MainStickClick) && !VRInput.IsPressed(VRControl.OffStickClick))
+		else if (sticksSince >= 0f && !Controls.Held(Hand.Main, Btn.StickClick) && !Controls.Held(Hand.Off, Btn.StickClick))
 		{
 			sticksSince = -1f;
 			if (!sticksFired && !ItemCalibration.Active)
@@ -538,7 +531,7 @@ internal static class SettingsMenu
 			}
 		}
 		// The original Y + left stick click hold still opens / closes it too.
-		if (!VRInput.IsPressed(VRControl.OffSecondary) || !VRInput.IsPressed(VRControl.OffStickClick))
+		if (!Controls.Held(Hand.Off, Btn.Secondary) || !Controls.Held(Hand.Off, Btn.StickClick))
 		{
 			comboSince = -1f;
 			comboFired = false;
@@ -565,12 +558,12 @@ internal static class SettingsMenu
 			Open = false;
 			return;
 		}
-		if (VRInput.WasPressed(VRControl.MainSecondary))
+		if (Controls.Pressed(Hand.Main, Btn.Secondary))
 		{
 			if (inPage)
 			{
 				inPage = false;
-				VRInput.Haptic(mainHand: true, 0.2f, 0.02f);
+				Controls.Haptic(Hand.Main, 0.2f, 0.02f);
 			}
 			else
 			{
@@ -592,11 +585,11 @@ internal static class SettingsMenu
 				tab = 1;
 			}
 		}
-		else if (VRInput.WasPressed(VRControl.OffGrip))
+		else if (Controls.Pressed(Hand.Off, Btn.Grip))
 		{
 			tab = -1;
 		}
-		else if (VRInput.WasPressed(VRControl.MainGrip))
+		else if (Controls.Pressed(Hand.Main, Btn.Grip))
 		{
 			tab = 1;
 		}
@@ -604,11 +597,11 @@ internal static class SettingsMenu
 		{
 			SwitchSection(curSection + tab, inPage);
 		}
-		Vector2 stick = VRInput.MainStick;
+		Vector2 stick = Controls.Stick(Hand.Main);
 		// either stick or the d-pad (Steam Frame) navigates
-		if (stick.sqrMagnitude < VRInput.OffStick.sqrMagnitude)
+		if (stick.sqrMagnitude < Controls.Stick(Hand.Off).sqrMagnitude)
 		{
-			stick = VRInput.OffStick;
+			stick = Controls.Stick(Hand.Off);
 		}
 		int dirY = ((stick.y > 0.6f) ? (-1) : ((stick.y < -0.6f) ? 1 : 0));
 		int dirX = ((stick.x > 0.6f) ? 1 : ((stick.x < -0.6f) ? (-1) : 0));
@@ -628,7 +621,7 @@ internal static class SettingsMenu
 		{
 			dirX = 1;
 		}
-		bool activate = VRInput.WasPressed(VRControl.MainPrimary) || VRInput.WasPressed(VRControl.MainTrigger);
+		bool activate = Controls.Pressed(Hand.Main, Btn.Primary) || Controls.Pressed(Hand.Main, Btn.Trigger);
 		if (!inPage)
 		{
 			if (Repeat(dirY, ref lastDirY, ref nextRepeatY))
@@ -640,7 +633,7 @@ internal static class SettingsMenu
 			{
 				inPage = true;
 				sel = FirstSelectable(curSection);
-				VRInput.Haptic(mainHand: true, 0.2f, 0.02f);
+				Controls.Haptic(Hand.Main, 0.2f, 0.02f);
 			}
 		}
 		else
@@ -678,7 +671,7 @@ internal static class SettingsMenu
 		curSection = (to % n + n) % n;
 		sel = FirstSelectable(curSection);
 		inPage = page && sel >= 0;
-		VRInput.Haptic(mainHand: true, 0.15f, 0.02f);
+		Controls.Haptic(Hand.Main, 0.15f, 0.02f);
 	}
 
 	private static bool Repeat(int dir, ref int last, ref float next)
@@ -845,7 +838,7 @@ internal static class SettingsMenu
 				canvasGo.SetActive(value: true);
 				UIPanel.RecenterForMenu();
 				Render();
-				VRInput.Haptic(mainHand: false, 0.6f, 0.1f);
+				Controls.Haptic(Hand.Off, 0.6f, 0.1f);
 				Plugin.L.LogInfo("Settings menu opened");
 			}
 		}
@@ -864,7 +857,7 @@ internal static class SettingsMenu
 		{
 			canvasGo.SetActive(value: false);
 		}
-		VRInput.Haptic(mainHand: false, 0.4f, 0.05f);
+		Controls.Haptic(Hand.Off, 0.4f, 0.05f);
 	}
 
 	private static GameObject Child(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)

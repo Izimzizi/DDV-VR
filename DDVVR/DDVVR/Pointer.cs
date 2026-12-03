@@ -63,7 +63,7 @@ internal static class Pointer
 
 	private static void Toggle()
 	{
-		bool flag = Usable && VRInput.IsPressed(VRControl.MainGrip) && VRInput.IsPressed(VRControl.MainPrimary) && !VRInput.ViewToggleHeld;
+		bool flag = Usable && Controls.Held(Hand.Main, Btn.Grip) && Controls.Held(Hand.Main, Btn.Primary) && !GameControls.ViewToggleHeld;
 		if (flag && !prevCombo)
 		{
 			On = !On;
@@ -72,7 +72,7 @@ internal static class Pointer
 			{
 				if (Plugin.Haptics.Value)
 				{
-					XR.Haptic(VRInput.MainIndex, 0.6f, 0.08f);
+					XR.Haptic(Controls.Index(Hand.Main), 0.6f, 0.08f);
 				}
 			}
 			catch
@@ -128,7 +128,7 @@ internal static class Pointer
 		if (!Active)
 		{
 			Hide();
-			prevA = VRInput.IsPressed(VRControl.MainPrimary);
+			prevA = Controls.Held(Hand.Main, Btn.Primary);
 			return;
 		}
 		VRRig i = VRRig.I;
@@ -210,9 +210,9 @@ internal static class Pointer
 		float num3 = 0.03f + 0.004f * Vector3.Distance(position, vector);
 		dot.transform.localScale = new Vector3(num3, num3, num3);
 		int num4;
-		if (VRInput.IsPressed(VRControl.MainPrimary))
+		if (Controls.Held(Hand.Main, Btn.Primary))
 		{
-			num4 = ((!VRInput.IsPressed(VRControl.MainGrip)) ? 1 : 0);
+			num4 = ((!Controls.Held(Hand.Main, Btn.Grip)) ? 1 : 0);
 			if (num4 != 0 && !prevA)
 			{
 				Fire(playerTaskCollider, vector, ground);
@@ -284,7 +284,7 @@ internal static class Pointer
 				{
 					if (Plugin.Haptics.Value)
 					{
-						XR.Haptic(VRInput.MainIndex, 0.4f, 0.05f);
+						XR.Haptic(Controls.Index(Hand.Main), 0.4f, 0.05f);
 					}
 					return;
 				}

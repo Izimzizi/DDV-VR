@@ -2040,7 +2040,7 @@ internal static class HeldItem
 			return;
 		}
 		bool main = c == rig.MainHand;
-		if (!VRInput.WasPressed(main ? VRControl.MainGrip : VRControl.OffGrip) || !Near(c.position))
+		if (!Controls.Pressed(main ? global::DDVVR.Hand.Main : global::DDVVR.Hand.Off, Btn.Grip) || !Near(c.position))
 		{
 			return;
 		}
@@ -2061,7 +2061,7 @@ internal static class HeldItem
 		{
 			Plugin.ToolsHand.Value = side;
 		}
-		VRInput.Haptic(main, 0.6f, 0.08f);
+		Controls.Haptic(main ? global::DDVVR.Hand.Main : global::DDVVR.Hand.Off, 0.6f, 0.08f);
 		Plugin.L.LogInfo("Grab: " + CurrentItem + " in your " + side.ToLowerInvariant() + " hand");
 	}
 

@@ -132,7 +132,7 @@ internal static class ToolReel
 		// the reel keeps the turn it was left at
 		mark = takenAt = logTurned = turned;
 		tickAcc = 0f;
-		VRInput.Haptic(main, 0.4f, 0.06f);
+		Controls.Haptic(main ? global::DDVVR.Hand.Main : global::DDVVR.Hand.Off, 0.4f, 0.06f);
 		Log("taken in your " + (left ? "left" : "right") + " hand (" + (d * 100f).ToString("0") + " cm from it) - crank to reel");
 		return true;
 	}
@@ -181,7 +181,7 @@ internal static class ToolReel
 		haveFrame = true;
 		Transform c = rodLeft ? rig.RightHand : rig.LeftHand;
 		bool main = c != null && c == rig.MainHand;
-		if (held && (c == null || !VRInput.IsPressed(main ? VRControl.MainGrip : VRControl.OffGrip)))
+		if (held && (c == null || !Controls.Held(main ? global::DDVVR.Hand.Main : global::DDVVR.Hand.Off, Btn.Grip)))
 		{
 			Drop("let go");
 		}
@@ -250,7 +250,7 @@ internal static class ToolReel
 		if (tickAcc >= 45f)
 		{
 			tickAcc -= 45f;
-			VRInput.Haptic(main, 0.25f, 0.02f);
+			Controls.Haptic(main ? global::DDVVR.Hand.Main : global::DDVVR.Hand.Off, 0.25f, 0.02f);
 		}
 	}
 

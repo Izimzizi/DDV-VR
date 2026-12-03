@@ -24,7 +24,17 @@ becomes that version's section, and the release notes on GitHub are taken from i
   `[Camera] UiAntiAliasing` keeps the VR UI (UI screen, world icons, hand HUD) out of the world's anti-aliasing:
   it is drawn on its own and laid over each eye afterwards, so TAA / DLAA don't smear it and FXAA / SMAA don't blur
   its text (Auto: with those modes; the UI is then always on top, so world icons show through walls).
-
+- **New input system:** the VR controllers are now a controller of their own inside the game's input system, with
+  a layout per game context (walking, build mode, each menu, fishing, photo mode, ...). Rewired, the game's input
+  library, makes the presses, releases and menu events itself, so every menu reacts like it does to a gamepad.
+  Replaces King-EJ's fake-gamepad bridge (about 2,700 lines and 40 patches).
+- Quest / Index controllers get the grip-free layout too: actions that need a d-pad or bumpers move to buttons
+  these controllers have, per context (see `FRAME_LAYOUT.md`); hold Y = Menu (or the Quest's own Menu button),
+  hold X = View.
+- **Gestures** (`[Gestures] Enabled`): reach over a shoulder and grip = inventory; wave or clap = the wave / clap
+  emote from your emote wheel; look at your left wrist = the hand HUD shows (`[Gestures] WristHud`).
+- Haptic cues: a tap when an interaction of your character goes through (pick up, harvest, open, talk), three
+  pulses when a fish bites.
 - **Own OpenXR bridge:** the mod talks to the headset through its own managed code and the official Khronos
   OpenXR loader (`openxr_loader.dll` 1.1.65, Apache 2.0). King-EJ's closed `OpenXR.dll` is no longer used or
   shipped. Each frame is submitted with the exact display time, eye poses and FOVs it was drawn with (no more
@@ -118,6 +128,11 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Removed
 
+- Input settings of the old bridge: the 16 `[Controls]` button mappings (`ButtonSouth`, `DpadUp`, ...),
+  `[Input] ActionOverrides`, `GamePlayer`, `ForceGamepadMode` (gamepad mode is always kept while VR runs),
+  `[Controls] SwapXBFirstPerson`, `BuildModeGamepad`, `[OpenXR] FrameLayout`, `FrameSwapXBFirstPerson`,
+  `[View] ViewToggleCombo` (main grip + main stick click; `ViewToggleHold` stays) and `[SteamPad] Sticks`.
+  `[SteamPad] Buttons` is now `[SteamPad] ExtraButtons` with new names (`LB`, `RB`, `Menu`, `View`, ...).
 - **King-EJ's VR hand models** and `hand_left.obj`: the character's own hands are always used in first person
   (`[Hands] CharacterHands` is gone). Where they are not on the controllers (Normal view, menus in Normal view),
   small controller markers show where the controllers are (teal = left, orange = right). The 17 hand-model

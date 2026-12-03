@@ -143,11 +143,11 @@ internal static class Game
 		{
 		}
 		long tc = PerfDiag.Now;
-		bool? flag4 = RewiredBridge.CategoryOn("PlayerMovement");
+		bool? flag4 = GameControls.ContextOn("PlayerMovement");
 		bool flag5 = flag4 ?? true;
 		Paused = flag;
 		bool flag6 = MenuCamActive();
-		bool flag7 = RewiredBridge.CategoryOn("FishingMinigame") == true;
+		bool flag7 = GameControls.ContextOn("FishingMinigame") == true;
 		PerfDiag.Named("tick: Rewired categories + menu cameras", tc);
 		bool flag8 = (flag || !flag2 || !flag3 || (!flag5 && !HandHud.WheelOpen && !flag7)) | flag6;
 		int num = (int)((flag ? 1u : 0u) | (uint)(flag2 ? 2 : 0) | (uint)(flag3 ? 4 : 0)) | ((!flag4.HasValue) ? 8 : (flag5 ? 16 : 0));
@@ -160,7 +160,7 @@ internal static class Game
 			}
 		}
 		MenuContext = flag8;
-		BuildMode = (RewiredBridge.CategoryOn("GridEditMovement") == true && !flag) & flag3;
+		BuildMode = (GameControls.ContextOn("GridEditMovement") == true && !flag) & flag3;
 		if (BuildMode != lastBuild)
 		{
 			lastBuild = BuildMode;
@@ -171,10 +171,10 @@ internal static class Game
 		VRRig i = VRRig.I;
 		Driving = ((VRRig.Ready && i != null && i.TrackingValid) & flag2 & flag3) && !flag8;
 		HasGameYaw = haveCamPos;
-		if (VRRig.Ready && !ItemCalibration.Active && !ItemCalibration.WaitRelease && VRInput.ViewTogglePressed())
+		if (VRRig.Ready && !ItemCalibration.Active && !ItemCalibration.WaitRelease && GameControls.ViewTogglePressed())
 		{
 			Plugin.ViewMode.Value = ((Plugin.ViewMode.Value == "FirstPerson") ? "Normal" : "FirstPerson");
-			VRInput.Haptic(mainHand: true, 0.4f, 0.05f);
+			Controls.Haptic(Hand.Main, 0.4f, 0.05f);
 			Plugin.L.LogInfo("View: " + Plugin.ViewMode.Value);
 		}
 		long tcs = PerfDiag.Now;
@@ -228,14 +228,8 @@ internal static class Game
 		GlyphFix.Tick();
 		PerfDiag.Named("tick: GlyphFix", t1);
 		PerfDiag.Add(PerfDiag.OtherTicks, t1);
-		try
-		{
-			{ long t0 = PerfDiag.Now; EventBridge.Tick(); PerfDiag.Named("tick: EventBridge", t0); PerfDiag.Add(PerfDiag.EventBridge, t0); }
-		}
-		catch (Exception ex)
-		{
-			Plugin.L.LogWarning("Input event bridge: " + ex.Message);
-		}
+		Gestures.Update();
+		HapticCues.Update();
 		{ long t0 = PerfDiag.Now; WorldIcons.Tick(); PerfDiag.Named("tick: WorldIcons", t0); PerfDiag.Add(PerfDiag.WorldIcons, t0); }
 		{ long t0 = PerfDiag.Now; HandHud.Tick(); PerfDiag.Named("tick: HandHud", t0); PerfDiag.Add(PerfDiag.HandHud, t0); }
 		{ long t0 = PerfDiag.Now; HeldItem.Tick(); PerfDiag.Add(PerfDiag.HeldItem, t0); }

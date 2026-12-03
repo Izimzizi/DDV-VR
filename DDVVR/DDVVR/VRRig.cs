@@ -179,7 +179,6 @@ internal class VRRig
 		Application.runInBackground = true;
 		deviceType = SystemInfo.graphicsDeviceType;
 		BuildHierarchy();
-		VRInput.LoadMapping();
 		Safe("UI screen", UIPanel.Create);
 		try
 		{
@@ -635,8 +634,7 @@ internal class VRRig
 			Holder.localScale = new Vector3(num, num, num);
 		}
 		{ long t0 = PerfDiag.Now; Game.Tick(); PerfDiag.Add(PerfDiag.GameTick, t0); }
-		VRInput.EnsureFrame();
-		{ long t0 = PerfDiag.Now; RewiredBridge.Tick(); PerfDiag.Add(PerfDiag.RewiredBridge, t0); }
+		{ long t0 = PerfDiag.Now; GameControls.Tick(); PerfDiag.Add(PerfDiag.RewiredBridge, t0); }
 		if (Ready)
 		{
 			{ long t0 = PerfDiag.Now; MenuFallback.Tick(); PerfDiag.Add(PerfDiag.MenuFallback, t0); }
@@ -697,11 +695,11 @@ internal class VRRig
 
 	private void HandleTurning()
 	{
-		if (!Ready || VRInput.MenuContext || !Game.Driving || !Game.FirstPerson || Plugin.RightStickInGameplay.Value || VRInput.IsPressed(VRControl.OffGrip))
+		if (!Ready || Game.MenuContext || !Game.Driving || !Game.FirstPerson || Plugin.RightStickInGameplay.Value || Controls.Held(Hand.Off, Btn.Grip))
 		{
 			return;
 		}
-		float x = VRInput.MainStick.x;
+		float x = Controls.Stick(Hand.Main).x;
 		if (Plugin.SnapTurn.Value)
 		{
 			snapCooldown -= Time.unscaledDeltaTime;

@@ -66,7 +66,9 @@ this PC. If the game updates, re-run the tools.
   xrWaitFrame, eyes and hands located at the exact XrTime. Render thread (`GL.IssuePluginEvent`): CopyResource
   into the swapchains, xrBeginFrame / xrEndFrame with what each frame was drawn with. D3D11 only. King-EJ's closed
   `OpenXR.dll` is gone. Struct layouts are by hand: an `XrPosef` (all floats) is 4-byte aligned.
-- Input reaches the game through Harmony patches on Rewired (`RewiredBridge`), fired Rewired events
-  (`EventBridge`), and the game's own `global::Input` wrapper (Imported.dll).
-- `VRInput.PadButtons` uses `PadControl` bits; `SteamPad.Merge` ORs in the Frame's d-pad / bumpers / Menu / View.
+- Input: `Controls` reads the VR controllers (+ Frame extras / `SteamPad`). `GameControls` is our own Rewired
+  custom controller (made from the game's "Mobile controller" definition, source id 1) with one map per game
+  context built from `Layouts` (Frame column + Quest/Index column); values are set in `ReInput.InputSourceUpdateEvent`.
+  The game switches our maps with its own (`SetMapsEnabled(state, category)`). Gamepad mode is kept by postfixes on
+  the game's `InputDetectionHelper`. `Gestures` and `HapticCues` sit on top.
 - `reference/` holds the untouched decompiled upstream sources, for diffing.

@@ -56,7 +56,7 @@ internal static class ItemCalibration
 
 	public static void Tick()
 	{
-		if (WaitRelease && !VRInput.IsPressed(VRControl.MainPrimary) && !VRInput.IsPressed(VRControl.MainSecondary) && !VRInput.IsPressed(VRControl.MainStickClick))
+		if (WaitRelease && !Controls.Held(Hand.Main, Btn.Primary) && !Controls.Held(Hand.Main, Btn.Secondary) && !Controls.Held(Hand.Main, Btn.StickClick))
 		{
 			WaitRelease = false;
 		}
@@ -87,7 +87,7 @@ internal static class ItemCalibration
 			Finish();
 			return;
 		}
-		if (VRInput.WasPressed(VRControl.MainPrimary))
+		if (Controls.Pressed(Hand.Main, Btn.Primary))
 		{
 			if (HandMode)
 			{
@@ -98,27 +98,27 @@ internal static class ItemCalibration
 				HeldItem.SetOffsets(key, current);
 			}
 			Plugin.L.LogInfo("Calibration: saved " + key + " = " + Format(current));
-			VRInput.Haptic(mainHand: true, 0.8f, 0.2f);
+			Controls.Haptic(Hand.Main, 0.8f, 0.2f);
 			Finish();
 			return;
 		}
-		if (VRInput.WasPressed(VRControl.MainStickClick))
+		if (Controls.Pressed(Hand.Main, Btn.StickClick))
 		{
 			Plugin.L.LogInfo("Calibration: cancelled - " + key + " unchanged");
-			VRInput.Haptic(mainHand: true, 0.3f, 0.05f);
+			Controls.Haptic(Hand.Main, 0.3f, 0.05f);
 			Finish();
 			return;
 		}
-		if (VRInput.WasPressed(VRControl.MainSecondary))
+		if (Controls.Pressed(Hand.Main, Btn.Secondary))
 		{
 			current = HandMode ? HeldItem.DefaultHandOffset(key) : HeldItem.Defaults();
 			grabbing = false;
-			VRInput.Haptic(mainHand: true, 0.5f, 0.1f);
+			Controls.Haptic(Hand.Main, 0.5f, 0.1f);
 		}
 		Transform holder = HandMode ? ((mode == Mode.LeftHand) ? rig.LeftHand : rig.RightHand) : rig.MainHand;
 		Transform grabber = (holder == rig.LeftHand) ? rig.RightHand : rig.LeftHand;
 		bool grabberMain = grabber == rig.MainHand;
-		Grab(holder, grabber, VRInput.IsPressed(grabberMain ? VRControl.MainGrip : VRControl.OffGrip), grabberMain);
+		Grab(holder, grabber, Controls.Held(grabberMain ? Hand.Main : Hand.Off, Btn.Grip), grabberMain);
 	}
 
 	private static void Begin(Mode m)
@@ -133,13 +133,13 @@ internal static class ItemCalibration
 			if (CharacterHands.On)
 			{
 				Plugin.L.LogInfo("Calibration: with the character's own hands the item sits where the game puts it - calibrate the hands instead");
-				VRInput.Haptic(mainHand: true, 0.3f, 0.3f);
+				Controls.Haptic(Hand.Main, 0.3f, 0.3f);
 				return;
 			}
 			if (!HeldItem.Active || HeldItem.CurrentItem.Length == 0)
 			{
 				Plugin.L.LogInfo("Calibration: hold an item in first person first");
-				VRInput.Haptic(mainHand: true, 0.3f, 0.3f);
+				Controls.Haptic(Hand.Main, 0.3f, 0.3f);
 				return;
 			}
 			key = HeldItem.CurrentItem;
@@ -151,7 +151,7 @@ internal static class ItemCalibration
 			if (bone == null)
 			{
 				Plugin.L.LogInfo("Calibration: switch on \"Character's own hands\" in first person first");
-				VRInput.Haptic(mainHand: true, 0.3f, 0.3f);
+				Controls.Haptic(Hand.Main, 0.3f, 0.3f);
 				return;
 			}
 			key = HeldItem.HandKey(bone);
@@ -160,8 +160,8 @@ internal static class ItemCalibration
 		mode = m;
 		grabbing = false;
 		Active = true;
-		VRInput.Haptic(mainHand: true, 0.8f, 0.15f);
-		VRInput.Haptic(mainHand: false, 0.8f, 0.15f);
+		Controls.Haptic(Hand.Main, 0.8f, 0.15f);
+		Controls.Haptic(Hand.Off, 0.8f, 0.15f);
 		Plugin.L.LogInfo("Calibration ON for " + key + ": other grip = grab and move it, A = save, B = default, right stick click = cancel");
 	}
 
@@ -188,7 +188,7 @@ internal static class ItemCalibration
 			grabbing = true;
 			relP = Quaternion.Inverse(grabber.rotation) * (p - grabber.position);
 			relR = Quaternion.Inverse(grabber.rotation) * r;
-			VRInput.Haptic(grabberMain, 0.4f, 0.05f);
+			Controls.Haptic(grabberMain ? Hand.Main : Hand.Off, 0.4f, 0.05f);
 		}
 		else if (!grip)
 		{

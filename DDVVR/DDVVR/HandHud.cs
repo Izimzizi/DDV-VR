@@ -106,7 +106,7 @@ internal static class HandHud
 				return false;
 			}
 			CanvasGroup contentCanvasGroup = hud._contentCanvasGroup;
-			return contentCanvasGroup == null || contentCanvasGroup.alpha > 0.05f;
+			return (contentCanvasGroup == null || contentCanvasGroup.alpha > 0.05f) && (!Plugin.WristHud.Value || !Plugin.GesturesOn.Value || Gestures.WristLook);
 		}
 		catch
 		{
