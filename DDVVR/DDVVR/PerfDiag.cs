@@ -258,6 +258,7 @@ internal static class PerfDiag
 			return;
 		}
 		FrameStats.Tick();
+		LoopStats.Install();
 		if (startTime < 0f)
 		{
 			startTime = Time.realtimeSinceStartup;
@@ -316,6 +317,7 @@ internal static class PerfDiag
 					.Append(", ").Append(TextureStreaming.Report())
 					.Append(", frames over 20 ms ").Append(slowFrames).Append(" (").Append(slowFramesGc).Append(" with a GC)")
 				.Append("\n  ").Append(FrameStats.Report())
+				.Append("\n  ").Append(LoopStats.Report())
 				.Append("\n  mod, per frame avg / max ms:");
 			for (int i = 0; i < Count; i++)
 			{
