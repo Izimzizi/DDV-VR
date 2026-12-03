@@ -47,10 +47,6 @@ internal static class Game
 
 	private static float nextFind;
 
-	private static float diagAt = -1f;
-
-	private static bool diagDone;
-
 	private static Vector3 camPos;
 
 	private static Vector3 smoothAnchor;
@@ -232,16 +228,13 @@ internal static class Game
 		GlyphFix.Tick();
 		PerfDiag.Named("tick: GlyphFix", t1);
 		PerfDiag.Add(PerfDiag.OtherTicks, t1);
-		if (!VirtualGamepad.Active)
+		try
 		{
-			try
-			{
-				{ long t0 = PerfDiag.Now; EventBridge.Tick(); PerfDiag.Named("tick: EventBridge", t0); PerfDiag.Add(PerfDiag.EventBridge, t0); }
-			}
-			catch (Exception ex)
-			{
-				Plugin.L.LogWarning("Input event bridge: " + ex.Message);
-			}
+			{ long t0 = PerfDiag.Now; EventBridge.Tick(); PerfDiag.Named("tick: EventBridge", t0); PerfDiag.Add(PerfDiag.EventBridge, t0); }
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("Input event bridge: " + ex.Message);
 		}
 		{ long t0 = PerfDiag.Now; WorldIcons.Tick(); PerfDiag.Named("tick: WorldIcons", t0); PerfDiag.Add(PerfDiag.WorldIcons, t0); }
 		{ long t0 = PerfDiag.Now; HandHud.Tick(); PerfDiag.Named("tick: HandHud", t0); PerfDiag.Add(PerfDiag.HandHud, t0); }
@@ -250,18 +243,6 @@ internal static class Game
 		{ long t0 = PerfDiag.Now; ToolSwing.Tick(); ToolPour.Tick(); PerfDiag.Add(PerfDiag.ToolSwing, t0); }
 		{ long t0 = PerfDiag.Now; BodyFacing.Tick(); PerfDiag.Named("tick: BodyFacing", t0); PerfDiag.Add(PerfDiag.OtherTicks, t0); }
 		{ long t0 = PerfDiag.Now; ToolDiag.Tick(); PerfDiag.Add(PerfDiag.ToolDiag, t0); }
-		if (!diagDone && PlayerT != null && VRRig.Ready)
-		{
-			if (diagAt < 0f)
-			{
-				diagAt = Time.unscaledTime + 4f;
-			}
-			else if (Time.unscaledTime > diagAt)
-			{
-				diagDone = true;
-				Diagnostics.DumpScene();
-			}
-		}
 	}
 
 	private static void Find()
@@ -327,8 +308,6 @@ internal static class Game
 			{
 				headBone = FindHead(PlayerT);
 				Plugin.L.LogInfo("Player: " + Util.Path(PlayerT) + ", head " + ((headBone != null) ? Util.Path(headBone) : "not found (using a fixed eye height)"));
-				diagDone = false;
-				diagAt = -1f;
 			}
 		}
 		if (MainCam != null && MainCam.Pointer != lastMainCam)

@@ -345,7 +345,7 @@ internal static class EventBridge
 	private static bool GameAnyKeyDownPre(ref bool __result)
 	{
 		GameAnyKeyDownCalls++;
-		if (!VRRig.Ready || VirtualGamepad.Active)
+		if (!VRRig.Ready)
 		{
 			return true;
 		}
@@ -378,7 +378,7 @@ internal static class EventBridge
 		GameAnyKeyDownCalls++;
 		try
 		{
-			if (!__result && VRRig.Ready && !VirtualGamepad.Active && VRAnyButtonDown())
+			if (!__result && VRRig.Ready && VRAnyButtonDown())
 			{
 				__result = true;
 				if (anyLogs++ < 10)
@@ -396,7 +396,7 @@ internal static class EventBridge
 	{
 		try
 		{
-			if (!__result && VRRig.Ready && !VirtualGamepad.Active && VRInput.PadButtons != 0)
+			if (!__result && VRRig.Ready && VRInput.PadButtons != 0)
 			{
 				__result = true;
 			}
@@ -410,7 +410,7 @@ internal static class EventBridge
 	{
 		try
 		{
-			if (!__result && VRRig.Ready && !VirtualGamepad.Active && VRAnyButtonDown())
+			if (!__result && VRRig.Ready && VRAnyButtonDown())
 			{
 				__result = true;
 				if (anyLogs++ < 10)

@@ -104,10 +104,6 @@ internal class VRRig
 
 	private readonly float[] proj = new float[16];
 
-	private GameObject leftHandModel;
-
-	private GameObject rightHandModel;
-
 	private int eyeFixes;
 
 	private Camera leftOverlay;
@@ -184,7 +180,6 @@ internal class VRRig
 		deviceType = SystemInfo.graphicsDeviceType;
 		BuildHierarchy();
 		VRInput.LoadMapping();
-		Safe("laser", Laser.Ensure);
 		Safe("UI screen", UIPanel.Create);
 		try
 		{
@@ -334,7 +329,7 @@ internal class VRRig
 		RightAim = new GameObject("Aim").transform;
 		RightAim.SetParent(RightHand, worldPositionStays: false);
 		RightAim.localRotation = Quaternion.Euler(euler);
-		HandModels.Create(LeftAim, RightAim);
+		ControllerMarkers.Create(LeftAim, RightAim);
 		if (Plugin.MoveAudioListenerToHead.Value)
 		{
 			headListener = Head.gameObject.AddComponent<AudioListener>();
@@ -411,32 +406,6 @@ internal class VRRig
 		}
 	}
 
-	private static GameObject MakeHandModel(Transform parent, Color color)
-	{
-		try
-		{
-			GameObject gameObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
-			UnityEngine.Object.Destroy(gameObject.GetComponent<Collider>());
-			gameObject.name = "HandModel";
-			gameObject.transform.SetParent(parent, worldPositionStays: false);
-			gameObject.transform.localScale = new Vector3(0.035f, 0.05f, 0.11f);
-			gameObject.transform.localPosition = new Vector3(0f, -0.015f, -0.03f);
-			Renderer component = gameObject.GetComponent<Renderer>();
-			Material material = Util.MakeUnlitMaterial(color, 3000);
-			if (material != null)
-			{
-				component.material = material;
-			}
-			component.shadowCastingMode = ShadowCastingMode.Off;
-			component.receiveShadows = false;
-			return gameObject;
-		}
-		catch (System.Exception ex)
-		{
-			Plugin.L.LogWarning("Hand model creation failed: " + ex.Message);
-			return null;
-		}
-	}
 
 	private bool SetupRenderTextures()
 	{
@@ -670,8 +639,6 @@ internal class VRRig
 		{ long t0 = PerfDiag.Now; RewiredBridge.Tick(); PerfDiag.Add(PerfDiag.RewiredBridge, t0); }
 		if (Ready)
 		{
-			VirtualGamepad.Start();
-			VirtualGamepad.Tick();
 			{ long t0 = PerfDiag.Now; MenuFallback.Tick(); PerfDiag.Add(PerfDiag.MenuFallback, t0); }
 		}
 		{ long t0 = PerfDiag.Now; UIPanel.Tick(); PerfDiag.Add(PerfDiag.UIPanelTick, t0); }
@@ -703,14 +670,7 @@ internal class VRRig
 				QualitySettings.vSyncCount = 0;
 			}
 		}
-		HandModels.Update();
-		leftHandModel = HandModels.Left;
-		rightHandModel = HandModels.Right;
-		bool flag = Ready && TrackingValid && Plugin.HandModel.Value != "None" && !CharacterHands.On;
-		bool flag2 = false;
-		bool adjusting = HandModels.Adjusting;
-		SetActive(leftHandModel, (flag | adjusting) && (adjusting || !flag2 || !(MainHand == LeftHand)));
-		SetActive(rightHandModel, (flag | adjusting) && (adjusting || !flag2 || !(MainHand == RightHand)));
+		ControllerMarkers.Update(Ready && TrackingValid && !CharacterHands.On);
 	}
 
 	public void LateUpdate()
@@ -737,7 +697,7 @@ internal class VRRig
 
 	private void HandleTurning()
 	{
-		if (!Ready || VRInput.MenuContext || !Game.Driving || !Game.FirstPerson || Plugin.RightStickInGameplay.Value || VRInput.IsPressed(VRControl.OffGrip) || HandModels.Adjusting)
+		if (!Ready || VRInput.MenuContext || !Game.Driving || !Game.FirstPerson || Plugin.RightStickInGameplay.Value || VRInput.IsPressed(VRControl.OffGrip))
 		{
 			return;
 		}
@@ -806,14 +766,6 @@ internal class VRRig
 			catch (System.Exception ex2)
 			{
 				Plugin.L.LogError("Pointer failed: " + ex2.Message);
-			}
-			try
-			{
-				{ long tq = PerfDiag.Now; Laser.UpdateLaser(); PerfDiag.Named("pose: Laser", tq); }
-			}
-			catch (System.Exception ex3)
-			{
-				Plugin.L.LogError("Laser update failed: " + ex3.Message);
 			}
 		}
 		catch (System.Exception ex4)

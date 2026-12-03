@@ -46,7 +46,6 @@ Copy-From 'dotnet'
 Copy-From 'BepInEx\core'
 Copy-From 'BepInEx\config\BepInEx.cfg'
 Copy-From 'BepInEx\plugins\DDVVR\openxr_loader.dll'   # Khronos OpenXR loader (Apache 2.0), from the official SDK release
-Copy-From 'BepInEx\plugins\DDVVR\hand_left.obj'
 New-Item -ItemType Directory -Force (Join-Path $stage 'BepInEx\patchers') | Out-Null
 Copy-Item (Join-Path $root 'DDVVR\build\DDVVR.dll') (Join-Path $stage 'BepInEx\plugins\DDVVR\DDVVR.dll') -Force
 # DLSS (DLAA option): the mod's native bridge and NVIDIA's runtime (NVIDIA RTX SDKs License, licenses/LICENSE-NVIDIA-DLSS.txt)

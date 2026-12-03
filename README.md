@@ -6,7 +6,7 @@ The original licence allows free redistribution and modification, but **no comme
 redistribution must include the original licence file (`LICENSES README.txt` in the upstream repo).
 
 Tested with a Steam Frame headset over Steam Link (SteamVR OpenXR runtime) and BepInEx 6 be.788 (IL2CPP).
-ViGEm is **not** needed any more (`[Input] VirtualGamepad = false`).
+ViGEm is not used (the virtual-pad option was removed).
 
 See `FRAME_LAYOUT.md` for the controller layout (Steam Frame and Quest-style controllers are detected automatically).
 
@@ -26,7 +26,7 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md) for building, testing, the rules for ch
 ## Release package
 
 `powershell -File tools/package.ps1` builds the mod and makes `dist/DDV-VR-v<version>.zip`, ready to copy into a fresh
-game folder. It contains BepInEx 6 be.788 (IL2CPP) with its .NET runtime, `DDVVR.dll`, `openxr_loader.dll`, `hand_left.obj`,
+game folder. It contains BepInEx 6 be.788 (IL2CPP) with its .NET runtime, `DDVVR.dll`, `openxr_loader.dll`,
 the licences and `INSTALL.txt`. BepInEx and `openxr_loader.dll` (the official Khronos OpenXR loader) are taken from a working game install (`GameDir`). Unity's base
 libraries are not included; BepInEx downloads them on the first start. No `ddv.vr.cfg` is shipped (the defaults are used).
 

@@ -7,7 +7,7 @@ non-commercial; `LICENSES README.txt` must ship with any redistribution. **Open 
 
 - The game is at `E:\SteamLibrary\steamapps\common\Disney Dreamlight Valley` (`GameDir` in `Directory.Build.props`).
 - Unity 6000.0.62f1 IL2CPP, BepInEx 6 be.788, Rewired 1.1.63. Interop assemblies are in `<game>\BepInEx\interop`.
-- The user plays on a **Steam Frame over Steam Link**, with SteamVR as the OpenXR runtime. ViGEm is off (`[Input] VirtualGamepad = false`).
+- The user plays on a **Steam Frame over Steam Link**, with SteamVR as the OpenXR runtime. ViGEm support was removed.
 
 ## Build / test
 
@@ -19,8 +19,8 @@ non-commercial; `LICENSES README.txt` must ship with any redistribution. **Open 
 
 ## Rules from the user
 
-- Build on the mod, don't remove original behaviour. Quest/Index controllers keep the original controls;
-  Steam Frame controllers get the Frame layout (auto-detected).
+- The mod is being rewritten free of King-EJ's code (branch `detach-king-ej`; MIT once none is left). Quest/Index
+  controllers keep their controls; Steam Frame controllers get the Frame layout (auto-detected).
 - In Frame mode the grips are reserved for VR interaction (grabbing).
 - No polling for things that don't change mid-game (e.g. controller type comes from an event).
 - When the user lists problems, collect the whole list before starting fixes.

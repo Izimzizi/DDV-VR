@@ -85,7 +85,6 @@ public class VRBehaviour(IntPtr ptr) : MonoBehaviour(ptr)
 		if (quitting)
 		{
 			Plugin.L.LogInfo("Game closing - VR off");
-			VirtualGamepad.Stop();
 			VRRig.I?.Shutdown();
 		}
 		else

@@ -1079,7 +1079,7 @@ internal static class RewiredBridge
 
 	public static bool Live(Player p)
 	{
-		if (!Ready || !VRRig.Ready || p == null || VirtualGamepad.Active)
+		if (!Ready || !VRRig.Ready || p == null)
 		{
 			return false;
 		}

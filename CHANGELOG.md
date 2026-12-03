@@ -118,6 +118,14 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Removed
 
+- **King-EJ's VR hand models** and `hand_left.obj`: the character's own hands are always used in first person
+  (`[Hands] CharacterHands` is gone). Where they are not on the controllers (Normal view, menus in Normal view),
+  small controller markers show where the controllers are (teal = left, orange = right). The 17 hand-model
+  settings are gone (`HandModel`, `CustomHand*`, `HandShader`, `SwapHandShape`, `FlipHandFaces`,
+  `HandDoubleSided`, `HandColor`, `Left/RightHand Position/Rotation/Scale`, `MirrorRightFromLeft`), and so is
+  `WeaponInHand`.
+- **ViGEm virtual gamepad** (`[Input] VirtualGamepad`): input reaches the game through Rewired directly.
+- The aiming laser (`[Aiming] LaserSight`, `LaserButton`) and the developer scene dump.
 - Settings that nothing read (also not in upstream 0.1.26), so they did nothing: "Same picture in both eyes"
   in the VR settings menu (`[Camera] SameImageBothEyes`), and the config entries `[Camera] EyeFix`,
   `DisableFlatCameraRendering` (`FlatCameraMode` does this), `[View] EyeHeightSmoothing`, `HideReticle`,

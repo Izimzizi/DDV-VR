@@ -73,7 +73,7 @@ public static class SteamPad
 		get
 		{
 			string m = Plugin.SteamPadMode.Value ?? "Auto";
-			return !m.Equals("Off", StringComparison.OrdinalIgnoreCase) && !VirtualGamepad.Active;
+			return !m.Equals("Off", StringComparison.OrdinalIgnoreCase);
 		}
 	}
 

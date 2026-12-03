@@ -161,8 +161,6 @@ internal static class SettingsMenu
 		Bool("Build mode: plain gamepad controls", Plugin.BuildModeGamepad, "Left stick moves the cursor, right stick turns / tilts / zooms the camera.");
 
 		Page(SecHands);
-		Bool("Character's own hands", Plugin.CharacterHands, "Off = VR hand models.");
-		if (Plugin.CharacterHands.Value)
 		{
 			Bool("  tools float in front - grip to take", Plugin.GrabTools, "A tool you pick floats in front of you; grip near it to take it. Off = it sits in the character's hand.");
 			Choice("  tools in which hand", Plugin.ToolsHand);
@@ -177,25 +175,6 @@ internal static class SettingsMenu
 				ItemCalibration.StartHand(leftController: false);
 			}, "Left grip = grab and move it, A = save, B = default, right stick click = cancel.");
 		}
-		else
-		{
-			Choice("  hand model", Plugin.HandModel);
-			Choice("  hand look", Plugin.HandShader);
-			Act("  Adjust hands ...", () =>
-			{
-				Close();
-				HandModels.StartAdjust();
-			}, "Grip = grab the other hand, sticks = size, A = save, B = reset.");
-			Bool("  swap hand shape", Plugin.SwapHandShape, "The left hand looks like a right hand and the other way round? Switch this.");
-			Bool("  right hand mirrors left", Plugin.MirrorRightFromLeft);
-			Bool("  held item in your right hand", Plugin.WeaponInHand, "First person: the character's right hand, and what it holds, follows your right controller.");
-			Act("  Calibrate this item ...", () =>
-			{
-				Close();
-				ItemCalibration.Start();
-			}, "Left grip = grab and move it, A = save, B = default, right stick click = cancel.");
-			Info("    item in hand now", () => (HeldItem.CurrentItem.Length <= 0) ? "(none)" : HeldItem.CurrentItem);
-		}
 
 		Page(SecTools);
 		Bool("Item plays the game's animation", Plugin.ItemAnimDetach, "While used (watering, digging...) the item leaves your hand, plays the game's animation, then comes back.");
@@ -209,7 +188,6 @@ internal static class SettingsMenu
 		Bool("Rod back + fling to cast, pull up to hook", Plugin.PhysicalCast);
 		Num("  cast speed needed (m/s)", Plugin.CastSpeed, 0.25f, 0.5f, 6f);
 		Num("  hook / reel pull speed needed (m/s)", Plugin.YankSpeed, 0.25f, 0.5f, 6f);
-		if (Plugin.CharacterHands.Value)
 		{
 			Bool("Grip the reel with your other hand, crank", Plugin.TwoHandedReel, "Needs 'tools float in front' (Hands).");
 			Num("  crank needed (degrees)", Plugin.ReelCrankDegrees, 30f, 30f, 720f, "0");
@@ -554,7 +532,7 @@ internal static class SettingsMenu
 		else if (sticksSince >= 0f && !VRInput.IsPressed(VRControl.MainStickClick) && !VRInput.IsPressed(VRControl.OffStickClick))
 		{
 			sticksSince = -1f;
-			if (!sticksFired && !ItemCalibration.Active && !HandModels.Adjusting)
+			if (!sticksFired && !ItemCalibration.Active)
 			{
 				Toggle();
 			}

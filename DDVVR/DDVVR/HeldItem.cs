@@ -117,7 +117,7 @@ internal static class HeldItem
 	{
 		get
 		{
-			if (VRRig.Ready && (Plugin.WeaponInHand.Value || Plugin.CharacterHands.Value) && Game.FirstPerson)
+			if (VRRig.Ready && Game.FirstPerson)
 			{
 				return Game.Driving;
 			}

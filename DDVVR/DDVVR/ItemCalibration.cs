@@ -3,7 +3,7 @@ using UnityEngine;
 namespace DDVVR;
 
 // Calibration, started from the VR settings menu:
-//  - "Calibrate this item" (VR hand models, holding an item in first person): the other hand's grip grabs the
+//  - "Calibrate this item" (holding an item in first person): the other hand's grip grabs the
 //    item and moves / turns it freely; saved to that item's entry in [Hands] HeldItemOffsets.
 //  - "Calibrate left / right hand" (CharacterHands): the other controller's grip grabs the character's hand on
 //    that controller; saved to that hand / controller pair in [Hands] HandOffsets.

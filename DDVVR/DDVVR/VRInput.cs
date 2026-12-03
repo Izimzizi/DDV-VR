@@ -48,8 +48,6 @@ internal static class VRInput
 
 	public static bool MenuContext;
 
-	private static List<Source> laserSources = new List<Source>();
-
 	public static uint PadButtons;
 
 	public static Vector2 PadLeftStick;
@@ -165,7 +163,6 @@ internal static class VRInput
 				}
 			}
 		}
-		laserSources = Parse(Plugin.LaserButton.Value, "LaserButton");
 		viewToggleCfg = Plugin.ViewToggleButton.Value;
 		viewToggle = Parse(viewToggleCfg, "ViewToggleButton");
 	}
@@ -544,12 +541,12 @@ internal static class VRInput
 		{
 			Plugin.L.LogWarning("SteamPad merge failed: " + exSp.Message);
 		}
-		if (HandModels.Adjusting || HandModels.WaitRelease || ItemCalibration.Active || ItemCalibration.WaitRelease)
+		if (ItemCalibration.Active || ItemCalibration.WaitRelease)
 		{
 			PadButtons = 0u;
 			PadRightStick = Vector2.zero;
 			PadLeftTrigger = (PadRightTrigger = 0f);
-			if (HandModels.Adjusting || ItemCalibration.Active)
+			if (ItemCalibration.Active)
 			{
 				PadLeftStick = Vector2.zero;
 			}
@@ -669,19 +666,6 @@ internal static class VRInput
 		{
 			viewToggleFired = true;
 			return true;
-		}
-		return false;
-	}
-
-	public static bool LaserHeld()
-	{
-		float unscaledTime = Time.unscaledTime;
-		foreach (Source laserSource in laserSources)
-		{
-			if (SourceActive(laserSource, unscaledTime))
-			{
-				return true;
-			}
 		}
 		return false;
 	}
