@@ -120,6 +120,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   Unity's render thread (`[Camera] FastFrameHandover`, on by default), which made busy scenes jump between about 1
   and 11 ms. The tool check, the feet search and the world prompts no longer search the whole scene or the whole
   character every second.
+- The render effects the game switches with its graphics preset (SSAO) stayed as they were when the mod first saw
+  them (off at the title screen), so SSAO never came on and its switch in the VR settings menu did nothing. They now
+  follow the game's preset; the menu switch turns them off.
 - With the flat game camera Off or Lite, the eyes could stay without post-processing (it was read from the flat
   camera once, e.g. on the title screen) and the Post processing switch did nothing. The eyes now follow the
   game's own post-processing setting.

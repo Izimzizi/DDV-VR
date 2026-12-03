@@ -34,6 +34,9 @@ internal static class RenderFix
 
 	private static readonly System.Collections.Generic.Dictionary<IntPtr, bool> WasActive = new System.Collections.Generic.Dictionary<IntPtr, bool>();
 
+	// what ApplyDisabled last set each effect to
+	private static readonly System.Collections.Generic.Dictionary<IntPtr, bool> LastSet = new System.Collections.Generic.Dictionary<IntPtr, bool>();
+
 	private static float nextFx;
 
 	private static readonly System.Collections.Generic.Dictionary<IntPtr, bool> fxOrig = new System.Collections.Generic.Dictionary<IntPtr, bool>();
@@ -77,6 +80,12 @@ internal static class RenderFix
 			{
 				if (!(feature == null) && !feature.WasCollected)
 				{
+					// the game switches some effects itself (SSAO by the graphics preset): when the effect isn't as we
+					// left it, the game changed it, and that is what the game wants now
+					if (LastSet.TryGetValue(feature.Pointer, out var set) && feature.isActive != set)
+					{
+						WasActive[feature.Pointer] = feature.isActive;
+					}
 					if (!WasActive.TryGetValue(feature.Pointer, out var value))
 					{
 						value = true;
@@ -85,8 +94,9 @@ internal static class RenderFix
 					if (feature.isActive != flag)
 					{
 						feature.SetActive(flag);
-						Plugin.L.LogInfo("Render effect '" + feature.name + "' " + (flag ? "on" : "off"));
+						Plugin.L.LogInfo("Render effect '" + feature.name + "' " + (flag ? "on" : "off") + (value ? "" : " (off in the game's preset)"));
 					}
+					LastSet[feature.Pointer] = flag;
 				}
 			}
 			catch
