@@ -77,6 +77,10 @@ internal static class Game
 
 	private static readonly System.Collections.Generic.Dictionary<IntPtr, bool> savedPost = new System.Collections.Generic.Dictionary<IntPtr, bool>();
 
+	private static string lastFlatMode;
+
+	private static bool lastEyePost;
+
 	private static bool menuCamOn;
 
 	private static float nextMenuCam;
@@ -578,6 +582,17 @@ internal static class Game
 			return;
 		}
 		string value = Plugin.FlatCameraMode.Value;
+		if (value != lastFlatMode)
+		{
+			// log the cameras again (post-processing per camera) a few seconds after the flat camera mode changes
+			if (lastFlatMode != null)
+			{
+				diagDone = false;
+				diagAt = -1f;
+				Plugin.L.LogInfo("Flat game camera mode: " + lastFlatMode + " -> " + value);
+			}
+			lastFlatMode = value;
+		}
 		if (value == "Off")
 		{
 			BlankFlatCameras();
@@ -812,10 +827,18 @@ internal static class Game
 			{
 				mainCam.cullingMask = value;
 			}
-			if (savedPost.TryGetValue(mainCam.Pointer, out var value2))
+			// the game's own setting now: the value saved when the camera was first switched off can be from another
+			// graphics preset (e.g. the title screen or Ultra Low, both without post-processing)
+			bool post = savedPost.TryGetValue(mainCam.Pointer, out var value2) && value2;
+			try
 			{
-				universalAdditionalCameraData.renderPostProcessing = value2;
+				post = global::GraphicSettings.EnablePostProcess;
 			}
+			catch
+			{
+			}
+			universalAdditionalCameraData.renderPostProcessing = post;
+			savedPost.Remove(mainCam.Pointer);
 			blanked.Remove(mainCam.Pointer);
 			liteOn = false;
 			Plugin.L.LogInfo("Flat game camera drawing everything again");
@@ -1015,9 +1038,15 @@ internal static class Game
 				}
 			}
 		}
+		bool eyePost = flag && Plugin.PostProcessing.Value;
 		if (full)
 		{
-			Plugin.L.LogInfo("VR eyes follow the game camera settings (mask 0x" + cullingMask.ToString("X8") + ", post-processing " + (flag && Plugin.PostProcessing.Value) + ")");
+			Plugin.L.LogInfo("VR eyes follow the game camera settings (mask 0x" + cullingMask.ToString("X8") + ", post-processing " + eyePost + ")");
 		}
+		else if (eyePost != lastEyePost)
+		{
+			Plugin.L.LogInfo("VR eyes: post-processing " + (eyePost ? "on" : "off") + " (game " + flag + ", VR switch " + Plugin.PostProcessing.Value + ")");
+		}
+		lastEyePost = eyePost;
 	}
 }

@@ -123,6 +123,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - The render effects the game switches with its graphics preset (SSAO) stayed as they were when the mod first saw
   them (off at the title screen), so SSAO never came on and its switch in the VR settings menu did nothing. They now
   follow the game's preset; the menu switch turns them off.
+- Switching the flat game camera back to Full gave it the post-processing setting saved when it was first switched
+  off (often from the title screen or another preset, without post-processing). It now gets the game's current
+  setting.
 - With the flat game camera Off or Lite, the eyes could stay without post-processing (it was read from the flat
   camera once, e.g. on the title screen) and the Post processing switch did nothing. The eyes now follow the
   game's own post-processing setting.
