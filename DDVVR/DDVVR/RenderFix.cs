@@ -15,6 +15,8 @@ internal static class RenderFix
 	{
 		public int Res;
 
+		public int Cascades;
+
 		public bool Sphere;
 
 		public bool Soft;
@@ -290,6 +292,7 @@ internal static class RenderFix
 					value = new ShadowOrig
 					{
 						Res = item.mainLightShadowmapResolution,
+						Cascades = item.shadowCascadeCount,
 						Sphere = item.conservativeEnclosingSphere,
 						Soft = item.supportsSoftShadows
 					};
@@ -301,6 +304,14 @@ internal static class RenderFix
 				if (item.mainLightShadowmapResolution != num)
 				{
 					item.m_MainLightShadowmapResolution = (UnityEngine.Rendering.Universal.ShadowResolution)num;
+				}
+				// [Camera] MaxShadowCascades: fewer shadow layers, each drawn for both eyes (0 = the game's)
+				int maxC = Mathf.RoundToInt(Plugin.MaxShadowCascades.Value);
+				int cascades = (maxC >= 1 && maxC < value.Cascades) ? maxC : value.Cascades;
+				if (item.shadowCascadeCount != cascades)
+				{
+					item.shadowCascadeCount = cascades;
+					Plugin.L.LogInfo("Shadows (" + item.name + "): " + cascades + " cascades (the game's " + value.Cascades + ")");
 				}
 				bool flag = value2 || value.Sphere;
 				if (item.conservativeEnclosingSphere != flag)

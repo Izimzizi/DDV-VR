@@ -249,6 +249,7 @@ internal static class SettingsMenu
 		Bool("No depth-of-field blur", Plugin.NoDepthOfField);
 		Bool("No fog / haze", Plugin.NoFog);
 		Bool("Fast frame hand-over", Plugin.FastFrameHandover, "Doesn't wait for the render thread each frame. Off = as before (for testing).");
+		Num("Shadow layers (0 = game)", Plugin.MaxShadowCascades, 1f, 0f, 4f, "0", "At most this many sun shadow layers; each is drawn for both eyes. Fewer = less work, coarser far shadows.");
 		Bool("Unity frame limiter", Plugin.UnityFrameLimiter, "Off = only the VR runtime paces the frames. Try off if the view judders.");
 		Choice("Flat game camera", Plugin.FlatCameraMode, "The game's own camera, not seen in VR. Off = fastest, Full = slowest.");
 
