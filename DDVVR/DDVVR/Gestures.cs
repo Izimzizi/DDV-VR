@@ -1,5 +1,6 @@
 using System;
-using Mdl.Avatar;
+using Mdl.Characters;
+using Mdl.Navigation;
 using Mdl.Ui;
 using UnityEngine;
 
@@ -10,7 +11,7 @@ namespace DDVVR;
 ///  - look at the back of the off-hand wrist (like checking a watch): WristLook is on while you do;
 ///  - reach over a shoulder and squeeze the grip there: the inventory opens (like the HUD's inventory button);
 ///  - bring a hand to the mouth: logged for now (eating comes with the held-items rework);
-///  - wave a raised hand from side to side, or clap: the matching emote from your emote wheel plays.
+///  - wave a raised hand from side to side at a villager: you start talking to them (like pressing A).
 /// Measured in the head's frame (yaw only), so they work wherever you face. [Gestures] Enabled switches them off.
 /// </summary>
 internal static class Gestures
@@ -29,10 +30,9 @@ internal static class Gestures
 	private static readonly float[] waveLastTurn = new float[2];
 	private static readonly float[] waveTurnX = new float[2];
 	private static readonly Vector3[] prevLocal = new Vector3[2];
-	private static float emoteCooldown;
-	private static float prevHandsDistance = -1f;
+	private static float waveCooldown;
 
-	private static RadialEmoteMenu emoteMenu;
+	private static PlayerNavigation nav;
 
 	public static void Update()
 	{
@@ -65,7 +65,6 @@ internal static class Gestures
 		Mouth(mainLocal, offLocal, now);
 		Wave(0, mainLocal, now);
 		Wave(1, offLocal, now);
-		Clap(mainLocal, offLocal, now);
 		prevLocal[0] = mainLocal;
 		prevLocal[1] = offLocal;
 	}
@@ -148,10 +147,10 @@ internal static class Gestures
 		}
 	}
 
-	// A hand above the shoulders moving left / right: three turns of at least 8 cm within about a second.
+	// A raised hand moving left / right: three turns of at least 8 cm within about a second.
 	private static void Wave(int i, Vector3 local, float now)
 	{
-		if (local.y < -0.35f || now < emoteCooldown)
+		if (local.y < -0.35f || now < waveCooldown)
 		{
 			waveTurns[i] = 0;
 			waveDir[i] = 0;
@@ -171,75 +170,45 @@ internal static class Gestures
 			if (waveTurns[i] >= 3)
 			{
 				waveTurns[i] = 0;
-				PlayEmote("wave");
+				Talk();
 			}
 		}
 		waveDir[i] = dir;
 	}
 
-	// Both hands meet fast in front of the chest.
-	private static void Clap(Vector3 mainLocal, Vector3 offLocal, float now)
-	{
-		float d = (mainLocal - offLocal).magnitude;
-		float speed = prevHandsDistance < 0f ? 0f : (prevHandsDistance - d) / Mathf.Max(Time.unscaledDeltaTime, 0.001f);
-		prevHandsDistance = d;
-		bool inFront = mainLocal.z > 0.1f && offLocal.z > 0.1f && mainLocal.y > -0.7f;
-		inFront &= !ToolReel.Held;
-		// the controllers' centres stay ~15 cm apart when the hands meet
-		if (d < 0.18f && speed > 0.8f && inFront && now >= emoteCooldown)
-		{
-			PlayEmote("clap");
-		}
-	}
+	/// <summary>A wave asks the game to talk to the villager in front of you: its Interact is pressed for a few frames
+	/// (GameControls).</summary>
+	public static bool TalkPulse => Time.frameCount < talkUntilFrame;
 
-	// Plays the emote on your emote wheel whose name contains the word, through the game's own emote wheel.
-	private static void PlayEmote(string word)
+	private static int talkUntilFrame;
+
+	// The same as pressing A at a villager: only when the thing the game would interact with is a villager.
+	private static void Talk()
 	{
-		emoteCooldown = Time.unscaledTime + 3f;
+		waveCooldown = Time.unscaledTime + 2f;
 		if (Game.MenuContext || !Game.Driving)
 		{
 			return;
 		}
 		try
 		{
-			if (emoteMenu == null || emoteMenu.WasCollected)
+			if (nav == null || nav.WasCollected)
 			{
-				emoteMenu = UnityEngine.Object.FindObjectOfType<RadialEmoteMenu>(true);
+				nav = UnityEngine.Object.FindObjectOfType<PlayerNavigation>();
 			}
-			if (emoteMenu == null)
+			GameObject target = nav != null ? nav.CurrentInteractible : null;
+			Character villager = target != null ? target.GetComponentInParent<Character>() : null;
+			if (villager == null)
 			{
-				Plugin.L.LogInfo("Gesture: " + word + " - the emote wheel isn't loaded yet");
+				Plugin.Verbose("Gesture: wave - no villager to talk to in front of you");
 				return;
 			}
-			PlayerAvatar avatar = Game.PlayerT != null ? Game.PlayerT.GetComponentInParent<PlayerAvatar>() : null;
-			var emotes = avatar != null ? avatar.GetSelectedAvatarEmotesData() : null;
-			if (emotes == null)
-			{
-				Plugin.L.LogInfo("Gesture: " + word + " - your emotes aren't loaded");
-				return;
-			}
-			string seen = "";
-			for (int i = 0; i < emotes.Count; i++)
-			{
-				var emote = emotes[i];
-				if (emote == null)
-				{
-					continue;
-				}
-				string name = (emote.Name ?? "") + " / " + (emote.DisplayName ?? "");
-				seen += (seen.Length > 0 ? ", " : "") + name;
-				if (name.IndexOf(word, StringComparison.OrdinalIgnoreCase) >= 0)
-				{
-					emoteMenu.PlayEmote(emote);
-					Plugin.L.LogInfo("Gesture: " + word + " -> emote " + name);
-					return;
-				}
-			}
-			Plugin.L.LogInfo("Gesture: " + word + " - no emote with that name on your emote wheel (" + seen + ")");
+			talkUntilFrame = Time.frameCount + 3;
+			Plugin.L.LogInfo("Gesture: wave -> talk to " + villager.name);
 		}
 		catch (Exception ex)
 		{
-			Plugin.L.LogWarning("Gesture: " + word + " emote failed: " + ex.Message);
+			Plugin.L.LogWarning("Gesture: wave failed: " + ex.Message);
 		}
 	}
 }

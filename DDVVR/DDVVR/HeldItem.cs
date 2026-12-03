@@ -1573,11 +1573,17 @@ internal static class HeldItem
 		{
 			if (grabState == GrabState.Float || !grabRel.ContainsKey(t.Pointer))
 			{
+				Vector3 p = inv * (t.position - hand.position);
+				Quaternion r = inv * t.rotation;
+				if (grabState == GrabState.Float)
+				{
+					FloatPlace(t, ref p, ref r);
+				}
 				grabRel[t.Pointer] = new GrabRel
 				{
 					T = t,
-					P = inv * (t.position - hand.position),
-					R = inv * t.rotation
+					P = p,
+					R = r
 				};
 			}
 		}
@@ -1610,6 +1616,36 @@ internal static class HeldItem
 		}
 		TryGrab(rig, left: true, hp, hr);
 		TryGrab(rig, left: false, hp, hr);
+	}
+
+	// A carried tool (the fishing rod) that hasn't settled in the character's hand yet is still moved by the game's
+	// take-out animation, which holds it at the character's side: floating, it would hang off to one side or
+	// inside you. Until it settles it floats with its grip on the float spot, in the pose it settled in last time
+	// it was picked (when known). Once settled, that pose is remembered for the next time.
+	private static readonly Dictionary<string, (Vector3 P, Quaternion R)> settledGrip = new Dictionary<string, (Vector3, Quaternion)>();
+
+	private static void FloatPlace(Transform t, ref Vector3 p, ref Quaternion r)
+	{
+		int k = looseG.IndexOf(t);
+		if (k < 0 || k >= looseT.Count)
+		{
+			return;
+		}
+		Transform root = looseT[k];
+		if (root != null && locks.TryGetValue(root.Pointer, out ToolLock l) && l.Locked)
+		{
+			settledGrip[grabKey] = (p, r);
+			return;
+		}
+		if (settledGrip.TryGetValue(grabKey, out var s))
+		{
+			p = s.P;
+			r = s.R;
+		}
+		else
+		{
+			p = Vector3.zero;
+		}
 	}
 
 	// bumped on every new float / grab (ToolSwing finds the tool head again)

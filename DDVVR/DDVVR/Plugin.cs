@@ -385,7 +385,7 @@ public class Plugin : BasePlugin
 		PerfLog = Config.Bind("Diagnostics", "PerfLog", defaultValue: false, "Every 10 s, logs the frame rate and how long each part of the mod and the OpenXR frame calls take (for finding slowdowns).");
 		ToolDiag = Config.Bind("Diagnostics", "ToolDiag", defaultValue: false, "Logs tool use, fishing steps and where the fishing rod sits, and records controller motion around them to BepInEx\\ddvvr_tooldiag.csv (for developing physical tool use).");
 		Haptics = Config.Bind("General", "Haptics", defaultValue: true, "Controller vibration.");
-		GesturesOn = Config.Bind("Gestures", "Enabled", defaultValue: true, "Body gestures: reach over a shoulder and grip = inventory, wave a raised hand or clap = the wave / clap emote from your emote wheel, look at your left wrist = hand HUD.");
+		GesturesOn = Config.Bind("Gestures", "Enabled", defaultValue: true, "Body gestures: reach over a shoulder and grip = inventory, wave a raised hand at a villager = talk to them (like A), look at your left wrist = hand HUD.");
 		WristHud = Config.Bind("Gestures", "WristHud", defaultValue: true, "The hand HUD by the left hand (energy, quest) shows only while you look at your left wrist.");
 		ViewMode = Config.Bind("View", "ViewMode", "Normal", new ConfigDescription("Normal = you look down on the game from where its own camera is (like the flat game, but in 3D). FirstPerson = you are the character (view at its head, aim with your hand). ViewToggleButton switches.", new AcceptableValueList<string>("Normal", "FirstPerson")));
 		ViewToggleHold = Config.Bind("View", "ViewToggleHold", 1.7f, "How long (seconds) the view-toggle combo must be held.");

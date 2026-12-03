@@ -529,7 +529,7 @@ internal static class GameControls
 
 		// the mod's own ways to act
 		Set(Layouts.El.ToolUse, !menu && (ToolSwing.InjectX || ToolCast.HoldX));
-		Set(Layouts.El.PointerUse, Pointer.InjectA);
+		Set(Layouts.El.PointerUse, Pointer.InjectA || Gestures.TalkPulse);
 	}
 
 	// Quest / Index X and Y: a short press is the button itself (sent when let go), a long press is View / Menu

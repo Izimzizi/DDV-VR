@@ -31,8 +31,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - Quest / Index controllers get the grip-free layout too: actions that need a d-pad or bumpers move to buttons
   these controllers have, per context (see `FRAME_LAYOUT.md`); hold Y = Menu (or the Quest's own Menu button),
   hold X = View.
-- **Gestures** (`[Gestures] Enabled`): reach over a shoulder and grip = inventory; wave or clap = the wave / clap
-  emote from your emote wheel; look at your left wrist = the hand HUD shows (`[Gestures] WristHud`).
+- **Gestures** (`[Gestures] Enabled`): reach over a shoulder and grip = inventory; wave a raised hand at a villager =
+  start talking to them (like A); look at your left wrist = the hand HUD shows (`[Gestures] WristHud`).
 - Haptic cues: a tap when an interaction of your character goes through (pick up, harvest, open, talk), three
   pulses when a fish bites.
 - **Own OpenXR bridge:** the mod talks to the headset through its own managed code and the official Khronos

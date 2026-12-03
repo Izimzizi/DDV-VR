@@ -40,8 +40,8 @@ A or the trigger selects, B closes.
   hold X = View; in walking mode B = use tool and X = the B actions (cancel, dismount). Where the stick already
   does it (menu navigation, precision pan) the d-pad is simply left out.
 
-**Gestures** (`[Gestures]`): reach over a shoulder and squeeze the grip = inventory; wave a raised hand or clap =
-the wave / clap emote from your emote wheel; look at your left wrist = the hand HUD shows.
+**Gestures** (`[Gestures]`): reach over a shoulder and squeeze the grip = inventory; wave a raised hand at a
+villager = start talking to them (like A); look at your left wrist = the hand HUD shows.
 
 ## Phase 2: proposed
 
