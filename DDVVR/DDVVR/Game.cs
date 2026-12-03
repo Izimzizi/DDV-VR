@@ -560,11 +560,8 @@ internal static class Game
 		string value = Plugin.FlatCameraMode.Value;
 		if (value != lastFlatMode)
 		{
-			// log the cameras again (post-processing per camera) a few seconds after the flat camera mode changes
 			if (lastFlatMode != null)
 			{
-				diagDone = false;
-				diagAt = -1f;
 				Plugin.L.LogInfo("Flat game camera mode: " + lastFlatMode + " -> " + value);
 			}
 			lastFlatMode = value;
