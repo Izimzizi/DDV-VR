@@ -254,7 +254,6 @@ internal static class SettingsMenu
 
 		Page(SecEyes);
 		Bool("Match shadows in both eyes", Plugin.MatchEyeShadows);
-		Bool("Right eye reuses the shadow map", Plugin.ShareEyeShadowMap);
 		Num("Detail distance (x game)", Plugin.DetailDistance, 0.25f, 1f, 6f, "0.##", "Models keep their detailed version further away, so they don't switch differently in each eye nearby.");
 		Bool("Match grass / sky / fog in both eyes", Plugin.MatchEyeEffects);
 		Num("  grass distance (x game)", Plugin.GrassDistance, 0.25f, 0.5f, 4f);

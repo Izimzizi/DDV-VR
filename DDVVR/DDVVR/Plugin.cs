@@ -222,8 +222,6 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> MatchEyeShadows;
 
-	internal static ConfigEntry<bool> ShareEyeShadowMap;
-
 	internal static ConfigEntry<bool> MatchEyeEffects;
 
 	internal static ConfigEntry<float> GrassDistance;
@@ -456,7 +454,6 @@ public class Plugin : BasePlugin
 		ToolCloudScale = Config.Bind("UI", "ToolCloudScale2", 0.6f, "Size of the purple tool cloud inside the tool wheel.");
 		SwapXBFirstPerson = Config.Bind("Controls", "SwapXBFirstPerson", defaultValue: true, "First person: X and B swap places (B = use tool, X = the B actions). Menus are not affected.");
 		MatchEyeShadows = Config.Bind("Camera", "MatchEyeShadows", defaultValue: true, "Shadows the same in both eyes: the right eye uses the left eye's shadow maps each frame (also a sharper shadow map and steadier fitting).");
-		ShareEyeShadowMap = Config.Bind("Camera", "ShareEyeShadowMap", defaultValue: true, "With MatchEyeShadows: the right eye keeps the far shadow cascades the left eye just drew instead of drawing them again (less work per frame on presets with more than one cascade).");
 		MatchEyeEffects = Config.Bind("Camera", "MatchEyeEffects", defaultValue: true, "The game's grass, sky, fog and water light patterns look the same in both eyes: both eyes cull with one view and share one grass mask, and the sky / fog / caustics shaders get each eye's off-centre view right.");
 		GrassDistance = Config.Bind("Camera", "GrassDistance", 1.5f, "How far the game's grass is drawn, times the game's own distance: further pushes the grass popping in / out at its edge away from you.");
 		SkyNoise = Config.Bind("Camera", "SkyNoise", defaultValue: true, "The weather pass's noise on the sky / fog (off: a smooth sky / fog, in case its patches look different in each eye).");
