@@ -72,6 +72,20 @@ internal class VRRig
 
 	private bool recenterRequested = true;
 
+	// The last re-centre: which way you faced (yaw in the room) and where your head was. Every frame the rig is
+	// placed from these, the view's scale and your eye height, so zooming keeps the same spot under you.
+	private float recYaw;
+	private Vector3 recHead;
+	private bool recenterHeight = true;
+
+	/// <summary>Your eye height in the room (tracking space) that the view's eye level / table is measured from. Set by
+	/// a full re-centre (hold both stick clicks, the settings menu) or "Set eye height here"; automatic re-centres
+	/// (view changes, cutscenes) keep it, so ducking at that moment doesn't stick.</summary>
+	private float eyeY;
+
+	/// <summary>Game metres per real metre right now (1 = life size; the diorama is much bigger).</summary>
+	public static float S => I != null && I.Holder != null ? I.Holder.localScale.x : 1f;
+
 	private int lastPoseFrame = -1;
 
 	private float snapCooldown;
@@ -329,6 +343,7 @@ internal class VRRig
 		RightAim.SetParent(RightHand, worldPositionStays: false);
 		RightAim.localRotation = Quaternion.Euler(euler);
 		ControllerMarkers.Create(LeftAim, RightAim);
+		TurnVignette.Create(Head);
 		if (Plugin.MoveAudioListenerToHead.Value)
 		{
 			headListener = Head.gameObject.AddComponent<AudioListener>();
@@ -628,11 +643,6 @@ internal class VRRig
 		Quaternion localRotation = Quaternion.Euler(Plugin.Vec(Plugin.AimRotationOffset.Value));
 		LeftAim.localRotation = localRotation;
 		RightAim.localRotation = localRotation;
-		float num = Mathf.Clamp(Plugin.WorldScale.Value, 0.2f, 5f);
-		if (Mathf.Abs(Holder.localScale.x - num) > 0.0001f)
-		{
-			Holder.localScale = new Vector3(num, num, num);
-		}
 		{ long t0 = PerfDiag.Now; Game.Tick(); PerfDiag.Add(PerfDiag.GameTick, t0); }
 		{ long t0 = PerfDiag.Now; GameControls.Tick(); PerfDiag.Add(PerfDiag.RewiredBridge, t0); }
 		if (Ready)
@@ -641,6 +651,8 @@ internal class VRRig
 		}
 		{ long t0 = PerfDiag.Now; UIPanel.Tick(); PerfDiag.Add(PerfDiag.UIPanelTick, t0); }
 		HandleTurning();
+		Diorama.Tick(this);
+		TurnVignette.Update();
 		// both stick clicks: SettingsMenu (click = menu, hold = re-centre)
 		EnsureEyes();
 		if (headListener != null && Ready && Time.unscaledTime > nextListenerScan)
@@ -688,9 +700,26 @@ internal class VRRig
 		}
 	}
 
-	public void RequestRecenter()
+	/// <summary>Re-centre the view on where you face. full: also takes your eye height from now and puts the diorama
+	/// back to the character at the starting size (what the player asks for); otherwise the height is kept.</summary>
+	public void RequestRecenter(bool full = false)
 	{
 		recenterRequested = true;
+		recenterHeight |= full;
+		if (full)
+		{
+			Diorama.Reset();
+		}
+	}
+
+	/// <summary>Takes your eye height from where your head is now (settings menu).</summary>
+	public void SetEyeHeightHere()
+	{
+		if (TrackingValid)
+		{
+			eyeY = Head.localPosition.y;
+			Plugin.L.LogInfo("Eye height set (" + eyeY.ToString("F2") + " m from where tracking started)");
+		}
 	}
 
 	private void HandleTurning()
@@ -712,11 +741,13 @@ internal class VRRig
 				float num = Mathf.Sign(x) * Plugin.SnapTurnAngle.Value;
 				RootYaw += num;
 				snapCooldown = 10f;
+				TurnVignette.Snap();
 			}
 		}
 		else if (Mathf.Abs(x) > 0.1f)
 		{
 			RootYaw += x * Plugin.SmoothTurnSpeed.Value * Time.unscaledDeltaTime;
+			TurnVignette.Turning();
 		}
 	}
 
@@ -871,21 +902,43 @@ internal class VRRig
 		if (recenterRequested && TrackingValid)
 		{
 			recenterRequested = false;
-			Vector3 localPosition = Head.localPosition;
-			float y = Head.localRotation.eulerAngles.y;
-			Quaternion quaternion = Quaternion.Euler(0f, 0f - y, 0f);
-			float x = Holder.localScale.x;
-			Holder.localRotation = quaternion;
-			Holder.localPosition = -(quaternion * localPosition) * x;
-			Plugin.L.LogInfo("Recentered (yaw " + y.ToString("F1") + ")");
+			recHead = Head.localPosition;
+			recYaw = Head.localRotation.eulerAngles.y;
+			if (recenterHeight)
+			{
+				recenterHeight = false;
+				eyeY = recHead.y;
+			}
+			Plugin.L.LogInfo("Recentered (yaw " + recYaw.ToString("F1") + ")");
 		}
-		float num = Mathf.Clamp(Plugin.NearClip.Value, 0.005f, 1f);
+		PlaceHolder();
+		float num = Mathf.Clamp(Plugin.NearClip.Value, 0.005f, 1f) * S;
 		if (LeftEye.nearClipPlane != num)
 		{
 			LeftEye.nearClipPlane = num;
 			RightEye.nearClipPlane = num;
 		}
 		ApplyProjection();
+	}
+
+	// The point of the room that lands on the anchor: your head (at the eye height) in first person and when
+	// watching from the game's camera; in the diorama the table in front of you, below your eyes.
+	private void PlaceHolder()
+	{
+		float s = Game.AnchorScale;
+		if (Mathf.Abs(Holder.localScale.x - s) > 0.0001f)
+		{
+			Holder.localScale = new Vector3(s, s, s);
+		}
+		Quaternion q = Quaternion.Euler(0f, -recYaw, 0f);
+		Vector3 t = new Vector3(recHead.x, eyeY, recHead.z);
+		if (Game.DioramaView)
+		{
+			t += Quaternion.Euler(0f, recYaw, 0f) * Vector3.forward * Plugin.DioramaTableDistance.Value;
+			t.y -= Plugin.DioramaTableHeight.Value;
+		}
+		Holder.localRotation = q;
+		Holder.localPosition = -(q * t) * s;
 	}
 
 	private static Vector3 ToPos(float[] p)

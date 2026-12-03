@@ -572,10 +572,12 @@ internal static class HandHud
 			return;
 		}
 		Layout();
-		float value = Plugin.HandHudScale.Value;
+		// sizes and offsets are real metres: times the view's scale (the diorama is much bigger than life)
+		float sc = VRRig.S;
+		float value = Plugin.HandHudScale.Value * sc;
 		Vector3 position = i.Head.position;
 		Transform offAim = i.OffAim;
-		Vector3 vector = Plugin.Vec(Plugin.HandHudLeftOffset.Value);
+		Vector3 vector = Plugin.Vec(Plugin.HandHudLeftOffset.Value) * sc;
 		Vector3 pos = offAim.position + offAim.rotation * new Vector3(vector.x, 0f, vector.z) + Vector3.up * vector.y;
 		Face(left.transform, pos, position, value);
 		if (!Plugin.HandWheels.Value)
@@ -583,10 +585,10 @@ internal static class HandHud
 			return;
 		}
 		_ = Plugin.HandWheelScale.Value;
-		Vector3 vector2 = Plugin.Vec(Plugin.HandWheelOffset.Value);
+		Vector3 vector2 = Plugin.Vec(Plugin.HandWheelOffset.Value) * sc;
 		Transform mainAim = i.MainAim;
-		toolScreen.Place(mainAim.position + Vector3.up * vector2.y + head2(i, mainAim.position) * vector2.z, position, Plugin.HandWheelSize.Value);
-		emoteScreen.Place(offAim.position + Vector3.up * vector2.y + head2(i, offAim.position) * vector2.z, position, Plugin.HandWheelSize.Value);
+		toolScreen.Place(mainAim.position + Vector3.up * vector2.y + head2(i, mainAim.position) * vector2.z, position, Plugin.HandWheelSize.Value * sc);
+		emoteScreen.Place(offAim.position + Vector3.up * vector2.y + head2(i, offAim.position) * vector2.z, position, Plugin.HandWheelSize.Value * sc);
 		for (int num = hiddenHints.Count - 1; num >= 0; num--)
 		{
 			Graphic graphic = hiddenHints[num];
@@ -599,7 +601,7 @@ internal static class HandHud
 				graphic.enabled = false;
 			}
 		}
-		Vector3 vector3 = Plugin.Vec(Plugin.HandHudRightOffset.Value);
+		Vector3 vector3 = Plugin.Vec(Plugin.HandHudRightOffset.Value) * sc;
 		Face(toolButton.transform, mainAim.position + mainAim.rotation * new Vector3(vector3.x, 0f, vector3.z) + Vector3.up * vector3.y, position, value * Plugin.HandHudRightScale.Value);
 		float num2 = 0f;
 		foreach (RectTransform item in row)

@@ -906,7 +906,9 @@ internal static class UIPanel
 			return;
 		}
 		string text = (SettingsMenu.Open ? "Lazy" : Plugin.UIFollowMode.Value);
-		float value = Plugin.UIWidth.Value;
+		// distances and sizes are real metres: times the view's scale (the diorama is much bigger than life)
+		float sc = VRRig.S;
+		float value = Plugin.UIWidth.Value * sc;
 		float y = head.eulerAngles.y;
 		if (!placed)
 		{
@@ -916,14 +918,14 @@ internal static class UIPanel
 		switch (text)
 		{
 		case "Head":
-			panel.SetPositionAndRotation(head.position + head.forward * Plugin.UIDistance.Value + head.up * Plugin.UIHeightOffset.Value, Quaternion.LookRotation(head.forward, head.up));
+			panel.SetPositionAndRotation(head.position + (head.forward * Plugin.UIDistance.Value + head.up * Plugin.UIHeightOffset.Value) * sc, Quaternion.LookRotation(head.forward, head.up));
 			curYaw = (targetYaw = y);
 			break;
 		case "GunHand":
 		case "OffHand":
 		{
 			Transform transform = ((text == "GunHand") ? i.MainAim : i.OffAim);
-			Vector3 vector = Plugin.Vec(Plugin.UIHandOffset.Value);
+			Vector3 vector = Plugin.Vec(Plugin.UIHandOffset.Value) * sc;
 			Vector3 vector2 = transform.position + head.right * vector.x + Vector3.up * vector.y + transform.forward * vector.z;
 			Vector3 forward = vector2 - head.position;
 			if (forward.sqrMagnitude < 0.0001f)
@@ -931,7 +933,7 @@ internal static class UIPanel
 				forward = head.forward;
 			}
 			panel.SetPositionAndRotation(vector2, Quaternion.LookRotation(forward, Vector3.up));
-			value = Plugin.UIHandWidth.Value;
+			value = Plugin.UIHandWidth.Value * sc;
 			curYaw = (targetYaw = y);
 			break;
 		}
@@ -943,7 +945,7 @@ internal static class UIPanel
 			}
 			curYaw = Mathf.LerpAngle(curYaw, targetYaw, 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime));
 			Quaternion quaternion = Quaternion.Euler(0f, curYaw, 0f);
-			panel.SetPositionAndRotation(head.position + quaternion * Vector3.forward * Plugin.UIDistance.Value + Vector3.up * Plugin.UIHeightOffset.Value, quaternion);
+			panel.SetPositionAndRotation(head.position + (quaternion * Vector3.forward * Plugin.UIDistance.Value + Vector3.up * Plugin.UIHeightOffset.Value) * sc, quaternion);
 			break;
 		}
 		}

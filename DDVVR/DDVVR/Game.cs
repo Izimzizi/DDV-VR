@@ -39,6 +39,13 @@ internal static class Game
 
 	public static bool FirstPerson;
 
+	/// <summary>The diorama view is shown (ViewMode Diorama, in the world, not a cutscene / build mode / a scene the
+	/// game shows with its own camera).</summary>
+	public static bool DioramaView;
+
+	/// <summary>Game metres per real metre for the current view (VRRig scales the rig by it).</summary>
+	public static float AnchorScale = 1f;
+
 	public static Quaternion AimRot = Quaternion.identity;
 
 	public static Vector3 AimPos;
@@ -171,12 +178,6 @@ internal static class Game
 		VRRig i = VRRig.I;
 		Driving = ((VRRig.Ready && i != null && i.TrackingValid) & flag2 & flag3) && !flag8;
 		HasGameYaw = haveCamPos;
-		if (VRRig.Ready && !ItemCalibration.Active && !ItemCalibration.WaitRelease && GameControls.ViewTogglePressed())
-		{
-			Plugin.ViewMode.Value = ((Plugin.ViewMode.Value == "FirstPerson") ? "Normal" : "FirstPerson");
-			Controls.Haptic(Hand.Main, 0.4f, 0.05f);
-			Plugin.L.LogInfo("View: " + Plugin.ViewMode.Value);
-		}
 		long tcs = PerfDiag.Now;
 		InCutscene = CutsceneOn();
 		PerfDiag.Named("tick: CutsceneOn", tcs);
@@ -195,6 +196,7 @@ internal static class Game
 		// something with that camera, so the view goes to it as before.
 		bool flag11 = !flag8 || (Plugin.MenusInFirstPerson.Value && InWorld && (!flag3 || flag6));
 		FirstPerson = (Plugin.ViewMode.Value == "FirstPerson" && PlayerT != null) & flag2 && flag11 && !InCutscene && !MenuTheater.Active;
+		DioramaView = Plugin.ViewMode.Value != "FirstPerson" && PlayerT != null && flag2 && flag11 && InWorld && !InCutscene && !MenuTheater.Active && !BuildMode;
 		if (flag8 != lastMenu)
 		{
 			lastMenu = flag8;
@@ -624,6 +626,7 @@ internal static class Game
 	public static void GetAnchor(VRRig rig, out Vector3 pos, out float yaw, out bool followYaw, out float pitch)
 	{
 		pitch = 0f;
+		AnchorScale = 1f;
 		if (MenuTheater.Active)
 		{
 			followYaw = true;
@@ -637,15 +640,21 @@ internal static class Game
 			followYaw = true;
 			yaw = camYaw;
 			pitch = Mathf.Clamp(camPitch * Mathf.Clamp(Plugin.BuildModeTilt.Value, 0f, 1.5f), -89f, 89f);
-			pos = camPos + Vector3.up * Plugin.NormalViewHeightOffset.Value;
+			pos = camPos;
 			return;
 		}
-		if (!FirstPerson && haveCamPos && !MenuContext)
+		if (DioramaView)
 		{
-			pitch = Mathf.Clamp(Plugin.NormalViewPitch.Value, -80f, 80f);
+			// the table: the character in the middle, turned and zoomed by the player (Diorama)
+			followYaw = false;
+			yaw = rig.RootYaw;
+			AnchorScale = Diorama.Scale;
+			pos = Smooth(Diorama.Pivot);
+			return;
 		}
 		if (FirstPerson && PlayerT != null)
 		{
+			AnchorScale = Mathf.Clamp(Plugin.WorldScale.Value, 0.2f, 5f);
 			followYaw = false;
 			yaw = rig.RootYaw;
 			Vector3 p;
@@ -673,14 +682,8 @@ internal static class Game
 			pos = rig.Root.position;
 			return;
 		}
-		Vector3 p2 = camPos;
-		if (PlayerT != null && !InCutscene)
-		{
-			float num2 = Mathf.Clamp(Plugin.NormalViewZoom.Value, 0.2f, 2f);
-			p2 = PlayerT.position + (camPos - PlayerT.position) * num2;
-		}
-		p2 += Vector3.up * Plugin.NormalViewHeightOffset.Value;
-		pos = Smooth(p2);
+		// cutscenes and scenes the game shows with its own camera: from where that camera is, life size
+		pos = Smooth(camPos);
 	}
 
 	private static Vector3 Smooth(Vector3 p)

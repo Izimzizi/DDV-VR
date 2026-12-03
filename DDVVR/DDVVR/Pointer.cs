@@ -63,7 +63,7 @@ internal static class Pointer
 
 	private static void Toggle()
 	{
-		bool flag = Usable && Controls.Held(Hand.Main, Btn.Grip) && Controls.Held(Hand.Main, Btn.Primary) && !GameControls.ViewToggleHeld;
+		bool flag = Usable && Controls.Held(Hand.Main, Btn.Grip) && Controls.Held(Hand.Main, Btn.Primary);
 		if (flag && !prevCombo)
 		{
 			On = !On;
@@ -142,11 +142,13 @@ internal static class Pointer
 		Vector3 position = mainAim.position;
 		Vector3 forward = mainAim.forward;
 		PlayerTaskCollider playerTaskCollider = null;
-		Vector3 vector = position + forward * 15f;
+		// lengths are real metres times the view's scale (the diorama is much bigger than life)
+		float sc = VRRig.S;
+		Vector3 vector = position + forward * 15f * sc;
 		bool ground = false;
 		try
 		{
-			Il2CppStructArray<RaycastHit> il2CppStructArray = Physics.RaycastAll(position, forward, 40f, -545, QueryTriggerInteraction.Collide);
+			Il2CppStructArray<RaycastHit> il2CppStructArray = Physics.RaycastAll(position, forward, 40f * sc, -545, QueryTriggerInteraction.Collide);
 			RaycastHit[] array = new RaycastHit[il2CppStructArray.Length];
 			for (int j = 0; j < il2CppStructArray.Length; j++)
 			{
@@ -207,7 +209,7 @@ internal static class Pointer
 			dot.SetActive(value: true);
 		}
 		dot.transform.position = vector;
-		float num3 = 0.03f + 0.004f * Vector3.Distance(position, vector);
+		float num3 = 0.03f * sc + 0.004f * Vector3.Distance(position, vector);
 		dot.transform.localScale = new Vector3(num3, num3, num3);
 		int num4;
 		if (Controls.Held(Hand.Main, Btn.Primary))

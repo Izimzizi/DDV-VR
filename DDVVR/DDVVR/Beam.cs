@@ -46,6 +46,6 @@ internal class Beam
 		}
 		Show(on: true);
 		go.transform.SetPositionAndRotation((a + b) * 0.5f, Quaternion.LookRotation(vector / magnitude));
-		go.transform.localScale = new Vector3(width, width, magnitude);
+		go.transform.localScale = new Vector3(width * VRRig.S, width * VRRig.S, magnitude);
 	}
 }

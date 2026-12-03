@@ -49,7 +49,7 @@ internal static class Gestures
 		}
 		Vector3 mainLocal = toLocal * (main.position - head.position);
 		Vector3 offLocal = toLocal * (off.position - head.position);
-		float scale = Mathf.Max(0.5f, Plugin.WorldScale.Value);
+		float scale = Mathf.Max(0.05f, VRRig.S);
 		mainLocal /= scale;
 		offLocal /= scale;
 
@@ -69,7 +69,7 @@ internal static class Gestures
 		Vector3 back = Plugin.LeftHanded.Value ? off.right : -off.right;
 		bool facing = Vector3.Dot(back, toHead) > 0.7f;
 		bool lookedAt = Vector3.Dot(head.forward, -toHead) > 0.8f;
-		bool near = (head.position - off.position).magnitude < 0.6f * Plugin.WorldScale.Value;
+		bool near = (head.position - off.position).magnitude < 0.6f * VRRig.S;
 		if (facing && lookedAt && near)
 		{
 			if (wristSince < 0f)

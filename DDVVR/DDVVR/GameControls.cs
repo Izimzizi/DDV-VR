@@ -56,12 +56,7 @@ internal static class GameControls
 	private static int stepX, stepY;
 	private static float stepNextX, stepNextY;
 	private static int tabDir;
-	private static float viewToggleSince = -1f;
-	private static bool viewToggleFired;
 	private static int logs;
-
-	/// <summary>Main grip + main stick click are held for the Normal / first person switch.</summary>
-	public static bool ViewToggleHeld => viewToggleSince >= 0f;
 
 	/// <summary>Something on our controller went down this frame.</summary>
 	public static bool AnyButtonDown { get { Compute(); return anyDown; } }
@@ -431,7 +426,6 @@ internal static class GameControls
 			return;
 		}
 		float now = Time.unscaledTime;
-		UpdateViewToggle(now);
 		bool calibrating = ItemCalibration.Active || ItemCalibration.WaitRelease;
 		if (SettingsMenu.Open || SettingsMenu.WaitRelease || ItemCalibration.Active)
 		{
@@ -447,12 +441,16 @@ internal static class GameControls
 		{
 			move = new Vector2(Step(move.x, ref stepX, ref stepNextX, now), Step(move.y, ref stepY, ref stepNextY, now));
 		}
-		else if (!menu && Game.FirstPerson && !HandHud.WheelOpen)
+		else if (!menu && (Game.FirstPerson || Game.DioramaView) && !HandHud.WheelOpen)
 		{
 			move = TowardsView(move);
 		}
 		Vector2 right = Vector2.zero;
-		if (menu || Game.BuildMode || !Game.FirstPerson || Plugin.RightStickInGameplay.Value)
+		if (!menu && Game.DioramaView)
+		{
+			// the diorama uses the right stick itself (turn / zoom the table)
+		}
+		else if (menu || Game.BuildMode || !Game.FirstPerson || Plugin.RightStickInGameplay.Value)
 		{
 			right = look;
 		}
@@ -597,33 +595,5 @@ internal static class GameControls
 		float c = Mathf.Cos(a);
 		float s = Mathf.Sin(a);
 		return new Vector2(stick.x * c + stick.y * s, stick.y * c - stick.x * s);
-	}
-
-	private static void UpdateViewToggle(float now)
-	{
-		if (Controls.Held(Hand.Main, Btn.Grip) && Controls.Held(Hand.Main, Btn.StickClick) && !Controls.Held(Hand.Off, Btn.StickClick))
-		{
-			if (viewToggleSince < 0f)
-			{
-				viewToggleSince = now;
-				viewToggleFired = false;
-			}
-		}
-		else
-		{
-			viewToggleSince = -1f;
-		}
-	}
-
-	/// <summary>True once when main grip + main stick click have been held for [View] ViewToggleHold seconds.</summary>
-	public static bool ViewTogglePressed()
-	{
-		Compute();
-		if (viewToggleSince >= 0f && !viewToggleFired && Time.unscaledTime - viewToggleSince >= Plugin.ViewToggleHold.Value)
-		{
-			viewToggleFired = true;
-			return true;
-		}
-		return false;
 	}
 }

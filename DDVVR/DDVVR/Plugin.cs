@@ -79,11 +79,13 @@ public class Plugin : BasePlugin
 	internal static ConfigEntry<string> ViewMode;
 
 
-	internal static ConfigEntry<float> NormalViewZoom;
+	internal static ConfigEntry<float> DioramaScale;
 
-	internal static ConfigEntry<float> NormalViewHeightOffset;
+	internal static ConfigEntry<float> DioramaTableHeight;
 
-	internal static ConfigEntry<float> NormalViewPitch;
+	internal static ConfigEntry<float> DioramaTableDistance;
+
+	internal static ConfigEntry<float> TurnVignette;
 
 	internal static ConfigEntry<float> EyeHeight;
 
@@ -260,8 +262,6 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<float> HandWheelSize;
 
-	internal static ConfigEntry<float> ViewToggleHold;
-
 	internal static ConfigEntry<float> ToolCloudScale;
 
 	internal static ConfigEntry<string> HeldItemOffsets;
@@ -341,7 +341,7 @@ public class Plugin : BasePlugin
 		L.LogInfo("Disney Dreamlight Valley VR " + Version + " (DDV-VR fork) loaded (Unity " + Application.unityVersion + ", " + SystemInfo.graphicsDeviceType.ToString() + ")");
 		try
 		{
-			L.LogInfo("Settings: View " + ViewMode.Value + ", Zoom " + NormalViewZoom.Value + ", AimWithHand " + AimWithHand.Value);
+			L.LogInfo("Settings: View " + ViewMode.Value + ", diorama 1:" + DioramaScale.Value + ", AimWithHand " + AimWithHand.Value);
 		}
 		catch
 		{
@@ -387,11 +387,11 @@ public class Plugin : BasePlugin
 		Haptics = Config.Bind("General", "Haptics", defaultValue: true, "Controller vibration.");
 		GesturesOn = Config.Bind("Gestures", "Enabled", defaultValue: true, "Body gestures: reach over a shoulder and grip = inventory, wave a raised hand at a villager = talk to them (like A), look at your left wrist = hand HUD.");
 		WristHud = Config.Bind("Gestures", "WristHud", defaultValue: true, "The hand HUD by the left hand (energy, quest) shows only while you look at your left wrist.");
-		ViewMode = Config.Bind("View", "ViewMode", "Normal", new ConfigDescription("Normal = you look down on the game from where its own camera is (like the flat game, but in 3D). FirstPerson = you are the character (view at its head, aim with your hand). ViewToggleButton switches.", new AcceptableValueList<string>("Normal", "FirstPerson")));
-		ViewToggleHold = Config.Bind("View", "ViewToggleHold", 1.7f, "How long (seconds) the view-toggle combo must be held.");
-		NormalViewZoom = Config.Bind("View", "NormalViewZoom", 1f, "Normal view: 1 = exactly where the game's camera is, smaller = closer to the player (along the same line), e.g. 0.4.");
-		NormalViewHeightOffset = Config.Bind("View", "NormalViewHeightOffset", 0f, "Normal view: metres up (+) or down (-).");
-		NormalViewPitch = Config.Bind("View", "NormalViewPitch", 0f, "Normal view: tilts the whole world towards you (degrees) so you don't have to look so far down. 0 = off (natural), e.g. 25.");
+		ViewMode = Config.Bind("View", "ViewMode", "Diorama", new ConfigDescription("Diorama = the valley as a model on a table in front of you, your character in the middle (grips drag / zoom / turn it). FirstPerson = you are the character (view at its head, aim with your hand). Switch in the mod's settings menu.", new AcceptableValueList<string>("Diorama", "FirstPerson")));
+		DioramaScale = Config.Bind("Diorama", "Scale", 20f, "Diorama view: game metres per real metre at the start (bigger = a smaller model). Both grips or the right stick zoom it while playing.");
+		DioramaTableHeight = Config.Bind("Diorama", "TableHeight", 0.5f, "Diorama view: how far below your eyes the ground under the character is (metres).");
+		DioramaTableDistance = Config.Bind("Diorama", "TableDistance", 0.45f, "Diorama view: how far in front of you the character stands (metres).");
+		TurnVignette = Config.Bind("Comfort", "TurnVignette", 0.85f, "First person: how dark the edges of the view get while you turn with the stick (0 = off, 1 = black).");
 		BuildModeTilt = Config.Bind("View", "BuildModeTilt", 1f, "Build mode (furniture / decorating): how much the view tilts with the game's camera. 1 = exactly like the game (looking down at the grid), 0.5 = half, 0 = level.");
 		FrameBindings = Config.Bind("OpenXR", "FrameBindings", true, "Add the Steam Frame controller layout (d-pad, bumpers, View, Menu, X/Y on the right controller) and extra button actions to the OpenXR session. The extra actions can also be rebound in SteamVR's controller binding screen for the game. Restart the game after changing.");
 		SteamPadMode = Config.Bind("SteamPad", "Mode", "Auto", "Extra buttons from Steam Input (Steam Frame: d-pad, bumpers, View, Menu, X/Y on the right controller), read as an XInput gamepad. Auto = use them unless the game already reads that gamepad itself. Always = always add them. Off = only the VR (OpenXR) buttons.");
@@ -416,7 +416,7 @@ public class Plugin : BasePlugin
 		BodyFacesHead = Config.Bind("View", "BodyFacesHead", defaultValue: true, "First person: the character faces where your headset faces, also when walking sideways or backwards. Off = it turns to the walking direction, as in the game.");
 		HideBodyInFirstPerson = Config.Bind("View", "HideBodyInFirstPerson", defaultValue: true, "First person: hide the character's body (so you don't look out of its head).");
 		DisabledRenderFeatures = Config.Bind("Camera", "DisabledRenderFeatures", "DepthOfField,MotionBlur,AmbientOcclusion", "Game render effects switched off in VR (post-processing effect names like DepthOfField, MotionBlur, Bloom, Vignette, Grain, ChromaticAberration, AmbientOcclusion, ColorGrading, and Fog; comma separated). The log lists the effects the game uses.");
-		WorldScale = Config.Bind("Camera", "WorldScale", 1f, "Scales your real movement / eye distance. >1 = you feel bigger (the world looks like a model / diorama), <1 = smaller.");
+		WorldScale = Config.Bind("Camera", "WorldScale", 1f, "First person: scales your real movement / eye distance. >1 = you feel bigger, <1 = smaller. (The diorama view has its own [Diorama] Scale.)");
 		EyeHeightOffset = Config.Bind("Camera", "FirstPersonEyeOffset", 0f, "First person: metres added to the eye height (up +, down -).");
 		AnchorSmoothing = Config.Bind("Camera", "AnchorSmoothing", 0f, "Smooths out bumps of the view position (e.g. 15). 0 = off.");
 		NearClip = Config.Bind("Camera", "NearClip", 0.03f, "Near clip plane of the VR eyes (metres).");

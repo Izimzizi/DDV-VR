@@ -24,6 +24,13 @@ becomes that version's section, and the release notes on GitHub are taken from i
   `[Camera] UiAntiAliasing` keeps the VR UI (UI screen, world icons, hand HUD) out of the world's anti-aliasing:
   it is drawn on its own and laid over each eye afterwards, so TAA / DLAA don't smear it and FXAA / SMAA don't blur
   its text (Auto: with those modes; the UI is then always on top, so world icons show through walls).
+- **Diorama view** (replaces the Normal view): the valley as a model on a table in front of you, your character in
+  the middle. One grip drags it, both grips zoom and turn it, the right stick turns it in steps and zooms
+  (`[Diorama] Scale`, `TableHeight`, `TableDistance`). Conversations, cutscenes and build mode still show the
+  game's own camera, life size. Menus, hand wheels and the pointer keep their real size at any scale.
+- Comfort: the view's edges darken while you turn with the stick in first person (`[Comfort] TurnVignette`).
+  Automatic re-centres (view changes, cutscenes) keep your eye height; holding both stick clicks or the settings
+  menu's re-centre takes it fresh, and "Set eye height here" sets only the height.
 - **New input system:** the VR controllers are now a controller of their own inside the game's input system, with
   a layout per game context (walking, build mode, each menu, fishing, photo mode, ...). Rewired, the game's input
   library, makes the presses, releases and menu events itself, so every menu reacts like it does to a gamepad.
@@ -128,10 +135,13 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Removed
 
+- The Normal view and its `[View] NormalViewZoom`, `NormalViewHeightOffset`, `NormalViewPitch` (the diorama view
+  replaces it; a `ViewMode` of `Normal` becomes `Diorama`). `[Camera] WorldScale` now applies to first person only.
 - Input settings of the old bridge: the 16 `[Controls]` button mappings (`ButtonSouth`, `DpadUp`, ...),
   `[Input] ActionOverrides`, `GamePlayer`, `ForceGamepadMode` (gamepad mode is always kept while VR runs),
   `[Controls] SwapXBFirstPerson`, `BuildModeGamepad`, `[OpenXR] FrameLayout`, `FrameSwapXBFirstPerson`,
-  `[View] ViewToggleCombo` (main grip + main stick click; `ViewToggleHold` stays) and `[SteamPad] Sticks`.
+  `[View] ViewToggleCombo` and `ViewToggleHold` (the view is switched in the VR settings menu) and
+  `[SteamPad] Sticks`.
   `[SteamPad] Buttons` is now `[SteamPad] ExtraButtons` with new names (`LB`, `RB`, `Menu`, `View`, ...).
 - **King-EJ's VR hand models** and `hand_left.obj`: the character's own hands are always used in first person
   (`[Hands] CharacterHands` is gone). Where they are not on the controllers (Normal view, menus in Normal view),

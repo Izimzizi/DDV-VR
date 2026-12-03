@@ -123,17 +123,21 @@ internal static class SettingsMenu
 		Bool("Left handed", Plugin.LeftHanded, "Aim / point with the left hand, walk with the right stick.");
 		Act("Re-centre view", () =>
 		{
-			VRRig.I?.RequestRecenter();
-		}, "Also: hold both stick clicks.");
+			VRRig.I?.RequestRecenter(full: true);
+		}, "Also: hold both stick clicks. Takes your eye height from now too; the diorama goes back to the character.");
+		Act("Set eye height here", () =>
+		{
+			VRRig.I?.SetEyeHeightHere();
+		}, "Sit or stand the way you play, look straight ahead and press: first person eye level and the diorama table follow it.");
 		Bool("Skip startup logos / intro video", Plugin.SkipIntros, "Takes effect the next time the game starts.");
 
 		Page(SecView);
-		Choice("View", Plugin.ViewMode, "Normal = the game's own camera, in 3D. FirstPerson = you are the character. Switch any time: hold right grip + right stick click 1.7 s.");
-		Num("Normal view zoom", Plugin.NormalViewZoom, 0.05f, 0.05f, 2f, "0.##", "1 = where the game's camera is, smaller = closer to the character.");
-		Num("Normal view height", Plugin.NormalViewHeightOffset, 0.25f, -20f, 20f);
-		Num("Normal view tilt (deg)", Plugin.NormalViewPitch, 5f, -30f, 80f, "0", "Tilts the world towards you so you don't have to look so far down.");
+		Choice("View", Plugin.ViewMode, "Diorama = the valley as a model on a table in front of you. FirstPerson = you are the character.");
+		Num("Diorama: starting scale", Plugin.DioramaScale, 2f, Diorama.MinScale, Diorama.MaxScale, "0", "Game metres per real metre (bigger = a smaller model). Zoom while playing: both grips or the right stick.");
+		Num("Diorama: table below eyes (m)", Plugin.DioramaTableHeight, 0.05f, 0f, 1.5f, "0.##");
+		Num("Diorama: table distance (m)", Plugin.DioramaTableDistance, 0.05f, 0f, 1.5f, "0.##");
 		Num("Build mode: view tilt", Plugin.BuildModeTilt, 0.1f, 0f, 1.5f, "0.##", "1 = like the game (looking down at the grid), 0 = level.");
-		Num("World scale", Plugin.WorldScale, 0.1f, 0.3f, 10f, "0.##", "Bigger = you feel bigger (model / diorama look), smaller = you feel smaller.");
+		Num("First person scale", Plugin.WorldScale, 0.1f, 0.3f, 5f, "0.##", "Bigger = you feel bigger, smaller = you feel smaller.");
 
 		Page(SecFirstPerson);
 		Bool("Eye follows the head", Plugin.EyeFromHeadBone, "Off = a fixed eye height (below).");
@@ -147,6 +151,7 @@ internal static class SettingsMenu
 		Bool("Snap turn", Plugin.SnapTurn, "Off = smooth turn.");
 		Num("Snap turn angle", Plugin.SnapTurnAngle, 15f, 15f, 90f, "0");
 		Num("Smooth turn speed", Plugin.SmoothTurnSpeed, 15f, 30f, 360f, "0");
+		Num("Turn vignette", Plugin.TurnVignette, 0.05f, 0f, 1f, "0.##", "First person: how dark the edges get while you turn (0 = off).");
 		Choice("Walk direction", Plugin.MovementDirection, "Head = where you look, OffHand = where the left controller points, Aim = where the right controller points.");
 		Head("Buttons");
 		Bool("Pointer", Plugin.PointerInteract, "Right grip + A = pointer on / off. While on, A interacts with what it points at, or walks there.");
@@ -517,7 +522,7 @@ internal static class SettingsMenu
 			else if (!sticksFired && Time.unscaledTime - sticksSince > 0.8f)
 			{
 				sticksFired = true;
-				VRRig.I?.RequestRecenter();
+				VRRig.I?.RequestRecenter(full: true);
 				Controls.Haptic(Hand.Main, 0.6f, 0.1f);
 				Controls.Haptic(Hand.Off, 0.6f, 0.1f);
 			}
