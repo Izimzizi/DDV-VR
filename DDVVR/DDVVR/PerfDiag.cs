@@ -188,6 +188,96 @@ internal static class PerfDiag
 			Plugin.L.LogWarning("Perf: timing patched methods failed: " + ex2.Message);
 		}
 		Plugin.L.LogInfo("Perf: timing " + n + " patched game methods");
+		InstrumentRenderPasses();
+	}
+
+	// Each render pass's RecordRenderGraph (URP's and the game's own passes: shadows, SSAO, opaques, grass, sky...)
+	// and the render graph's execution, so the log shows what an eye camera spends its main-thread time on. Only
+	// methods with class arguments (patching URP methods with struct arguments breaks them).
+	private static void InstrumentRenderPasses()
+	{
+		int n = 0;
+		try
+		{
+			Harmony harmony = new Harmony("ddv.vr.perflog.passes");
+			HarmonyMethod pre = new HarmonyMethod(typeof(PerfDiag), nameof(TimePre)) { priority = Priority.First };
+			HarmonyMethod post = new HarmonyMethod(typeof(PerfDiag), nameof(PassPost)) { priority = Priority.Last };
+			HashSet<MethodBase> done = new HashSet<MethodBase>(Harmony.GetAllPatchedMethods());
+			System.Type passType = typeof(UnityEngine.Rendering.Universal.ScriptableRenderPass);
+			System.Type[] args = new System.Type[]
+			{
+				typeof(UnityEngine.Rendering.RenderGraphModule.RenderGraph),
+				typeof(UnityEngine.Rendering.ContextContainer)
+			};
+			foreach (Assembly asm in System.AppDomain.CurrentDomain.GetAssemblies())
+			{
+				string an = asm.GetName().Name ?? "";
+				if (an.StartsWith("System") || an.StartsWith("Il2Cppmscorlib") || an.StartsWith("Microsoft") || an.StartsWith("BepInEx") || an.StartsWith("Il2CppInterop") || an.StartsWith("0Harmony") || an.StartsWith("Mono"))
+				{
+					continue;
+				}
+				System.Type[] types;
+				try
+				{
+					types = asm.GetTypes();
+				}
+				catch (ReflectionTypeLoadException ex)
+				{
+					types = ex.Types.Where((System.Type t) => t != null).ToArray();
+				}
+				catch
+				{
+					continue;
+				}
+				foreach (System.Type t in types)
+				{
+					try
+					{
+						if (t == null || t.IsAbstract || !t.IsSubclassOf(passType))
+						{
+							continue;
+						}
+						MethodInfo m = t.GetMethod("RecordRenderGraph", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly, null, args, null);
+						if (m == null || done.Contains(m))
+						{
+							continue;
+						}
+						harmony.Patch(m, pre, post);
+						done.Add(m);
+						n++;
+					}
+					catch (System.Exception ex)
+					{
+						Plugin.L.LogWarning("Perf: could not time pass " + t?.Name + ": " + ex.Message);
+					}
+				}
+			}
+			MethodInfo exec = AccessTools.Method(typeof(UnityEngine.Rendering.RenderGraphModule.RenderGraph), "EndRecordingAndExecute");
+			if (exec != null && exec.GetParameters().Length == 0)
+			{
+				harmony.Patch(exec, pre, post);
+				n++;
+			}
+		}
+		catch (System.Exception ex2)
+		{
+			Plugin.L.LogWarning("Perf: timing render passes failed: " + ex2.Message);
+		}
+		Plugin.L.LogInfo("Perf: timing " + n + " render passes");
+	}
+
+	private static void PassPost(long __state, MethodBase __originalMethod)
+	{
+		string key;
+		lock (lk)
+		{
+			if (!patchKeys.TryGetValue(__originalMethod, out key))
+			{
+				key = (__originalMethod.Name == "EndRecordingAndExecute") ? "render: render graph execute (all passes)" : ("pass: " + __originalMethod.DeclaringType?.Name + " (record)");
+				patchKeys[__originalMethod] = key;
+			}
+		}
+		Named(key, __state);
 	}
 
 	private static void TimePre(out long __state)
@@ -336,7 +426,7 @@ internal static class PerfDiag
 			lock (lk)
 			{
 				sb.Append("\n  details (total ms per frame / calls per frame / slowest call ms / KB allocated per frame):");
-				foreach (KeyValuePair<string, Acc> item in named.OrderByDescending((KeyValuePair<string, Acc> k) => k.Value.Sum).Take(30))
+				foreach (KeyValuePair<string, Acc> item in named.OrderByDescending((KeyValuePair<string, Acc> k) => k.Value.Sum).Take(45))
 				{
 					sb.Append("\n    ").Append(item.Key).Append(": ").Append(Ms(item.Value.Sum / System.Math.Max(1, frames)))
 						.Append(" / ").Append(((float)item.Value.Calls / System.Math.Max(1, frames)).ToString("F1"))
