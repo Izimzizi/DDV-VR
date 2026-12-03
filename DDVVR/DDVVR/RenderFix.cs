@@ -20,6 +20,8 @@ internal static class RenderFix
 		public bool Sphere;
 
 		public bool Soft;
+
+		public UnityEngine.Rendering.Universal.LightRenderingMode LightsMode;
 	}
 
 	private static bool done;
@@ -261,6 +263,68 @@ internal static class RenderFix
 		return draw;
 	}
 
+	// [Camera] CullDistance (0 = off): the eyes stop drawing objects past this distance, on the layers the game's
+	// Ultra Low preset culls (Default, GridObjects, Ground, VFX, GroundModifier; NearClip at 40/75 of it). Every
+	// object is checked and drawn once per eye, so far objects cost main-thread time twice.
+	private static readonly string[] cullLayers = new string[] { "Default", "GridObjects", "Ground", "VFX", "GroundModifier", "NearClip" };
+
+	private static float cullLogged = -1f;
+
+	private static void EyeCullDistance()
+	{
+		try
+		{
+			VRRig rig = VRRig.I;
+			if (rig == null)
+			{
+				return;
+			}
+			float d = Mathf.Max(0f, Plugin.CullDistance.Value);
+			float[] want = new float[32];
+			if (d > 0f)
+			{
+				foreach (string n in cullLayers)
+				{
+					int l = LayerMask.NameToLayer(n);
+					if (l >= 0)
+					{
+						want[l] = (n == "NearClip") ? d * 40f / 75f : d;
+					}
+				}
+			}
+			foreach (Camera eye in new Camera[] { rig.LeftEye, rig.RightEye })
+			{
+				if (eye == null)
+				{
+					continue;
+				}
+				Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<float> cur = eye.layerCullDistances;
+				bool same = cur != null && cur.Length == 32;
+				for (int i = 0; same && i < 32; i++)
+				{
+					same = Mathf.Abs(cur[i] - want[i]) < 0.01f;
+				}
+				if (!same)
+				{
+					eye.layerCullDistances = want;
+				}
+			}
+			if (cullLogged != d)
+			{
+				cullLogged = d;
+				Plugin.L.LogInfo("Eyes: cull distance " + (d > 0f ? d.ToString("0") + " m" : "off (the game's)"));
+			}
+		}
+		catch (Exception ex)
+		{
+			if (!shadowWarned)
+			{
+				shadowWarned = true;
+				Plugin.L.LogWarning("Cull distance: " + ex.Message);
+			}
+		}
+	}
+
 	private static void Shadows()
 	{
 		if (Time.unscaledTime < nextShadow)
@@ -268,6 +332,7 @@ internal static class RenderFix
 			return;
 		}
 		nextShadow = Time.unscaledTime + 5f;
+		EyeCullDistance();
 		System.Collections.Generic.List<UniversalRenderPipelineAsset> list = new System.Collections.Generic.List<UniversalRenderPipelineAsset>();
 		try
 		{
@@ -294,7 +359,8 @@ internal static class RenderFix
 						Res = item.mainLightShadowmapResolution,
 						Cascades = item.shadowCascadeCount,
 						Sphere = item.conservativeEnclosingSphere,
-						Soft = item.supportsSoftShadows
+						Soft = item.supportsSoftShadows,
+						LightsMode = item.additionalLightsRenderingMode
 					};
 					shadowOrig[item.Pointer] = value;
 					Plugin.L.LogInfo("Shadows (" + item.name + "): map " + value.Res + ", cascades " + item.shadowCascadeCount + ", distance " + item.shadowDistance.ToString("F0") + ", stable fit " + value.Sphere + ", soft " + value.Soft);
@@ -322,6 +388,13 @@ internal static class RenderFix
 				if (item.supportsSoftShadows != flag2)
 				{
 					item.supportsSoftShadows = flag2;
+				}
+				// [Camera] ExtraLights off: no lamps / other lights besides the sun (each lit object costs work per eye)
+				UnityEngine.Rendering.Universal.LightRenderingMode mode = Plugin.ExtraLights.Value ? value.LightsMode : UnityEngine.Rendering.Universal.LightRenderingMode.Disabled;
+				if (item.additionalLightsRenderingMode != mode)
+				{
+					item.additionalLightsRenderingMode = mode;
+					Plugin.L.LogInfo("Lights (" + item.name + "): extra lights " + mode + " (the game's " + value.LightsMode + ")");
 				}
 			}
 			catch (Exception ex)
