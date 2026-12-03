@@ -1051,5 +1051,11 @@ internal static class Game
 			Plugin.L.LogInfo("VR eyes: post-processing " + (eyePost ? "on" : "off") + " (game " + flag + ", VR switch " + Plugin.PostProcessing.Value + ")");
 		}
 		lastEyePost = eyePost;
+		bool occ = MainCam.useOcclusionCulling && Plugin.OcclusionCulling.Value;
+		if (!full && occ != lastEyeOcc)
+		{
+			Plugin.L.LogInfo("VR eyes: occlusion culling " + (occ ? "on" : "off") + " (game " + MainCam.useOcclusionCulling + ", VR switch " + Plugin.OcclusionCulling.Value + ")");
+		}
+		lastEyeOcc = occ;
 	}
 }
