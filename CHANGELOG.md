@@ -161,6 +161,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Fixed
 
+- Smart cull Auto hid almost nothing when the main thread is the limit: frames then miss the headset's time by
+  only a little, which it didn't count as late. It now also raises the hiding while the headset gets fewer than
+  94% of its frame rate.
 - Menus (the title screen, the inventory and others) were cut off or off centre on the VR screen. The game places
   parts of its menus by the window size, and the VR screen was drawn at a different size; it now follows the game
   window (`[UI] MatchGameResolution`, on by default).

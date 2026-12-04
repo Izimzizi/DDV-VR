@@ -223,15 +223,19 @@ internal static class SmartCull
 		}
 		// A few late frames a second happen anyway (Ultra Low too: about 4%), whatever is drawn, so only clearly
 		// more raises the level; and it never goes past SmartCullSize (what Fixed would hide).
+		// Frames that each miss the headset's time by only a little (15-19 ms at 72 Hz, when the main thread is the
+		// limit) are not "late" by that measure, but the headset still gets fewer frames than it shows: fewer than
+		// 94% of its rate in the second raises the level too, and lowering needs (nearly) the full rate.
 		float ratio = (float)windowMissed / Math.Max(1, windowFrames);
+		float rate = (float)(windowFrames / Math.Max(0.001, now - windowStart) * period);
 		float before = level;
 		float max = Mathf.Min(Mathf.Clamp(Plugin.SmartCullSize.Value, 0.25f, 5f) * Mathf.Deg2Rad, MaxLevel);
-		if (ratio > 0.08f)
+		if (ratio > 0.08f || rate < 0.94f)
 		{
 			level = (level <= 0f) ? 0.0044f : Mathf.Min(level * 1.25f, max);
 			goodWindows = 0;
 		}
-		else if (ratio <= 0.02f && ++goodWindows >= 5 && level > 0f)
+		else if (ratio <= 0.02f && rate >= 0.985f && ++goodWindows >= 5 && level > 0f)
 		{
 			level *= 0.9f;
 			if (level < 0.0035f)
@@ -240,7 +244,7 @@ internal static class SmartCull
 			}
 			goodWindows = 0;
 		}
-		else if (ratio > 0.02f)
+		else if (ratio > 0.02f || rate < 0.985f)
 		{
 			goodWindows = 0;
 		}
@@ -251,7 +255,7 @@ internal static class SmartCull
 		if (PerfDiag.On && before != level && logs < 200)
 		{
 			logs++;
-			Plugin.L.LogInfo("Smart cull: " + (before * Mathf.Rad2Deg).ToString("0.###") + " -> " + (level * Mathf.Rad2Deg).ToString("0.###") + " deg (" + windowMissed + " of " + windowFrames + " frames late)");
+			Plugin.L.LogInfo("Smart cull: " + (before * Mathf.Rad2Deg).ToString("0.###") + " -> " + (level * Mathf.Rad2Deg).ToString("0.###") + " deg (" + windowMissed + " of " + windowFrames + " frames late, " + (rate * 100f).ToString("0") + "% of the headset's rate)");
 		}
 		windowStart = now;
 		windowFrames = 0;
