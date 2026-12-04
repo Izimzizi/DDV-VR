@@ -26,7 +26,6 @@ Game actions come from the game's Rewired map (logged as "Game actions (Rewired)
 | Right grip | - (VR) | Laser pointer (point at things, A to click) | Laser pointer | - | - |
 | Left grip | - (VR) | Reserved for VR interaction (grabbing) | - | - | - |
 | Both stick clicks | - (VR) | VR settings menu (click), re-centre (hold 0.8 s) | | | |
-| Right grip + right stick click held | - (VR) | First / third person switch | | | |
 
 VR settings menu: either stick or the d-pad moves (up/down chooses, left/right changes a value),
 A or the trigger selects, B closes.
@@ -34,9 +33,20 @@ A or the trigger selects, B closes.
 **Controllers are detected automatically** (from the OpenXR interaction profile the runtime reports):
 - **Steam Frame**: the layout above. The d-pad, LB/RB, Start and Back come from the real buttons; the grips send
   no gamepad buttons and are kept for VR interaction.
-- **Quest / Index / anything else**: the original mod controls from `[Controls]`, unchanged (grips = LB/RB,
-  left grip + Y/X = Start/Back, left grip + right stick = d-pad, X/Y on the left controller).
-`[OpenXR] FrameLayout = false` always uses the original controls.
+- **Quest / Index / anything else**: the same idea with the grips free. These controllers have no d-pad and no
+  bumpers, so per game context those actions sit on buttons they have (`Layouts.cs`): sprint = left stick click,
+  menu tabs = right stick left / right, build mode rotate = triggers; hold Y = Menu (or the Quest's Menu button),
+  hold X = View; in walking mode B = use tool and X = the B actions (cancel, dismount). Where the stick already
+  does it (menu navigation, precision pan) the d-pad is simply left out.
+
+**Diorama view** (`[View] ViewMode = Diorama`, the default; first person is the other choice, switched in the VR
+settings menu): the valley is a model on a table in front of you with your character in the middle. Hold one grip
+and move the hand to drag the valley; hold both grips and pull apart / push together to zoom, twist to turn it.
+Right stick: left / right turns the table in steps, up / down zooms. Re-centre (hold both stick clicks) puts the
+character back in the middle at the starting size.
+
+**Gestures** (`[Gestures]`): reach over a shoulder and squeeze the grip = inventory; wave a raised hand at a
+villager = start talking to them (like A); look at your left wrist = the hand HUD shows.
 
 ## Phase 2: proposed
 

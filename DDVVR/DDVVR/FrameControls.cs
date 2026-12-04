@@ -7,7 +7,7 @@ namespace DDVVR;
 /// "ddvvr_extra" (A, B, X, Y, d-pad, bumpers, Menu, View), suggests bindings for
 /// /interaction_profiles/valve/frame_controller and reads the actions after every xrSyncActions. The extra actions
 /// also show up in SteamVR's controller binding screen for the game, so they can be rebound there.
-/// VRInput, SteamPad and the settings menu read the results from here.
+/// Controls (and through it GameControls and the settings menu) reads the results from here.
 /// </summary>
 public static class FrameControls
 {
@@ -35,6 +35,6 @@ public static class FrameControls
 	public static volatile bool Active;
 
 	/// <summary>The runtime is using the Steam Frame profile right now (a Frame controller is connected).
-	/// With a Quest/Index controller this stays false and the mod keeps its original Quest-style controls.</summary>
+	/// With a Quest/Index controller this stays false and the Quest / Index column of Layouts is used.</summary>
 	public static volatile bool FrameActive;
 }

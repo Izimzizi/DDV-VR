@@ -23,7 +23,7 @@ internal static class PerfDiag
 	{
 		"mod Update", "  Game.Tick", "  UI screen", "  hand HUD", "  held item", "  character hands", "  tool swing/pour",
 		"  tool diag", "  world icons", "mod LateUpdate", "before render (poses)", "end of frame (submit)", "  menu fallback",
-		"  Rewired bridge", "  event bridge", "  settings menu", "  render fix / glyphs / facing", "xrWaitFrame", "xrBeginFrame", "xrEndFrame"
+		"  game input", "  (unused)", "  settings menu", "  render fix / glyphs / facing", "xrWaitFrame", "xrBeginFrame", "xrEndFrame"
 	};
 
 	private static readonly long[] sum = new long[Count];

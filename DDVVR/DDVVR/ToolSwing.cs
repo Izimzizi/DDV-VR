@@ -367,7 +367,7 @@ internal static class ToolSwing
 		VRRig rig = VRRig.I;
 		if (rig != null && c != null)
 		{
-			VRInput.Haptic(c == rig.MainHand, 0.5f, 0.15f);
+			Controls.Haptic((c == rig.MainHand) ? Hand.Main : Hand.Off, 0.5f, 0.15f);
 		}
 	}
 
@@ -630,7 +630,7 @@ internal static class ToolSwing
 		// the contact point: the ground under the tool head where it stopped
 		swingAim = Clamp(new Vector3(tipWorld.x, ground, tipWorld.z));
 		swingAimUntil = now + 0.6f;
-		VRInput.Haptic(c == rig.MainHand, 0.9f, 0.12f);
+		Controls.Haptic((c == rig.MainHand) ? Hand.Main : Hand.Off, 0.9f, 0.12f);
 		if (logs++ < 40)
 		{
 			Plugin.L.LogInfo("Swing: " + HeldItem.CurrentItem + " at " + peak.ToString("0.0") + " m/s - use");

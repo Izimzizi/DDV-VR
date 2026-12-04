@@ -6,7 +6,7 @@ The original licence allows free redistribution and modification, but **no comme
 redistribution must include the original licence file (`LICENSES README.txt` in the upstream repo).
 
 Tested with a Steam Frame headset over Steam Link (SteamVR OpenXR runtime) and BepInEx 6 be.788 (IL2CPP).
-ViGEm is **not** needed any more (`[Input] VirtualGamepad = false`).
+ViGEm is not used (the virtual-pad option was removed).
 
 See `FRAME_LAYOUT.md` for the controller layout (Steam Frame and Quest-style controllers are detected automatically).
 
@@ -26,7 +26,7 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md) for building, testing, the rules for ch
 ## Release package
 
 `powershell -File tools/package.ps1` builds the mod and makes `dist/DDV-VR-v<version>.zip`, ready to copy into a fresh
-game folder. It contains BepInEx 6 be.788 (IL2CPP) with its .NET runtime, `DDVVR.dll`, `openxr_loader.dll`, `hand_left.obj`,
+game folder. It contains BepInEx 6 be.788 (IL2CPP) with its .NET runtime, `DDVVR.dll`, `openxr_loader.dll`,
 the licences and `INSTALL.txt`. BepInEx and `openxr_loader.dll` (the official Khronos OpenXR loader) are taken from a working game install (`GameDir`). Unity's base
 libraries are not included; BepInEx downloads them on the first start. No `ddv.vr.cfg` is shipped (the defaults are used).
 
@@ -46,13 +46,9 @@ cd DDVVR      && dotnet build -c Release -o build
 - Start menu: the game's start menu (`Mdl.Ui.NewStartMenu`) is not made of Unity UI buttons. Its main
   loop waits on the `_trigger` field. A on the main panel sets `_trigger = Trigger.Play` (Continue / New game).
 - Focus fix (ruled out as the cause, kept harmless): switches off Rewired's `ignoreInputWhenAppNotInFocus` for Windows.
-- `EventBridge.cs` (input without ViGEm): the upstream bridge never worked on this game, because
-  `DelegateSupport.ConvertDelegate` can't wrap `Action<InputActionEventData>` (non-blittable struct). It now
-  creates its own blank `InputActionEventData` (`il2cpp_object_new`) and fires the game's registered
-  Rewired input events with it. Harmony prefixes on `InputActionEventData.GetAxis/GetButton/GetButtonUp`
-  answer those fake events from the VR controllers.
-- Game `Input.anyKeyDown` / `anyKey` (the game's own wrapper in Imported.dll): VR presses count as
-  "any key". This is what got the start screen working without ViGEm.
+- Input (rewritten): the VR controllers are a controller of their own inside the game's input system (a Rewired
+  custom controller) with per-context layouts (`Layouts.cs`), so Rewired itself makes presses, releases and menu
+  events. The game's `Input.anyKeyDown` (Imported.dll) answers from it while VR runs.
 - `HeldItem.cs` loose tools: the fishing rod hangs on its own bone (`avatarFull/root_rod`), not under the
   hand. Tools within `[Hands] LooseToolReach` (1.2 m) of the hand keep their animated offset to the hand
   and move with it.

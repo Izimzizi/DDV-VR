@@ -195,7 +195,7 @@ internal static class ToolDiag
 			lastT = now;
 			sb.Clear();
 			sb.Append(now.ToString("F3")).Append(',').Append(active).Append(',').Append(lastBobber).Append(',').Append(lastFishing)
-				.Append(',').Append(VRInput.PadButtons.ToString("X4"));
+				.Append(',').Append(Controls.ExtraHeld.ToString("X4"));
 			V(main.position); Q(main.rotation); V(vMain); sb.Append(',').Append(vMain.magnitude.ToString("F2"));
 			V(off.position); Q(off.rotation); V(vOff); sb.Append(',').Append(vOff.magnitude.ToString("F2"));
 			V(head.position); Q(head.rotation);

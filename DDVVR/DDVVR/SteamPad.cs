@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Rewired;
 using UnityEngine;
@@ -7,10 +6,10 @@ using UnityEngine;
 namespace DDVVR;
 
 /// <summary>
-/// Local addition: the native OpenXR layer only knows Quest/Index-style inputs (A, B, X, Y, triggers, grips,
-/// sticks), so controllers with more buttons (Steam Frame: d-pad, bumpers, View, Menu, X/Y on the right
-/// controller) lose them. Steam Input still delivers the whole controller as a gamepad (XInput), so this reads
-/// that pad and merges the buttons OpenXR can't see into the mod's virtual pad.
+/// Extra buttons from Steam Input. When the runtime doesn't give the mod the Steam Frame profile (so OpenXR only has
+/// Quest/Index-style inputs), Steam Input still delivers the whole controller as an XInput gamepad; this reads the
+/// buttons OpenXR can't see from that pad (d-pad, bumpers, Menu, View, X / Y). With the Frame profile active the
+/// OpenXR extra actions already have them and this stays out.
 /// </summary>
 public static class SteamPad
 {
@@ -33,70 +32,66 @@ public static class SteamPad
 	[DllImport("xinput9_1_0.dll", EntryPoint = "XInputGetState")]
 	private static extern uint Get910(uint user, out XState s);
 
-	// XInput bit for each PadControl (same order as the PadControl enum; triggers are analog, handled separately)
-	private static readonly ushort[] xBit = new ushort[14]
+	private static readonly (string name, int bit)[] names =
 	{
-		0x0001, 0x0002, 0x0004, 0x0008, // d-pad up, down, left, right
-		0x8000, 0x2000, 0x1000, 0x4000, // Y (north), B (east), A (south), X (west)
-		0x0040, 0x0080,                 // left / right stick click
-		0x0100, 0x0200,                 // left / right bumper
-		0x0010, 0x0020                  // Menu (Start), View (Back/Select)
+		("DpadUp", Extra.DpadUp), ("DpadDown", Extra.DpadDown), ("DpadLeft", Extra.DpadLeft), ("DpadRight", Extra.DpadRight),
+		("LB", Extra.LeftBumper), ("RB", Extra.RightBumper), ("Menu", Extra.Menu), ("View", Extra.View),
+		("X", Extra.X), ("Y", Extra.Y), ("A", Extra.A), ("B", Extra.B)
 	};
 
 	private static int api;
 	private static readonly bool[] connected = new bool[4];
 	private static float nextScan;
 	private static int lastFrame = -1;
-	private static ushort raw;
-	private static ushort prevRaw;
-	private static byte rawLT;
-	private static byte rawRT;
-	private static short rawLX, rawLY, rawRX, rawRY;
-	private static uint take;
+	private static int raw, prevRaw;
+	private static int take = -1;
 	private static string takeCfg;
-	private static bool foundLogged;
-	private static bool missingLogged;
-	private static bool failed;
+	private static bool foundLogged, missingLogged, failed;
 	private static int pendingUntil = -1;
-	private static int nativeHits;
-	private static int nativeMisses;
+	private static int nativeHits, nativeMisses;
 	private static bool nativeDecided;
-	private static int pressLogs;
 
 	/// <summary>True when the game already reads the Steam pad itself (then its buttons are not added again).</summary>
 	public static bool GameReadsItNatively;
 
 	public static bool Connected { get; private set; }
 
-	private static bool Enabled
+	/// <summary>The pad's buttons the mod should add this frame (Extra.* bits), 0 when not used.</summary>
+	public static int Buttons()
 	{
-		get
+		if (FrameControls.Active && FrameControls.FrameActive)
 		{
-			string m = Plugin.SteamPadMode.Value ?? "Auto";
-			return !m.Equals("Off", StringComparison.OrdinalIgnoreCase) && !VirtualGamepad.Active;
+			return 0;
 		}
-	}
-
-	private static uint ParseList(string s, char sep)
-	{
-		uint m = 0;
-		foreach (string part in (s ?? "").Split(sep))
+		string mode = Plugin.SteamPadMode.Value ?? "Auto";
+		if (failed || mode.Equals("Off", StringComparison.OrdinalIgnoreCase))
 		{
-			string p = part.Trim();
-			if (p.Length == 0)
+			return 0;
+		}
+		Poll();
+		if (!Connected || (GameReadsItNatively && !mode.Equals("Always", StringComparison.OrdinalIgnoreCase)))
+		{
+			return 0;
+		}
+		if (takeCfg != Plugin.SteamPadButtons.Value)
+		{
+			takeCfg = Plugin.SteamPadButtons.Value;
+			take = 0;
+			foreach (string part in (takeCfg ?? "").Split(','))
 			{
-				continue;
-			}
-			if (Enum.TryParse<PadControl>(p, true, out var c))
-			{
-				m |= (uint)(1 << (int)c);
-			}
-			else
-			{
-				Plugin.L.LogWarning("SteamPad: unknown pad button '" + p + "' (names: DpadUp, ButtonNorth, LeftShoulder, Start, Select, LeftTrigger...)");
+				string p = part.Trim();
+				int bit = Array.Find(names, n => n.name.Equals(p, StringComparison.OrdinalIgnoreCase)).bit;
+				if (bit != 0)
+				{
+					take |= bit;
+				}
+				else if (p.Length > 0)
+				{
+					Plugin.L.LogWarning("SteamPad: unknown button '" + p + "' (DpadUp, DpadDown, DpadLeft, DpadRight, LB, RB, Menu, View, A, B, X, Y)");
+				}
 			}
 		}
-		return m;
+		return raw & take;
 	}
 
 	private static uint Get(uint user, out XState s)
@@ -127,20 +122,7 @@ public static class SteamPad
 		lastFrame = Time.frameCount;
 		prevRaw = raw;
 		raw = 0;
-		rawLT = rawRT = 0;
-		rawLX = rawLY = rawRX = rawRY = 0;
 		Connected = false;
-		if (FrameControls.Active && FrameControls.FrameActive)
-		{
-			// buttons from the OpenXR extra actions (Steam Frame); A/B/X/Y already go through the VR controls
-			raw = (ushort)(FrameControls.Buttons & 0x0FFF);
-			Connected = true;
-			return;
-		}
-		if (failed || !Enabled)
-		{
-			return;
-		}
 		bool rescan = Time.unscaledTime >= nextScan;
 		if (rescan)
 		{
@@ -150,29 +132,16 @@ public static class SteamPad
 		{
 			for (uint i = 0; i < 4; i++)
 			{
-				// polling an empty slot is slow, so empty slots are only re-checked every 2 s
+				// asking an empty slot is slow, so empty slots are only checked again every 2 s
 				if (!connected[i] && !rescan)
 				{
 					continue;
 				}
 				connected[i] = Get(i, out var s) == 0;
-				if (!connected[i])
+				if (connected[i])
 				{
-					continue;
-				}
-				Connected = true;
-				raw |= s.Buttons;
-				rawLT = Math.Max(rawLT, s.LT);
-				rawRT = Math.Max(rawRT, s.RT);
-				if (Math.Abs((int)s.LX) + Math.Abs((int)s.LY) > Math.Abs((int)rawLX) + Math.Abs((int)rawLY))
-				{
-					rawLX = s.LX;
-					rawLY = s.LY;
-				}
-				if (Math.Abs((int)s.RX) + Math.Abs((int)s.RY) > Math.Abs((int)rawRX) + Math.Abs((int)rawRY))
-				{
-					rawRX = s.RX;
-					rawRY = s.RY;
+					Connected = true;
+					raw |= s.Buttons;
 				}
 			}
 		}
@@ -185,12 +154,12 @@ public static class SteamPad
 		if (Connected && !foundLogged)
 		{
 			foundLogged = true;
-			Plugin.L.LogInfo("SteamPad: gamepad found through Steam Input / XInput - d-pad, bumpers, View, Menu and X/Y come from it");
+			Plugin.L.LogInfo("SteamPad: gamepad found through Steam Input / XInput - its extra buttons can be used");
 		}
 		if (!Connected && !missingLogged && Time.unscaledTime > 30f)
 		{
 			missingLogged = true;
-			Plugin.L.LogInfo("SteamPad: no XInput gamepad yet. For the extra Steam Frame buttons, Steam Input must be on for the game (and SteamVR's 'use as gamepad' if needed).");
+			Plugin.L.LogInfo("SteamPad: no XInput gamepad. For the Steam Frame's extra buttons without the Frame profile, Steam Input must be on for the game.");
 		}
 		WatchNative();
 	}
@@ -214,7 +183,7 @@ public static class SteamPad
 		bool seen = false;
 		try
 		{
-			Player p = ReInput.players.GetPlayer(Plugin.RewiredPlayer.Value);
+			Player p = GameControls.Player;
 			int n = ReInput.controllers.joystickCount;
 			for (int i = 0; i < n && !seen; i++)
 			{
@@ -249,82 +218,5 @@ public static class SteamPad
 			nativeDecided = true;
 			Plugin.L.LogInfo("SteamPad: the game does not see this gamepad - the mod passes its buttons on");
 		}
-	}
-
-	/// <summary>Called at the end of VRInput.ComputePad: adds the Steam pad's buttons to the mod's virtual pad.</summary>
-	public static void Merge(ref uint buttons, ref float lt, ref float rt, ref Vector2 ls, ref Vector2 rs)
-	{
-		if (takeCfg != Plugin.SteamPadButtons.Value)
-		{
-			takeCfg = Plugin.SteamPadButtons.Value;
-			take = ParseList(takeCfg, ',');
-		}
-		Poll();
-		if (!Connected)
-		{
-			return;
-		}
-		if (GameReadsItNatively && !(FrameControls.Active && FrameControls.FrameActive))
-		{
-			return;
-		}
-		ushort use = raw;
-		uint added = 0;
-		for (int i = 0; i < 14; i++)
-		{
-			if ((take & (1u << i)) != 0 && (use & xBit[i]) != 0)
-			{
-				added |= 1u << i;
-			}
-		}
-		if ((added & ~buttons) != 0 && pressLogs++ < 20)
-		{
-			Plugin.L.LogInfo("SteamPad press: " + Names(added & ~buttons));
-		}
-		buttons |= added;
-		if ((take & (1u << (int)PadControl.LeftTrigger)) != 0)
-		{
-			lt = Mathf.Max(lt, rawLT / 255f);
-		}
-		if ((take & (1u << (int)PadControl.RightTrigger)) != 0)
-		{
-			rt = Mathf.Max(rt, rawRT / 255f);
-		}
-		if (Plugin.SteamPadSticks.Value)
-		{
-			Vector2 l = Stick(rawLX, rawLY);
-			Vector2 r = Stick(rawRX, rawRY);
-			if (l.sqrMagnitude > ls.sqrMagnitude)
-			{
-				ls = l;
-			}
-			if (r.sqrMagnitude > rs.sqrMagnitude)
-			{
-				rs = r;
-			}
-		}
-	}
-
-	private static Vector2 Stick(short x, short y)
-	{
-		Vector2 v = new Vector2(x / 32767f, y / 32767f);
-		if (v.magnitude < Plugin.StickDeadzone.Value)
-		{
-			return Vector2.zero;
-		}
-		return Vector2.ClampMagnitude(v, 1f);
-	}
-
-	private static string Names(uint m)
-	{
-		List<string> l = new List<string>();
-		for (int i = 0; i < 16; i++)
-		{
-			if ((m & (1u << i)) != 0)
-			{
-				l.Add(((PadControl)i).ToString());
-			}
-		}
-		return string.Join(" ", l);
 	}
 }

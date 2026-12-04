@@ -123,17 +123,21 @@ internal static class SettingsMenu
 		Bool("Left handed", Plugin.LeftHanded, "Aim / point with the left hand, walk with the right stick.");
 		Act("Re-centre view", () =>
 		{
-			VRRig.I?.RequestRecenter();
-		}, "Also: hold both stick clicks.");
+			VRRig.I?.RequestRecenter(full: true);
+		}, "Also: hold both stick clicks. Takes your eye height from now too; the diorama goes back to the character.");
+		Act("Set eye height here", () =>
+		{
+			VRRig.I?.SetEyeHeightHere();
+		}, "Sit or stand the way you play, look straight ahead and press: first person eye level and the diorama table follow it.");
 		Bool("Skip startup logos / intro video", Plugin.SkipIntros, "Takes effect the next time the game starts.");
 
 		Page(SecView);
-		Choice("View", Plugin.ViewMode, "Normal = the game's own camera, in 3D. FirstPerson = you are the character. Switch any time: hold right grip + right stick click 1.7 s.");
-		Num("Normal view zoom", Plugin.NormalViewZoom, 0.05f, 0.05f, 2f, "0.##", "1 = where the game's camera is, smaller = closer to the character.");
-		Num("Normal view height", Plugin.NormalViewHeightOffset, 0.25f, -20f, 20f);
-		Num("Normal view tilt (deg)", Plugin.NormalViewPitch, 5f, -30f, 80f, "0", "Tilts the world towards you so you don't have to look so far down.");
+		Choice("View", Plugin.ViewMode, "Diorama = the valley as a model on a table in front of you. FirstPerson = you are the character.");
+		Num("Diorama: starting scale", Plugin.DioramaScale, 2f, Diorama.MinScale, Diorama.MaxScale, "0", "Game metres per real metre (bigger = a smaller model). Zoom while playing: both grips or the right stick.");
+		Num("Diorama: table below eyes (m)", Plugin.DioramaTableHeight, 0.05f, 0f, 1.5f, "0.##");
+		Num("Diorama: table distance (m)", Plugin.DioramaTableDistance, 0.05f, 0f, 1.5f, "0.##");
 		Num("Build mode: view tilt", Plugin.BuildModeTilt, 0.1f, 0f, 1.5f, "0.##", "1 = like the game (looking down at the grid), 0 = level.");
-		Num("World scale", Plugin.WorldScale, 0.1f, 0.3f, 10f, "0.##", "Bigger = you feel bigger (model / diorama look), smaller = you feel smaller.");
+		Num("First person scale", Plugin.WorldScale, 0.1f, 0.3f, 5f, "0.##", "Bigger = you feel bigger, smaller = you feel smaller.");
 
 		Page(SecFirstPerson);
 		Bool("Eye follows the head", Plugin.EyeFromHeadBone, "Off = a fixed eye height (below).");
@@ -147,22 +151,14 @@ internal static class SettingsMenu
 		Bool("Snap turn", Plugin.SnapTurn, "Off = smooth turn.");
 		Num("Snap turn angle", Plugin.SnapTurnAngle, 15f, 15f, 90f, "0");
 		Num("Smooth turn speed", Plugin.SmoothTurnSpeed, 15f, 30f, 360f, "0");
+		Num("Turn vignette", Plugin.TurnVignette, 0.05f, 0f, 1f, "0.##", "First person: how dark the edges get while you turn (0 = off).");
 		Choice("Walk direction", Plugin.MovementDirection, "Head = where you look, OffHand = where the left controller points, Aim = where the right controller points.");
 		Head("Buttons");
-		if (FrameControls.FrameActive)
-		{
-			Bool("First person: swap X and B", Plugin.FrameSwapXBFirstPerson, "Steam Frame controllers. Menus are not affected.");
-		}
-		else
-		{
-			Bool("First person: swap X and B", Plugin.SwapXBFirstPerson, "B = use tool, X = the B actions. Menus are not affected.");
-		}
 		Bool("Pointer", Plugin.PointerInteract, "Right grip + A = pointer on / off. While on, A interacts with what it points at, or walks there.");
-		Bool("Build mode: plain gamepad controls", Plugin.BuildModeGamepad, "Left stick moves the cursor, right stick turns / tilts / zooms the camera.");
+		Bool("Gestures", Plugin.GesturesOn, "Over the shoulder + grip = inventory, wave / clap = emote, look at your left wrist = hand HUD.");
+		Bool("Hand HUD only on a wrist look", Plugin.WristHud);
 
 		Page(SecHands);
-		Bool("Character's own hands", Plugin.CharacterHands, "Off = VR hand models.");
-		if (Plugin.CharacterHands.Value)
 		{
 			Bool("  tools float in front - grip to take", Plugin.GrabTools, "A tool you pick floats in front of you; grip near it to take it. Off = it sits in the character's hand.");
 			Choice("  tools in which hand", Plugin.ToolsHand);
@@ -177,25 +173,6 @@ internal static class SettingsMenu
 				ItemCalibration.StartHand(leftController: false);
 			}, "Left grip = grab and move it, A = save, B = default, right stick click = cancel.");
 		}
-		else
-		{
-			Choice("  hand model", Plugin.HandModel);
-			Choice("  hand look", Plugin.HandShader);
-			Act("  Adjust hands ...", () =>
-			{
-				Close();
-				HandModels.StartAdjust();
-			}, "Grip = grab the other hand, sticks = size, A = save, B = reset.");
-			Bool("  swap hand shape", Plugin.SwapHandShape, "The left hand looks like a right hand and the other way round? Switch this.");
-			Bool("  right hand mirrors left", Plugin.MirrorRightFromLeft);
-			Bool("  held item in your right hand", Plugin.WeaponInHand, "First person: the character's right hand, and what it holds, follows your right controller.");
-			Act("  Calibrate this item ...", () =>
-			{
-				Close();
-				ItemCalibration.Start();
-			}, "Left grip = grab and move it, A = save, B = default, right stick click = cancel.");
-			Info("    item in hand now", () => (HeldItem.CurrentItem.Length <= 0) ? "(none)" : HeldItem.CurrentItem);
-		}
 
 		Page(SecTools);
 		Bool("Item plays the game's animation", Plugin.ItemAnimDetach, "While used (watering, digging...) the item leaves your hand, plays the game's animation, then comes back.");
@@ -209,7 +186,6 @@ internal static class SettingsMenu
 		Bool("Rod back + fling to cast, pull up to hook", Plugin.PhysicalCast);
 		Num("  cast speed needed (m/s)", Plugin.CastSpeed, 0.25f, 0.5f, 6f);
 		Num("  hook / reel pull speed needed (m/s)", Plugin.YankSpeed, 0.25f, 0.5f, 6f);
-		if (Plugin.CharacterHands.Value)
 		{
 			Bool("Grip the reel with your other hand, crank", Plugin.TwoHandedReel, "Needs 'tools float in front' (Hands).");
 			Num("  crank needed (degrees)", Plugin.ReelCrankDegrees, 30f, 30f, 720f, "0");
@@ -251,7 +227,6 @@ internal static class SettingsMenu
 		Choice("UI anti-aliasing", Plugin.UiAntiAliasing, "Separate = the UI is laid over the world after its anti-aliasing, so TAA / DLAA don't smear it and FXAA / SMAA don't blur its text (world icons then show through walls). SameAsWorld = as before. Auto = Separate with FXAA, SMAA, TAA or DLAA.");
 		Bool("No depth-of-field blur", Plugin.NoDepthOfField);
 		Bool("No fog / haze", Plugin.NoFog);
-		Bool("Fast frame hand-over", Plugin.FastFrameHandover, "Doesn't wait for the render thread each frame. Off = as before (for testing).");
 		Choice("Smart cull (small far objects)", Plugin.SmartCull, "Hides small objects far away; buildings, ground and trees stay. Auto = only as much as the frame rate needs, up to the size below.");
 		Num("  smart cull size (deg)", Plugin.SmartCullSize, 0.25f, 0.25f, 5f, "0.##", "Objects that look smaller than this are hidden past 25 m (Auto: at most this).");
 		Bool("Occlusion culling (objects behind others)", Plugin.OcclusionCulling, "The game's own skipping of hidden objects. Off only to test what it saves.");
@@ -259,7 +234,6 @@ internal static class SettingsMenu
 		Bool("Extra lights (lamps...)", Plugin.ExtraLights, "Off = only the sun lights the world. Less work per eye.");
 		Num("Shadow layers (0 = game)", Plugin.MaxShadowCascades, 1f, 0f, 4f, "0", "At most this many sun shadow layers; each is drawn for both eyes. Fewer = less work, coarser far shadows.");
 		Bool("Unity frame limiter", Plugin.UnityFrameLimiter, "Off = only the VR runtime paces the frames. Try off if the view judders.");
-		Choice("Flat game camera", Plugin.FlatCameraMode, "The game's own camera, not seen in VR. Off = fastest, Full = slowest.");
 
 		Page(SecEyes);
 		Bool("Match shadows in both eyes", Plugin.MatchEyeShadows);
@@ -516,7 +490,7 @@ internal static class SettingsMenu
 			{
 				sel = again;
 			}
-			VRInput.Haptic(mainHand: true, 0.25f, 0.03f);
+			Controls.Haptic(Hand.Main, 0.25f, 0.03f);
 		}
 		catch (Exception ex)
 		{
@@ -530,12 +504,12 @@ internal static class SettingsMenu
 		{
 			return;
 		}
-		if (WaitRelease && !VRInput.IsPressed(VRControl.MainSecondary) && !VRInput.IsPressed(VRControl.MainPrimary) && !VRInput.IsPressed(VRControl.OffSecondary) && !VRInput.IsPressed(VRControl.OffStickClick) && !VRInput.IsPressed(VRControl.MainStickClick) && !VRInput.IsPressed(VRControl.MainTrigger))
+		if (WaitRelease && !Controls.Held(Hand.Main, Btn.Secondary) && !Controls.Held(Hand.Main, Btn.Primary) && !Controls.Held(Hand.Off, Btn.Secondary) && !Controls.Held(Hand.Off, Btn.StickClick) && !Controls.Held(Hand.Main, Btn.StickClick) && !Controls.Held(Hand.Main, Btn.Trigger))
 		{
 			WaitRelease = false;
 		}
 		// Both stick clicks: a short click opens / closes the menu, holding them ~0.8 s re-centres the view.
-		bool both = VRInput.IsPressed(VRControl.MainStickClick) && VRInput.IsPressed(VRControl.OffStickClick);
+		bool both = Controls.Held(Hand.Main, Btn.StickClick) && Controls.Held(Hand.Off, Btn.StickClick);
 		if (both)
 		{
 			if (sticksSince < 0f)
@@ -546,21 +520,21 @@ internal static class SettingsMenu
 			else if (!sticksFired && Time.unscaledTime - sticksSince > 0.8f)
 			{
 				sticksFired = true;
-				VRRig.I?.RequestRecenter();
-				VRInput.Haptic(mainHand: true, 0.6f, 0.1f);
-				VRInput.Haptic(mainHand: false, 0.6f, 0.1f);
+				VRRig.I?.RequestRecenter(full: true);
+				Controls.Haptic(Hand.Main, 0.6f, 0.1f);
+				Controls.Haptic(Hand.Off, 0.6f, 0.1f);
 			}
 		}
-		else if (sticksSince >= 0f && !VRInput.IsPressed(VRControl.MainStickClick) && !VRInput.IsPressed(VRControl.OffStickClick))
+		else if (sticksSince >= 0f && !Controls.Held(Hand.Main, Btn.StickClick) && !Controls.Held(Hand.Off, Btn.StickClick))
 		{
 			sticksSince = -1f;
-			if (!sticksFired && !ItemCalibration.Active && !HandModels.Adjusting)
+			if (!sticksFired && !ItemCalibration.Active)
 			{
 				Toggle();
 			}
 		}
 		// The original Y + left stick click hold still opens / closes it too.
-		if (!VRInput.IsPressed(VRControl.OffSecondary) || !VRInput.IsPressed(VRControl.OffStickClick))
+		if (!Controls.Held(Hand.Off, Btn.Secondary) || !Controls.Held(Hand.Off, Btn.StickClick))
 		{
 			comboSince = -1f;
 			comboFired = false;
@@ -587,12 +561,12 @@ internal static class SettingsMenu
 			Open = false;
 			return;
 		}
-		if (VRInput.WasPressed(VRControl.MainSecondary))
+		if (Controls.Pressed(Hand.Main, Btn.Secondary))
 		{
 			if (inPage)
 			{
 				inPage = false;
-				VRInput.Haptic(mainHand: true, 0.2f, 0.02f);
+				Controls.Haptic(Hand.Main, 0.2f, 0.02f);
 			}
 			else
 			{
@@ -614,11 +588,11 @@ internal static class SettingsMenu
 				tab = 1;
 			}
 		}
-		else if (VRInput.WasPressed(VRControl.OffGrip))
+		else if (Controls.Pressed(Hand.Off, Btn.Grip))
 		{
 			tab = -1;
 		}
-		else if (VRInput.WasPressed(VRControl.MainGrip))
+		else if (Controls.Pressed(Hand.Main, Btn.Grip))
 		{
 			tab = 1;
 		}
@@ -626,11 +600,11 @@ internal static class SettingsMenu
 		{
 			SwitchSection(curSection + tab, inPage);
 		}
-		Vector2 stick = VRInput.MainStick;
+		Vector2 stick = Controls.Stick(Hand.Main);
 		// either stick or the d-pad (Steam Frame) navigates
-		if (stick.sqrMagnitude < VRInput.OffStick.sqrMagnitude)
+		if (stick.sqrMagnitude < Controls.Stick(Hand.Off).sqrMagnitude)
 		{
-			stick = VRInput.OffStick;
+			stick = Controls.Stick(Hand.Off);
 		}
 		int dirY = ((stick.y > 0.6f) ? (-1) : ((stick.y < -0.6f) ? 1 : 0));
 		int dirX = ((stick.x > 0.6f) ? 1 : ((stick.x < -0.6f) ? (-1) : 0));
@@ -650,7 +624,7 @@ internal static class SettingsMenu
 		{
 			dirX = 1;
 		}
-		bool activate = VRInput.WasPressed(VRControl.MainPrimary) || VRInput.WasPressed(VRControl.MainTrigger);
+		bool activate = Controls.Pressed(Hand.Main, Btn.Primary) || Controls.Pressed(Hand.Main, Btn.Trigger);
 		if (!inPage)
 		{
 			if (Repeat(dirY, ref lastDirY, ref nextRepeatY))
@@ -662,7 +636,7 @@ internal static class SettingsMenu
 			{
 				inPage = true;
 				sel = FirstSelectable(curSection);
-				VRInput.Haptic(mainHand: true, 0.2f, 0.02f);
+				Controls.Haptic(Hand.Main, 0.2f, 0.02f);
 			}
 		}
 		else
@@ -700,7 +674,7 @@ internal static class SettingsMenu
 		curSection = (to % n + n) % n;
 		sel = FirstSelectable(curSection);
 		inPage = page && sel >= 0;
-		VRInput.Haptic(mainHand: true, 0.15f, 0.02f);
+		Controls.Haptic(Hand.Main, 0.15f, 0.02f);
 	}
 
 	private static bool Repeat(int dir, ref int last, ref float next)
@@ -867,7 +841,7 @@ internal static class SettingsMenu
 				canvasGo.SetActive(value: true);
 				UIPanel.RecenterForMenu();
 				Render();
-				VRInput.Haptic(mainHand: false, 0.6f, 0.1f);
+				Controls.Haptic(Hand.Off, 0.6f, 0.1f);
 				Plugin.L.LogInfo("Settings menu opened");
 			}
 		}
@@ -886,7 +860,7 @@ internal static class SettingsMenu
 		{
 			canvasGo.SetActive(value: false);
 		}
-		VRInput.Haptic(mainHand: false, 0.4f, 0.05f);
+		Controls.Haptic(Hand.Off, 0.4f, 0.05f);
 	}
 
 	private static GameObject Child(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)

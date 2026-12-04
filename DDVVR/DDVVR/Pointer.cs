@@ -63,7 +63,7 @@ internal static class Pointer
 
 	private static void Toggle()
 	{
-		bool flag = Usable && VRInput.IsPressed(VRControl.MainGrip) && VRInput.IsPressed(VRControl.MainPrimary) && !VRInput.ViewToggleHeld;
+		bool flag = Usable && Controls.Held(Hand.Main, Btn.Grip) && Controls.Held(Hand.Main, Btn.Primary);
 		if (flag && !prevCombo)
 		{
 			On = !On;
@@ -72,7 +72,7 @@ internal static class Pointer
 			{
 				if (Plugin.Haptics.Value)
 				{
-					XR.Haptic(VRInput.MainIndex, 0.6f, 0.08f);
+					XR.Haptic(Controls.Index(Hand.Main), 0.6f, 0.08f);
 				}
 			}
 			catch
@@ -128,7 +128,7 @@ internal static class Pointer
 		if (!Active)
 		{
 			Hide();
-			prevA = VRInput.IsPressed(VRControl.MainPrimary);
+			prevA = Controls.Held(Hand.Main, Btn.Primary);
 			return;
 		}
 		VRRig i = VRRig.I;
@@ -142,11 +142,13 @@ internal static class Pointer
 		Vector3 position = mainAim.position;
 		Vector3 forward = mainAim.forward;
 		PlayerTaskCollider playerTaskCollider = null;
-		Vector3 vector = position + forward * 15f;
+		// lengths are real metres times the view's scale (the diorama is much bigger than life)
+		float sc = VRRig.S;
+		Vector3 vector = position + forward * 15f * sc;
 		bool ground = false;
 		try
 		{
-			Il2CppStructArray<RaycastHit> il2CppStructArray = Physics.RaycastAll(position, forward, 40f, -545, QueryTriggerInteraction.Collide);
+			Il2CppStructArray<RaycastHit> il2CppStructArray = Physics.RaycastAll(position, forward, 40f * sc, -545, QueryTriggerInteraction.Collide);
 			RaycastHit[] array = new RaycastHit[il2CppStructArray.Length];
 			for (int j = 0; j < il2CppStructArray.Length; j++)
 			{
@@ -207,12 +209,12 @@ internal static class Pointer
 			dot.SetActive(value: true);
 		}
 		dot.transform.position = vector;
-		float num3 = 0.03f + 0.004f * Vector3.Distance(position, vector);
+		float num3 = 0.03f * sc + 0.004f * Vector3.Distance(position, vector);
 		dot.transform.localScale = new Vector3(num3, num3, num3);
 		int num4;
-		if (VRInput.IsPressed(VRControl.MainPrimary))
+		if (Controls.Held(Hand.Main, Btn.Primary))
 		{
-			num4 = ((!VRInput.IsPressed(VRControl.MainGrip)) ? 1 : 0);
+			num4 = ((!Controls.Held(Hand.Main, Btn.Grip)) ? 1 : 0);
 			if (num4 != 0 && !prevA)
 			{
 				Fire(playerTaskCollider, vector, ground);
@@ -284,7 +286,7 @@ internal static class Pointer
 				{
 					if (Plugin.Haptics.Value)
 					{
-						XR.Haptic(VRInput.MainIndex, 0.4f, 0.05f);
+						XR.Haptic(Controls.Index(Hand.Main), 0.4f, 0.05f);
 					}
 					return;
 				}

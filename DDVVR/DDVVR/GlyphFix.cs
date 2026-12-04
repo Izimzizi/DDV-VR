@@ -43,7 +43,7 @@ internal static class GlyphFix
 	private static void Watch()
 	{
 		float unscaledTime = Time.unscaledTime;
-		if (VRInput.PadButtons != 0 || VRInput.MainStick.sqrMagnitude > 0.1f || VRInput.OffStick.sqrMagnitude > 0.1f)
+		if (Controls.AnyActive)
 		{
 			lastVR = unscaledTime;
 		}

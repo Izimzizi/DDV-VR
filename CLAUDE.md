@@ -7,7 +7,7 @@ non-commercial; `LICENSES README.txt` must ship with any redistribution. **Open 
 
 - The game is at `E:\SteamLibrary\steamapps\common\Disney Dreamlight Valley` (`GameDir` in `Directory.Build.props`).
 - Unity 6000.0.62f1 IL2CPP, BepInEx 6 be.788, Rewired 1.1.63. Interop assemblies are in `<game>\BepInEx\interop`.
-- The user plays on a **Steam Frame over Steam Link**, with SteamVR as the OpenXR runtime. ViGEm is off (`[Input] VirtualGamepad = false`).
+- The user plays on a **Steam Frame over Steam Link**, with SteamVR as the OpenXR runtime. ViGEm support was removed.
 
 ## Build / test
 
@@ -19,8 +19,8 @@ non-commercial; `LICENSES README.txt` must ship with any redistribution. **Open 
 
 ## Rules from the user
 
-- Build on the mod, don't remove original behaviour. Quest/Index controllers keep the original controls;
-  Steam Frame controllers get the Frame layout (auto-detected).
+- The mod is being rewritten free of King-EJ's code (branch `detach-king-ej`; MIT once none is left). Quest/Index
+  controllers keep their controls; Steam Frame controllers get the Frame layout (auto-detected).
 - In Frame mode the grips are reserved for VR interaction (grabbing).
 - No polling for things that don't change mid-game (e.g. controller type comes from an event).
 - When the user lists problems, collect the whole list before starting fixes.
@@ -66,7 +66,9 @@ this PC. If the game updates, re-run the tools.
   xrWaitFrame, eyes and hands located at the exact XrTime. Render thread (`GL.IssuePluginEvent`): CopyResource
   into the swapchains, xrBeginFrame / xrEndFrame with what each frame was drawn with. D3D11 only. King-EJ's closed
   `OpenXR.dll` is gone. Struct layouts are by hand: an `XrPosef` (all floats) is 4-byte aligned.
-- Input reaches the game through Harmony patches on Rewired (`RewiredBridge`), fired Rewired events
-  (`EventBridge`), and the game's own `global::Input` wrapper (Imported.dll).
-- `VRInput.PadButtons` uses `PadControl` bits; `SteamPad.Merge` ORs in the Frame's d-pad / bumpers / Menu / View.
+- Input: `Controls` reads the VR controllers (+ Frame extras / `SteamPad`). `GameControls` is our own Rewired
+  custom controller (made from the game's "Mobile controller" definition, source id 1) with one map per game
+  context built from `Layouts` (Frame column + Quest/Index column); values are set in `ReInput.InputSourceUpdateEvent`.
+  The game switches our maps with its own (`SetMapsEnabled(state, category)`). Gamepad mode is kept by postfixes on
+  the game's `InputDetectionHelper`. `Gestures` and `HapticCues` sit on top.
 - `reference/` holds the untouched decompiled upstream sources, for diffing.

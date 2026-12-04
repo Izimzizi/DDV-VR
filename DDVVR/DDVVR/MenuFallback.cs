@@ -13,9 +13,9 @@ namespace DDVVR;
 // what the menu is doing so the real cause can be found.
 internal static class MenuFallback
 {
-	private const uint BitSouth = 1u << (int)PadControl.ButtonSouth;
-	private const uint BitUp = 1u << (int)PadControl.DpadUp;
-	private const uint BitDown = 1u << (int)PadControl.DpadDown;
+	private const uint BitSouth = 1u;
+	private const uint BitUp = 2u;
+	private const uint BitDown = 4u;
 
 	private static GameObject startMenu;
 	private static float nextFind;
@@ -64,7 +64,11 @@ internal static class MenuFallback
 				DumpMenu();
 			}
 		}
-		uint b = VRInput.PadButtons;
+		// A, and up / down on the d-pad or the left stick
+		float y = Controls.Stick(Hand.Off).y;
+		uint b = (Controls.Held(Hand.Main, Btn.Primary) ? BitSouth : 0u)
+			| (((Controls.ExtraHeld & Extra.DpadUp) != 0 || y > 0.6f) ? BitUp : 0u)
+			| (((Controls.ExtraHeld & Extra.DpadDown) != 0 || y < -0.6f) ? BitDown : 0u);
 		uint pressedNow = b & ~prevButtons;
 		prevButtons = b;
 		if (startMenu == null)
@@ -294,8 +298,7 @@ internal static class MenuFallback
 		sb.Append(", window focused ").Append(Application.isFocused);
 		try
 		{
-			sb.Append(", game Input: blocked ").Append(global::Input.IsInputBlocked).Append(", ready ").Append(global::Input.IsReady).Append(", has pad ").Append(global::Input.HasGameController()).Append(", anyKeyDown polled ").Append(EventBridge.GameAnyKeyDownCalls).Append("x");
-			EventBridge.GameAnyKeyDownCalls = 0;
+			sb.Append(", game Input: blocked ").Append(global::Input.IsInputBlocked).Append(", ready ").Append(global::Input.IsReady).Append(", has pad ").Append(global::Input.HasGameController());
 		}
 		catch (Exception exg)
 		{

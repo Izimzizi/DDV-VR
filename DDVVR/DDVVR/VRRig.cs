@@ -61,7 +61,7 @@ internal class VRRig
 	// the full-size picture of an eye as it goes to the headset (OpenXR's view size)
 	public RenderTexture OutputTexture(int eye) => (eye == 0) ? leftOut : rightOut;
 
-	// Native pointers of the two output textures, fetched once ([Camera] FastFrameHandover). GetNativeTexturePtr
+	// Native pointers of the two output textures, fetched once. GetNativeTexturePtr
 	// waits for Unity's render thread to catch up, so calling it every frame stalls the main thread until the
 	// current frame has been drawn and stops the two threads from overlapping.
 	private System.IntPtr leftOutPtr;
@@ -71,6 +71,20 @@ internal class VRRig
 	private GraphicsDeviceType deviceType;
 
 	private bool recenterRequested = true;
+
+	// The last re-centre: which way you faced (yaw in the room) and where your head was. Every frame the rig is
+	// placed from these, the view's scale and your eye height, so zooming keeps the same spot under you.
+	private float recYaw;
+	private Vector3 recHead;
+	private bool recenterHeight = true;
+
+	/// <summary>Your eye height in the room (tracking space) that the view's eye level / table is measured from. Set by
+	/// a full re-centre (hold both stick clicks, the settings menu) or "Set eye height here"; automatic re-centres
+	/// (view changes, cutscenes) keep it, so ducking at that moment doesn't stick.</summary>
+	private float eyeY;
+
+	/// <summary>Game metres per real metre right now (1 = life size; the diorama is much bigger).</summary>
+	public static float S => I != null && I.Holder != null ? I.Holder.localScale.x : 1f;
 
 	private int lastPoseFrame = -1;
 
@@ -103,10 +117,6 @@ internal class VRRig
 	private readonly float[] q4b = new float[4];
 
 	private readonly float[] proj = new float[16];
-
-	private GameObject leftHandModel;
-
-	private GameObject rightHandModel;
 
 	private int eyeFixes;
 
@@ -183,8 +193,6 @@ internal class VRRig
 		Application.runInBackground = true;
 		deviceType = SystemInfo.graphicsDeviceType;
 		BuildHierarchy();
-		VRInput.LoadMapping();
-		Safe("laser", Laser.Ensure);
 		Safe("UI screen", UIPanel.Create);
 		try
 		{
@@ -334,7 +342,8 @@ internal class VRRig
 		RightAim = new GameObject("Aim").transform;
 		RightAim.SetParent(RightHand, worldPositionStays: false);
 		RightAim.localRotation = Quaternion.Euler(euler);
-		HandModels.Create(LeftAim, RightAim);
+		ControllerMarkers.Create(LeftAim, RightAim);
+		TurnVignette.Create(Head);
 		if (Plugin.MoveAudioListenerToHead.Value)
 		{
 			headListener = Head.gameObject.AddComponent<AudioListener>();
@@ -411,32 +420,6 @@ internal class VRRig
 		}
 	}
 
-	private static GameObject MakeHandModel(Transform parent, Color color)
-	{
-		try
-		{
-			GameObject gameObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
-			UnityEngine.Object.Destroy(gameObject.GetComponent<Collider>());
-			gameObject.name = "HandModel";
-			gameObject.transform.SetParent(parent, worldPositionStays: false);
-			gameObject.transform.localScale = new Vector3(0.035f, 0.05f, 0.11f);
-			gameObject.transform.localPosition = new Vector3(0f, -0.015f, -0.03f);
-			Renderer component = gameObject.GetComponent<Renderer>();
-			Material material = Util.MakeUnlitMaterial(color, 3000);
-			if (material != null)
-			{
-				component.material = material;
-			}
-			component.shadowCastingMode = ShadowCastingMode.Off;
-			component.receiveShadows = false;
-			return gameObject;
-		}
-		catch (System.Exception ex)
-		{
-			Plugin.L.LogWarning("Hand model creation failed: " + ex.Message);
-			return null;
-		}
-	}
 
 	private bool SetupRenderTextures()
 	{
@@ -660,22 +643,16 @@ internal class VRRig
 		Quaternion localRotation = Quaternion.Euler(Plugin.Vec(Plugin.AimRotationOffset.Value));
 		LeftAim.localRotation = localRotation;
 		RightAim.localRotation = localRotation;
-		float num = Mathf.Clamp(Plugin.WorldScale.Value, 0.2f, 5f);
-		if (Mathf.Abs(Holder.localScale.x - num) > 0.0001f)
-		{
-			Holder.localScale = new Vector3(num, num, num);
-		}
 		{ long t0 = PerfDiag.Now; Game.Tick(); PerfDiag.Add(PerfDiag.GameTick, t0); }
-		VRInput.EnsureFrame();
-		{ long t0 = PerfDiag.Now; RewiredBridge.Tick(); PerfDiag.Add(PerfDiag.RewiredBridge, t0); }
+		{ long t0 = PerfDiag.Now; GameControls.Tick(); PerfDiag.Add(PerfDiag.RewiredBridge, t0); }
 		if (Ready)
 		{
-			VirtualGamepad.Start();
-			VirtualGamepad.Tick();
 			{ long t0 = PerfDiag.Now; MenuFallback.Tick(); PerfDiag.Add(PerfDiag.MenuFallback, t0); }
 		}
 		{ long t0 = PerfDiag.Now; UIPanel.Tick(); PerfDiag.Add(PerfDiag.UIPanelTick, t0); }
 		HandleTurning();
+		Diorama.Tick(this);
+		TurnVignette.Update();
 		// both stick clicks: SettingsMenu (click = menu, hold = re-centre)
 		EnsureEyes();
 		if (headListener != null && Ready && Time.unscaledTime > nextListenerScan)
@@ -703,14 +680,7 @@ internal class VRRig
 				QualitySettings.vSyncCount = 0;
 			}
 		}
-		HandModels.Update();
-		leftHandModel = HandModels.Left;
-		rightHandModel = HandModels.Right;
-		bool flag = Ready && TrackingValid && Plugin.HandModel.Value != "None" && !CharacterHands.On;
-		bool flag2 = false;
-		bool adjusting = HandModels.Adjusting;
-		SetActive(leftHandModel, (flag | adjusting) && (adjusting || !flag2 || !(MainHand == LeftHand)));
-		SetActive(rightHandModel, (flag | adjusting) && (adjusting || !flag2 || !(MainHand == RightHand)));
+		ControllerMarkers.Update(Ready && TrackingValid && !CharacterHands.On);
 	}
 
 	public void LateUpdate()
@@ -730,18 +700,35 @@ internal class VRRig
 		}
 	}
 
-	public void RequestRecenter()
+	/// <summary>Re-centre the view on where you face. full: also takes your eye height from now and puts the diorama
+	/// back to the character at the starting size (what the player asks for); otherwise the height is kept.</summary>
+	public void RequestRecenter(bool full = false)
 	{
 		recenterRequested = true;
+		recenterHeight |= full;
+		if (full)
+		{
+			Diorama.Reset();
+		}
+	}
+
+	/// <summary>Takes your eye height from where your head is now (settings menu).</summary>
+	public void SetEyeHeightHere()
+	{
+		if (TrackingValid)
+		{
+			eyeY = Head.localPosition.y;
+			Plugin.L.LogInfo("Eye height set (" + eyeY.ToString("F2") + " m from where tracking started)");
+		}
 	}
 
 	private void HandleTurning()
 	{
-		if (!Ready || VRInput.MenuContext || !Game.Driving || !Game.FirstPerson || Plugin.RightStickInGameplay.Value || VRInput.IsPressed(VRControl.OffGrip) || HandModels.Adjusting)
+		if (!Ready || Game.MenuContext || !Game.Driving || !Game.FirstPerson || Plugin.RightStickInGameplay.Value || Controls.Held(Hand.Off, Btn.Grip))
 		{
 			return;
 		}
-		float x = VRInput.MainStick.x;
+		float x = Controls.Stick(Hand.Main).x;
 		if (Plugin.SnapTurn.Value)
 		{
 			snapCooldown -= Time.unscaledDeltaTime;
@@ -754,11 +741,13 @@ internal class VRRig
 				float num = Mathf.Sign(x) * Plugin.SnapTurnAngle.Value;
 				RootYaw += num;
 				snapCooldown = 10f;
+				TurnVignette.Snap();
 			}
 		}
 		else if (Mathf.Abs(x) > 0.1f)
 		{
 			RootYaw += x * Plugin.SmoothTurnSpeed.Value * Time.unscaledDeltaTime;
+			TurnVignette.Turning();
 		}
 	}
 
@@ -807,14 +796,6 @@ internal class VRRig
 			{
 				Plugin.L.LogError("Pointer failed: " + ex2.Message);
 			}
-			try
-			{
-				{ long tq = PerfDiag.Now; Laser.UpdateLaser(); PerfDiag.Named("pose: Laser", tq); }
-			}
-			catch (System.Exception ex3)
-			{
-				Plugin.L.LogError("Laser update failed: " + ex3.Message);
-			}
 		}
 		catch (System.Exception ex4)
 		{
@@ -837,22 +818,14 @@ internal class VRRig
 			UiPass.Composite(leftOut, rightOut);
 			PerfDiag.Named("submit: eye blits", tq);
 			tq = PerfDiag.Now;
-			System.IntPtr lp, rp;
-			if (Plugin.FastFrameHandover.Value)
+			// the output textures are made once at startup (AA / DLSS changes don't touch them): their pointers are
+			// fetched once, and again only if Unity has let a texture go
+			if (leftOutPtr == System.IntPtr.Zero || rightOutPtr == System.IntPtr.Zero || !leftOut.IsCreated() || !rightOut.IsCreated())
 			{
-				if (leftOutPtr == System.IntPtr.Zero || rightOutPtr == System.IntPtr.Zero || !leftOut.IsCreated() || !rightOut.IsCreated())
-				{
-					leftOutPtr = leftOut.GetNativeTexturePtr();
-					rightOutPtr = rightOut.GetNativeTexturePtr();
-				}
-				lp = leftOutPtr;
-				rp = rightOutPtr;
+				leftOutPtr = leftOut.GetNativeTexturePtr();
+				rightOutPtr = rightOut.GetNativeTexturePtr();
 			}
-			else
-			{
-				lp = leftOut.GetNativeTexturePtr();
-				rp = rightOut.GetNativeTexturePtr();
-			}
+			System.IntPtr lp = leftOutPtr, rp = rightOutPtr;
 			PerfDiag.Named("submit: texture pointers", tq);
 			tq = PerfDiag.Now;
 			XR.Submit(lp, rp);
@@ -921,21 +894,43 @@ internal class VRRig
 		if (recenterRequested && TrackingValid)
 		{
 			recenterRequested = false;
-			Vector3 localPosition = Head.localPosition;
-			float y = Head.localRotation.eulerAngles.y;
-			Quaternion quaternion = Quaternion.Euler(0f, 0f - y, 0f);
-			float x = Holder.localScale.x;
-			Holder.localRotation = quaternion;
-			Holder.localPosition = -(quaternion * localPosition) * x;
-			Plugin.L.LogInfo("Recentered (yaw " + y.ToString("F1") + ")");
+			recHead = Head.localPosition;
+			recYaw = Head.localRotation.eulerAngles.y;
+			if (recenterHeight)
+			{
+				recenterHeight = false;
+				eyeY = recHead.y;
+			}
+			Plugin.L.LogInfo("Recentered (yaw " + recYaw.ToString("F1") + ")");
 		}
-		float num = Mathf.Clamp(Plugin.NearClip.Value, 0.005f, 1f);
+		PlaceHolder();
+		float num = Mathf.Clamp(Plugin.NearClip.Value, 0.005f, 1f) * S;
 		if (LeftEye.nearClipPlane != num)
 		{
 			LeftEye.nearClipPlane = num;
 			RightEye.nearClipPlane = num;
 		}
 		ApplyProjection();
+	}
+
+	// The point of the room that lands on the anchor: your head (at the eye height) in first person and when
+	// watching from the game's camera; in the diorama the table in front of you, below your eyes.
+	private void PlaceHolder()
+	{
+		float s = Game.AnchorScale;
+		if (Mathf.Abs(Holder.localScale.x - s) > 0.0001f)
+		{
+			Holder.localScale = new Vector3(s, s, s);
+		}
+		Quaternion q = Quaternion.Euler(0f, -recYaw, 0f);
+		Vector3 t = new Vector3(recHead.x, eyeY, recHead.z);
+		if (Game.DioramaView)
+		{
+			t += Quaternion.Euler(0f, recYaw, 0f) * Vector3.forward * Plugin.DioramaTableDistance.Value;
+			t.y -= Plugin.DioramaTableHeight.Value;
+		}
+		Holder.localRotation = q;
+		Holder.localPosition = -(q * t) * s;
 	}
 
 	private static Vector3 ToPos(float[] p)

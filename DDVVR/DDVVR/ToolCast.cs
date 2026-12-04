@@ -212,7 +212,7 @@ internal static class ToolCast
 				{
 					holding = true;
 					holdStart = now;
-					VRInput.Haptic(c == rig.MainHand, 0.3f, 0.08f);
+					Controls.Haptic(c == rig.MainHand ? Hand.Main : Hand.Off, 0.3f, 0.08f);
 					if (logs++ < 40)
 					{
 						Plugin.L.LogInfo("Cast: back swing - holding cast (the circle moves out)");
@@ -237,7 +237,7 @@ internal static class ToolCast
 			}
 			if (flung && now - holdStart >= minHold)
 			{
-				VRInput.Haptic(c == rig.MainHand, 0.8f, 0.12f);
+				Controls.Haptic(c == rig.MainHand ? Hand.Main : Hand.Off, 0.8f, 0.12f);
 				Release("flung forward at " + flingSpeed.ToString("0.0") + " m/s - cast (held " + (now - holdStart).ToString("0.00") + " s)");
 				castAt = now;
 			}
@@ -256,6 +256,7 @@ internal static class ToolCast
 		}
 		else if (!wasBite)
 		{
+			HapticCues.FishBite();
 			// cranking counts from the moment the fish bites
 			ToolReel.Mark();
 		}
@@ -294,7 +295,7 @@ internal static class ToolCast
 			crankFrom = ToolReel.Cranked;
 			yankReady = now + 0.5f;
 			ToolSwing.PressUse();
-			VRInput.Haptic(c == rig.MainHand, 0.5f, 0.1f);
+			Controls.Haptic(c == rig.MainHand ? Hand.Main : Hand.Off, 0.5f, 0.1f);
 			if (logs++ < 40)
 			{
 				Plugin.L.LogInfo("Cast: reel cranked with no bite - press (" + (hooked ? "outside the zone: the fish gets away" : "reel in / cancel") + ")");
@@ -306,7 +307,7 @@ internal static class ToolCast
 			// pulled up with no fish on the hook: reel the line in (the button does the same)
 			yankReady = now + 0.5f;
 			ToolSwing.PressUse();
-			VRInput.Haptic(c == rig.MainHand, 0.5f, 0.1f);
+			Controls.Haptic(c == rig.MainHand ? Hand.Main : Hand.Off, 0.5f, 0.1f);
 			if (logs++ < 40)
 			{
 				Plugin.L.LogInfo("Cast: pulled up with no bite at " + speed.ToString("0.0") + " m/s - reel in (cancel)");
@@ -319,7 +320,7 @@ internal static class ToolCast
 			biteAnswered = true;
 			answeredAt = now;
 			ToolSwing.PressUse();
-			VRInput.Haptic(c == rig.MainHand, 0.9f, 0.1f);
+			Controls.Haptic(c == rig.MainHand ? Hand.Main : Hand.Off, 0.9f, 0.1f);
 			if (logs++ < 40)
 			{
 				Plugin.L.LogInfo("Cast: reel cranked " + ToolReel.SinceMark.ToString("0") + " deg (" + (reeling ? "reeling round" : "fish bit") + ") - press");
@@ -332,7 +333,7 @@ internal static class ToolCast
 			biteAnswered = true;
 			answeredAt = now;
 			ToolSwing.PressUse();
-			VRInput.Haptic(c == rig.MainHand, 0.9f, 0.1f);
+			Controls.Haptic(c == rig.MainHand ? Hand.Main : Hand.Off, 0.9f, 0.1f);
 			if (logs++ < 40)
 			{
 				Plugin.L.LogInfo("Cast: yank at " + speed.ToString("0.0") + " m/s (" + (reeling ? "reeling round" : "fish bit") + ") - press");

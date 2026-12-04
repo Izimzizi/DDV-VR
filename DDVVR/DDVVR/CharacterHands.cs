@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace DDVVR;
 
-// First person with the character's own hands instead of the VR hand models ([Hands] CharacterHands).
+// First person with the character's own hands on the controllers (always on).
 // The body is hidden in first person (Body3P). The game's combined body mesh is locked (no skin weights to
 // read), so they are measured: a snapshot of the body is baked, then each hand / finger / forearm bone in turn
 // is moved 1 m (its children kept in place) and baked again - how far a vertex moved is its weight on that
@@ -100,7 +100,7 @@ internal static class CharacterHands
 	{
 		get
 		{
-			if (Plugin.CharacterHands.Value && HeldItem.Active)
+			if (HeldItem.Active)
 			{
 				return !failed;
 			}
@@ -113,7 +113,7 @@ internal static class CharacterHands
 	{
 		get
 		{
-			if (Plugin.CharacterHands.Value && !failed && VRRig.Ready && Game.MenuContext && Plugin.ViewMode.Value == "FirstPerson" && Game.PlayerT != null && HeldItem.Hand != null)
+			if (!failed && VRRig.Ready && Game.MenuContext && Plugin.ViewMode.Value == "FirstPerson" && Game.PlayerT != null && HeldItem.Hand != null)
 			{
 				return hands.Count > 0;
 			}

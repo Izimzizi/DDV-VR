@@ -75,6 +75,9 @@
     <Reference Include="DDV.GraphicsPipeline.Runtime">
       <HintPath>$(GameDir)\BepInEx\interop\DDV.GraphicsPipeline.Runtime.dll</HintPath>
     </Reference>
+    <Reference Include="Meta.Definitions">
+      <HintPath>$(GameDir)\BepInEx\interop\Meta.Definitions.dll</HintPath>
+    </Reference>
     <Reference Include="Imported">
       <HintPath>$(GameDir)\BepInEx\interop\Imported.dll</HintPath>
     </Reference>

@@ -39,6 +39,13 @@ internal static class Game
 
 	public static bool FirstPerson;
 
+	/// <summary>The diorama view is shown (ViewMode Diorama, in the world, not a cutscene / build mode / a scene the
+	/// game shows with its own camera).</summary>
+	public static bool DioramaView;
+
+	/// <summary>Game metres per real metre for the current view (VRRig scales the rig by it).</summary>
+	public static float AnchorScale = 1f;
+
 	public static Quaternion AimRot = Quaternion.identity;
 
 	public static Vector3 AimPos;
@@ -46,10 +53,6 @@ internal static class Game
 	public static Vector2 AimStick;
 
 	private static float nextFind;
-
-	private static float diagAt = -1f;
-
-	private static bool diagDone;
 
 	private static Vector3 camPos;
 
@@ -77,7 +80,6 @@ internal static class Game
 
 	private static readonly System.Collections.Generic.Dictionary<IntPtr, bool> savedPost = new System.Collections.Generic.Dictionary<IntPtr, bool>();
 
-	private static string lastFlatMode;
 
 	private static bool lastEyePost;
 
@@ -112,9 +114,7 @@ internal static class Game
 
 	private static bool loggedOverlay;
 
-	private const int LiteMask = 3932176;
 
-	private static bool liteOn;
 
 	public static int OverlayRenderer = -1;
 
@@ -147,11 +147,11 @@ internal static class Game
 		{
 		}
 		long tc = PerfDiag.Now;
-		bool? flag4 = RewiredBridge.CategoryOn("PlayerMovement");
+		bool? flag4 = GameControls.ContextOn("PlayerMovement");
 		bool flag5 = flag4 ?? true;
 		Paused = flag;
 		bool flag6 = MenuCamActive();
-		bool flag7 = RewiredBridge.CategoryOn("FishingMinigame") == true;
+		bool flag7 = GameControls.ContextOn("FishingMinigame") == true;
 		PerfDiag.Named("tick: Rewired categories + menu cameras", tc);
 		bool flag8 = (flag || !flag2 || !flag3 || (!flag5 && !HandHud.WheelOpen && !flag7)) | flag6;
 		int num = (int)((flag ? 1u : 0u) | (uint)(flag2 ? 2 : 0) | (uint)(flag3 ? 4 : 0)) | ((!flag4.HasValue) ? 8 : (flag5 ? 16 : 0));
@@ -164,7 +164,7 @@ internal static class Game
 			}
 		}
 		MenuContext = flag8;
-		BuildMode = (RewiredBridge.CategoryOn("GridEditMovement") == true && !flag) & flag3;
+		BuildMode = (GameControls.ContextOn("GridEditMovement") == true && !flag) & flag3;
 		if (BuildMode != lastBuild)
 		{
 			lastBuild = BuildMode;
@@ -175,12 +175,6 @@ internal static class Game
 		VRRig i = VRRig.I;
 		Driving = ((VRRig.Ready && i != null && i.TrackingValid) & flag2 & flag3) && !flag8;
 		HasGameYaw = haveCamPos;
-		if (VRRig.Ready && !ItemCalibration.Active && !ItemCalibration.WaitRelease && VRInput.ViewTogglePressed())
-		{
-			Plugin.ViewMode.Value = ((Plugin.ViewMode.Value == "FirstPerson") ? "Normal" : "FirstPerson");
-			VRInput.Haptic(mainHand: true, 0.4f, 0.05f);
-			Plugin.L.LogInfo("View: " + Plugin.ViewMode.Value);
-		}
 		long tcs = PerfDiag.Now;
 		InCutscene = CutsceneOn();
 		PerfDiag.Named("tick: CutsceneOn", tcs);
@@ -199,6 +193,7 @@ internal static class Game
 		// something with that camera, so the view goes to it as before.
 		bool flag11 = !flag8 || (Plugin.MenusInFirstPerson.Value && InWorld && (!flag3 || flag6));
 		FirstPerson = (Plugin.ViewMode.Value == "FirstPerson" && PlayerT != null) & flag2 && flag11 && !InCutscene && !MenuTheater.Active;
+		DioramaView = Plugin.ViewMode.Value != "FirstPerson" && PlayerT != null && flag2 && flag11 && InWorld && !InCutscene && !MenuTheater.Active && !BuildMode;
 		if (flag8 != lastMenu)
 		{
 			lastMenu = flag8;
@@ -232,17 +227,8 @@ internal static class Game
 		GlyphFix.Tick();
 		PerfDiag.Named("tick: GlyphFix", t1);
 		PerfDiag.Add(PerfDiag.OtherTicks, t1);
-		if (!VirtualGamepad.Active)
-		{
-			try
-			{
-				{ long t0 = PerfDiag.Now; EventBridge.Tick(); PerfDiag.Named("tick: EventBridge", t0); PerfDiag.Add(PerfDiag.EventBridge, t0); }
-			}
-			catch (Exception ex)
-			{
-				Plugin.L.LogWarning("Input event bridge: " + ex.Message);
-			}
-		}
+		Gestures.Update();
+		HapticCues.Update();
 		{ long t0 = PerfDiag.Now; WorldIcons.Tick(); PerfDiag.Named("tick: WorldIcons", t0); PerfDiag.Add(PerfDiag.WorldIcons, t0); }
 		{ long t0 = PerfDiag.Now; HandHud.Tick(); PerfDiag.Named("tick: HandHud", t0); PerfDiag.Add(PerfDiag.HandHud, t0); }
 		{ long t0 = PerfDiag.Now; HeldItem.Tick(); PerfDiag.Add(PerfDiag.HeldItem, t0); }
@@ -250,18 +236,6 @@ internal static class Game
 		{ long t0 = PerfDiag.Now; ToolSwing.Tick(); ToolPour.Tick(); PerfDiag.Add(PerfDiag.ToolSwing, t0); }
 		{ long t0 = PerfDiag.Now; BodyFacing.Tick(); PerfDiag.Named("tick: BodyFacing", t0); PerfDiag.Add(PerfDiag.OtherTicks, t0); }
 		{ long t0 = PerfDiag.Now; ToolDiag.Tick(); PerfDiag.Add(PerfDiag.ToolDiag, t0); }
-		if (!diagDone && PlayerT != null && VRRig.Ready)
-		{
-			if (diagAt < 0f)
-			{
-				diagAt = Time.unscaledTime + 4f;
-			}
-			else if (Time.unscaledTime > diagAt)
-			{
-				diagDone = true;
-				Diagnostics.DumpScene();
-			}
-		}
 	}
 
 	private static void Find()
@@ -327,8 +301,6 @@ internal static class Game
 			{
 				headBone = FindHead(PlayerT);
 				Plugin.L.LogInfo("Player: " + Util.Path(PlayerT) + ", head " + ((headBone != null) ? Util.Path(headBone) : "not found (using a fixed eye height)"));
-				diagDone = false;
-				diagAt = -1f;
 			}
 		}
 		if (MainCam != null && MainCam.Pointer != lastMainCam)
@@ -584,30 +556,8 @@ internal static class Game
 		{
 			return;
 		}
-		string value = Plugin.FlatCameraMode.Value;
-		if (value != lastFlatMode)
-		{
-			// log the cameras again (post-processing per camera) a few seconds after the flat camera mode changes
-			if (lastFlatMode != null)
-			{
-				diagDone = false;
-				diagAt = -1f;
-				Plugin.L.LogInfo("Flat game camera mode: " + lastFlatMode + " -> " + value);
-			}
-			lastFlatMode = value;
-		}
-		if (value == "Off")
-		{
-			BlankFlatCameras();
-		}
-		else if (value == "Lite")
-		{
-			LiteFlatCamera();
-		}
-		else
-		{
-			UnblankFlatCamera();
-		}
+		// the flat game camera never draws the scene: the VR eyes do
+		BlankFlatCameras();
 		if (Time.unscaledTime > nextCopy)
 		{
 			nextCopy = Time.unscaledTime + 1f;
@@ -654,6 +604,7 @@ internal static class Game
 	public static void GetAnchor(VRRig rig, out Vector3 pos, out float yaw, out bool followYaw, out float pitch)
 	{
 		pitch = 0f;
+		AnchorScale = 1f;
 		if (MenuTheater.Active)
 		{
 			followYaw = true;
@@ -667,15 +618,21 @@ internal static class Game
 			followYaw = true;
 			yaw = camYaw;
 			pitch = Mathf.Clamp(camPitch * Mathf.Clamp(Plugin.BuildModeTilt.Value, 0f, 1.5f), -89f, 89f);
-			pos = camPos + Vector3.up * Plugin.NormalViewHeightOffset.Value;
+			pos = camPos;
 			return;
 		}
-		if (!FirstPerson && haveCamPos && !MenuContext)
+		if (DioramaView)
 		{
-			pitch = Mathf.Clamp(Plugin.NormalViewPitch.Value, -80f, 80f);
+			// the table: the character in the middle, turned and zoomed by the player (Diorama)
+			followYaw = false;
+			yaw = rig.RootYaw;
+			AnchorScale = Diorama.Scale;
+			pos = Smooth(Diorama.Pivot);
+			return;
 		}
 		if (FirstPerson && PlayerT != null)
 		{
+			AnchorScale = Mathf.Clamp(Plugin.WorldScale.Value, 0.2f, 5f);
 			followYaw = false;
 			yaw = rig.RootYaw;
 			Vector3 p;
@@ -703,14 +660,8 @@ internal static class Game
 			pos = rig.Root.position;
 			return;
 		}
-		Vector3 p2 = camPos;
-		if (PlayerT != null && !InCutscene)
-		{
-			float num2 = Mathf.Clamp(Plugin.NormalViewZoom.Value, 0.2f, 2f);
-			p2 = PlayerT.position + (camPos - PlayerT.position) * num2;
-		}
-		p2 += Vector3.up * Plugin.NormalViewHeightOffset.Value;
-		pos = Smooth(p2);
+		// cutscenes and scenes the game shows with its own camera: from where that camera is, life size
+		pos = Smooth(camPos);
 	}
 
 	private static Vector3 Smooth(Vector3 p)
@@ -758,18 +709,7 @@ internal static class Game
 		try
 		{
 			UniversalAdditionalCameraData universalAdditionalCameraData = Util.UData(mainCam);
-			if (liteOn)
-			{
-				liteOn = false;
-				if (blanked.TryGetValue(pointer, out var value) && value.Value != 0)
-				{
-					mainCam.cullingMask = value.Value;
-				}
-			}
-			if (mainCam.cullingMask != 3932176)
-			{
-				blanked[pointer] = new System.Collections.Generic.KeyValuePair<Camera, int>(mainCam, mainCam.cullingMask);
-			}
+			blanked[pointer] = new System.Collections.Generic.KeyValuePair<Camera, int>(mainCam, mainCam.cullingMask);
 			if (!savedPost.ContainsKey(pointer))
 			{
 				savedPost[pointer] = universalAdditionalCameraData.renderPostProcessing;
@@ -807,97 +747,6 @@ internal static class Game
 			{
 				loggedOverlay = true;
 				Plugin.L.LogWarning("Could not switch the flat camera off (" + ex.Message + ")");
-			}
-		}
-	}
-
-	private static void UnblankFlatCamera()
-	{
-		Camera mainCam = MainCam;
-		if (mainCam == null || !blanked.ContainsKey(mainCam.Pointer))
-		{
-			return;
-		}
-		try
-		{
-			UniversalAdditionalCameraData universalAdditionalCameraData = Util.UData(mainCam);
-			if (universalAdditionalCameraData.renderType != CameraRenderType.Base)
-			{
-				universalAdditionalCameraData.renderType = CameraRenderType.Base;
-			}
-			int value = blanked[mainCam.Pointer].Value;
-			if (value != 0 && mainCam.cullingMask != value)
-			{
-				mainCam.cullingMask = value;
-			}
-			// the game's own setting now: the value saved when the camera was first switched off can be from another
-			// graphics preset (e.g. the title screen or Ultra Low, both without post-processing)
-			bool post = savedPost.TryGetValue(mainCam.Pointer, out var value2) && value2;
-			try
-			{
-				post = global::GraphicSettings.EnablePostProcess;
-			}
-			catch
-			{
-			}
-			universalAdditionalCameraData.renderPostProcessing = post;
-			savedPost.Remove(mainCam.Pointer);
-			blanked.Remove(mainCam.Pointer);
-			liteOn = false;
-			Plugin.L.LogInfo("Flat game camera drawing everything again");
-		}
-		catch
-		{
-		}
-	}
-
-	private static void LiteFlatCamera()
-	{
-		Camera mainCam = MainCam;
-		if (mainCam == null)
-		{
-			return;
-		}
-		IntPtr pointer = mainCam.Pointer;
-		try
-		{
-			UniversalAdditionalCameraData universalAdditionalCameraData = Util.UData(mainCam);
-			if (mainCam.cullingMask != 3932176 && mainCam.cullingMask != 0)
-			{
-				blanked[pointer] = new System.Collections.Generic.KeyValuePair<Camera, int>(mainCam, mainCam.cullingMask);
-			}
-			else if (!blanked.ContainsKey(pointer))
-			{
-				blanked[pointer] = new System.Collections.Generic.KeyValuePair<Camera, int>(mainCam, mainCam.cullingMask);
-			}
-			if (!savedPost.ContainsKey(pointer))
-			{
-				savedPost[pointer] = universalAdditionalCameraData.renderPostProcessing;
-			}
-			if (universalAdditionalCameraData.renderType != CameraRenderType.Base)
-			{
-				universalAdditionalCameraData.renderType = CameraRenderType.Base;
-			}
-			if (mainCam.cullingMask != 3932176)
-			{
-				mainCam.cullingMask = 3932176;
-			}
-			if (universalAdditionalCameraData.renderPostProcessing)
-			{
-				universalAdditionalCameraData.renderPostProcessing = false;
-			}
-			if (!liteOn)
-			{
-				liteOn = true;
-				Plugin.L.LogInfo("Flat game camera: lite (water / effects only, for the fish bubbles)");
-			}
-		}
-		catch (Exception ex)
-		{
-			if (!liteOn)
-			{
-				liteOn = true;
-				Plugin.L.LogWarning("Flat camera lite: " + ex.Message);
 			}
 		}
 	}
@@ -991,6 +840,26 @@ internal static class Game
 		}
 	}
 
+	// The game's own post-processing setting, from its graphics preset. Not GraphicSettings.EnablePostProcess:
+	// that is only the flat game camera's flag (SystemRoot's player camera data), which the mod itself switches off
+	// for a lite flat camera, so reading it there turned the eyes' post-processing off for good. fallback: when the
+	// preset isn't loaded yet.
+	private static bool GamePostProcessing(bool fallback)
+	{
+		try
+		{
+			global::GraphicSettingsData d = global::GraphicSettings.CurrentGraphicSettingsData;
+			if (d != null)
+			{
+				return d.EnablePostProcess;
+			}
+		}
+		catch
+		{
+		}
+		return fallback;
+	}
+
 	public static void CopyToEyes(bool full)
 	{
 		VRRig i = VRRig.I;
@@ -1030,16 +899,7 @@ internal static class Game
 		catch
 		{
 		}
-		// The game's own post-processing setting (from its graphics preset). The flat camera's state is not usable
-		// once the flat camera is switched off or lite: it is saved once, and that can happen on the title screen,
-		// where the game has post-processing off, so the eyes stayed without it and the switch did nothing.
-		try
-		{
-			flag = global::GraphicSettings.EnablePostProcess;
-		}
-		catch
-		{
-		}
+		flag = GamePostProcessing(flag);
 		Camera[] array = new Camera[2] { i.LeftEye, i.RightEye };
 		foreach (Camera camera in array)
 		{
