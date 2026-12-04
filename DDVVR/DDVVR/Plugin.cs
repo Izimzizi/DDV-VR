@@ -266,7 +266,6 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<string> HandHudRightOffset;
 
-	internal static ConfigEntry<string> FlatCameraMode;
 
 	internal static ConfigEntry<string> ScreenOnlyPrompts;
 
@@ -418,7 +417,6 @@ public class Plugin : BasePlugin
 		AnchorSmoothing = Config.Bind("Camera", "AnchorSmoothing", 0f, "Smooths out bumps of the view position (e.g. 15). 0 = off.");
 		NearClip = Config.Bind("Camera", "NearClip", 0.03f, "Near clip plane of the VR eyes (metres).");
 		MinFarClip = Config.Bind("Camera", "MinFarClip", 300f, "Minimum draw distance for the VR eyes.");
-		FlatCameraMode = Config.Bind("Camera", "FlatCameraMode", "Full", new ConfigDescription("The game's own (flat) camera, which the headset does not need (the desktop window shows the headset's view either way): Off = draws nothing (fastest), Lite = draws only water / effects (cheap), Full = draws the whole scene again (slowest, nothing to see for it).", new AcceptableValueList<string>("Off", "Lite", "Full")));
 		MoveAudioListenerToHead = Config.Bind("Camera", "MoveAudioListenerToHead", defaultValue: false, "Hear the game from your headset position (false = from the game's own listener).");
 		PostProcessing = Config.Bind("Camera", "PostProcessing", defaultValue: true, "Render the game's post-processing (colour grading, bloom...) in the headset.");
 		AntiAliasing = Config.Bind("Camera", "AntiAliasing", "MSAA4", new ConfigDescription("Smooths jagged edges in the headset. MSAA2 / MSAA4 / MSAA8 = hardware multisampling (steady edges, best in VR; costs GPU, more samples cost more); FXAA / SMAA = an edge-blur pass (cheap, slightly soft, needs PostProcessing and the game's post-processing on); TAA = temporal anti-aliasing, built up over several frames (also smooths leaves and other fine detail MSAA can't; can smear a little on fast movement; needs post-processing on); DLAA = NVIDIA DLSS at full resolution (NVIDIA RTX graphics cards only): temporal like TAA but sharper, also smooths leaves; costs more GPU than TAA; DLSS Quality / Balanced / Performance = the eyes drawn at 67 / 58 / 50 % size per side and brought up to full size by DLSS (faster, a little softer the lower you go; same DlssPreset); Auto = whatever the game's graphics preset uses (its TAA becomes SMAA); None = off.", new AcceptableValueList<string>("Auto", "None", "FXAA", "SMAA", "MSAA2", "MSAA4", "MSAA8", "TAA", "DLAA", "DLSS Quality", "DLSS Balanced", "DLSS Performance")));

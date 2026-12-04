@@ -234,7 +234,6 @@ internal static class SettingsMenu
 		Bool("Extra lights (lamps...)", Plugin.ExtraLights, "Off = only the sun lights the world. Less work per eye.");
 		Num("Shadow layers (0 = game)", Plugin.MaxShadowCascades, 1f, 0f, 4f, "0", "At most this many sun shadow layers; each is drawn for both eyes. Fewer = less work, coarser far shadows.");
 		Bool("Unity frame limiter", Plugin.UnityFrameLimiter, "Off = only the VR runtime paces the frames. Try off if the view judders.");
-		Choice("Flat game camera", Plugin.FlatCameraMode, "The game's own camera, not seen in VR. Off = fastest, Full = slowest.");
 
 		Page(SecEyes);
 		Bool("Match shadows in both eyes", Plugin.MatchEyeShadows);

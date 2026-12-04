@@ -149,11 +149,14 @@ becomes that version's section, and the release notes on GitHub are taken from i
   settings are gone (`HandModel`, `CustomHand*`, `HandShader`, `SwapHandShape`, `FlipHandFaces`,
   `HandDoubleSided`, `HandColor`, `Left/RightHand Position/Rotation/Scale`, `MirrorRightFromLeft`), and so is
   `WeaponInHand`.
+- `[Camera] FlatCameraMode` and "Flat game camera" in the VR settings menu: the game's own (flat) camera is
+  always off. Lite and Full drew the scene a second time for nothing (the desktop window shows the headset's view,
+  and the fish bubbles show without it).
 - **ViGEm virtual gamepad** (`[Input] VirtualGamepad`): input reaches the game through Rewired directly.
 - The aiming laser (`[Aiming] LaserSight`, `LaserButton`) and the developer scene dump.
 - Settings that nothing read (also not in upstream 0.1.26), so they did nothing: "Same picture in both eyes"
   in the VR settings menu (`[Camera] SameImageBothEyes`), and the config entries `[Camera] EyeFix`,
-  `DisableFlatCameraRendering` (`FlatCameraMode` does this), `[View] EyeHeightSmoothing`, `HideReticle`,
+  `DisableFlatCameraRendering` (the flat camera is always off), `[View] EyeHeightSmoothing`, `HideReticle`,
   `NoAimCrouch`, `FirstPersonKeepWalls`, `[Aiming] FlashlightInLeftHand`, `FlashlightPositionOffset`,
   `AdjustHoldTime`, `AdjustWeapon`, `ShotsAlongLaser`, `NoAutoAim`, `[Controls] PointerTapMode`,
   `[UI] HandHudGunOffset`, `SpeechBubbleSize` and `[Input] ControlsVersion`. Old values left in the config file
@@ -161,9 +164,6 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Fixed
 
-- Switching the flat game camera to Lite turned the headset's post-processing off for good (until the graphics
-  preset changed): the mod read the game's post-processing setting from the flat camera, which Lite switches off. It
-  now reads it from the game's graphics preset.
 - Smart cull Auto hid almost nothing when the main thread is the limit: frames then miss the headset's time by
   only a little, which it didn't count as late. It now also raises the hiding while the headset gets fewer than
   94% of its frame rate.
@@ -181,10 +181,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - The render effects the game switches with its graphics preset (SSAO) stayed as they were when the mod first saw
   them (off at the title screen), so SSAO never came on and its switch in the VR settings menu did nothing. They now
   follow the game's preset; the menu switch turns them off.
-- Switching the flat game camera back to Full gave it the post-processing setting saved when it was first switched
-  off (often from the title screen or another preset, without post-processing). It now gets the game's current
-  setting.
-- With the flat game camera Off or Lite, the eyes could stay without post-processing (it was read from the flat
+- With the flat game camera off, the eyes could stay without post-processing (it was read from the flat
   camera once, e.g. on the title screen) and the Post processing switch did nothing. The eyes now follow the
   game's own post-processing setting.
 - With `SkipIntros` on, the game could crash at the start menu. (#9, #12)

@@ -80,7 +80,6 @@ internal static class Game
 
 	private static readonly System.Collections.Generic.Dictionary<IntPtr, bool> savedPost = new System.Collections.Generic.Dictionary<IntPtr, bool>();
 
-	private static string lastFlatMode;
 
 	private static bool lastEyePost;
 
@@ -115,9 +114,7 @@ internal static class Game
 
 	private static bool loggedOverlay;
 
-	private const int LiteMask = 3932176;
 
-	private static bool liteOn;
 
 	public static int OverlayRenderer = -1;
 
@@ -559,27 +556,8 @@ internal static class Game
 		{
 			return;
 		}
-		string value = Plugin.FlatCameraMode.Value;
-		if (value != lastFlatMode)
-		{
-			if (lastFlatMode != null)
-			{
-				Plugin.L.LogInfo("Flat game camera mode: " + lastFlatMode + " -> " + value);
-			}
-			lastFlatMode = value;
-		}
-		if (value == "Off")
-		{
-			BlankFlatCameras();
-		}
-		else if (value == "Lite")
-		{
-			LiteFlatCamera();
-		}
-		else
-		{
-			UnblankFlatCamera();
-		}
+		// the flat game camera never draws the scene: the VR eyes do
+		BlankFlatCameras();
 		if (Time.unscaledTime > nextCopy)
 		{
 			nextCopy = Time.unscaledTime + 1f;
@@ -731,18 +709,7 @@ internal static class Game
 		try
 		{
 			UniversalAdditionalCameraData universalAdditionalCameraData = Util.UData(mainCam);
-			if (liteOn)
-			{
-				liteOn = false;
-				if (blanked.TryGetValue(pointer, out var value) && value.Value != 0)
-				{
-					mainCam.cullingMask = value.Value;
-				}
-			}
-			if (mainCam.cullingMask != 3932176)
-			{
-				blanked[pointer] = new System.Collections.Generic.KeyValuePair<Camera, int>(mainCam, mainCam.cullingMask);
-			}
+			blanked[pointer] = new System.Collections.Generic.KeyValuePair<Camera, int>(mainCam, mainCam.cullingMask);
 			if (!savedPost.ContainsKey(pointer))
 			{
 				savedPost[pointer] = universalAdditionalCameraData.renderPostProcessing;
@@ -780,90 +747,6 @@ internal static class Game
 			{
 				loggedOverlay = true;
 				Plugin.L.LogWarning("Could not switch the flat camera off (" + ex.Message + ")");
-			}
-		}
-	}
-
-	private static void UnblankFlatCamera()
-	{
-		Camera mainCam = MainCam;
-		if (mainCam == null || !blanked.ContainsKey(mainCam.Pointer))
-		{
-			return;
-		}
-		try
-		{
-			UniversalAdditionalCameraData universalAdditionalCameraData = Util.UData(mainCam);
-			if (universalAdditionalCameraData.renderType != CameraRenderType.Base)
-			{
-				universalAdditionalCameraData.renderType = CameraRenderType.Base;
-			}
-			int value = blanked[mainCam.Pointer].Value;
-			if (value != 0 && mainCam.cullingMask != value)
-			{
-				mainCam.cullingMask = value;
-			}
-			// the game's own setting now: the value saved when the camera was first switched off can be from another
-			// graphics preset (e.g. the title screen or Ultra Low, both without post-processing)
-			bool post = GamePostProcessing(savedPost.TryGetValue(mainCam.Pointer, out var value2) && value2);
-			universalAdditionalCameraData.renderPostProcessing = post;
-			savedPost.Remove(mainCam.Pointer);
-			blanked.Remove(mainCam.Pointer);
-			liteOn = false;
-			Plugin.L.LogInfo("Flat game camera drawing everything again");
-		}
-		catch
-		{
-		}
-	}
-
-	private static void LiteFlatCamera()
-	{
-		Camera mainCam = MainCam;
-		if (mainCam == null)
-		{
-			return;
-		}
-		IntPtr pointer = mainCam.Pointer;
-		try
-		{
-			UniversalAdditionalCameraData universalAdditionalCameraData = Util.UData(mainCam);
-			if (mainCam.cullingMask != 3932176 && mainCam.cullingMask != 0)
-			{
-				blanked[pointer] = new System.Collections.Generic.KeyValuePair<Camera, int>(mainCam, mainCam.cullingMask);
-			}
-			else if (!blanked.ContainsKey(pointer))
-			{
-				blanked[pointer] = new System.Collections.Generic.KeyValuePair<Camera, int>(mainCam, mainCam.cullingMask);
-			}
-			if (!savedPost.ContainsKey(pointer))
-			{
-				savedPost[pointer] = universalAdditionalCameraData.renderPostProcessing;
-			}
-			if (universalAdditionalCameraData.renderType != CameraRenderType.Base)
-			{
-				universalAdditionalCameraData.renderType = CameraRenderType.Base;
-			}
-			if (mainCam.cullingMask != 3932176)
-			{
-				mainCam.cullingMask = 3932176;
-			}
-			if (universalAdditionalCameraData.renderPostProcessing)
-			{
-				universalAdditionalCameraData.renderPostProcessing = false;
-			}
-			if (!liteOn)
-			{
-				liteOn = true;
-				Plugin.L.LogInfo("Flat game camera: lite (water / effects only, for the fish bubbles)");
-			}
-		}
-		catch (Exception ex)
-		{
-			if (!liteOn)
-			{
-				liteOn = true;
-				Plugin.L.LogWarning("Flat camera lite: " + ex.Message);
 			}
 		}
 	}
