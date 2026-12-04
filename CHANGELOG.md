@@ -26,11 +26,16 @@ becomes that version's section, and the release notes on GitHub are taken from i
   its text (Auto: with those modes; the UI is then always on top, so world icons show through walls).
 - **Diorama view** (replaces the Normal view): the valley as a model on a table in front of you, your character in
   the middle. One grip drags it, both grips zoom and turn it, the right stick turns it in steps and zooms
-  (`[Diorama] Scale`, `TableHeight`, `TableDistance`). Conversations, cutscenes and build mode still show the
+  (`[Diorama] Scale`, `TableTop` above your real floor, `TableDistance`). Conversations, cutscenes and build mode still show the
   game's own camera, life size. Menus, hand wheels and the pointer keep their real size at any scale.
-- Comfort: the view's edges darken while you turn with the stick in first person (`[Comfort] TurnVignette`).
-  Automatic re-centres (view changes, cutscenes) keep your eye height; holding both stick clicks or the settings
-  menu's re-centre takes it fresh, and "Set eye height here" sets only the height.
+- Comfort: the view's edges darken while you turn with the stick in first person (`[Comfort] Vignette`: Off, Light,
+  Medium, High).
+- **Your real floor is the game's floor:** the mod tracks from the room's floor (OpenXR STAGE space; the old start
+  position if the runtime has none). First person puts your floor on the character's feet and scales the world so
+  your eyes are at the character's eyes (`[View] MatchCharacterSize`, on), so ducking and leaning move you as in real
+  life. "Measure your height" in the VR settings menu stores your standing eye height (`[View] YourEyeHeight`);
+  `[View] Seated` lifts you to it while sitting. Automatic re-centres (view changes, cutscenes) only turn and move
+  the view, never change its height.
 - **New input system:** the VR controllers are now a controller of their own inside the game's input system, with
   a layout per game context (walking, build mode, each menu, fishing, photo mode, ...). Rewired, the game's input
   library, makes the presses, releases and menu events itself, so every menu reacts like it does to a gamepad.
@@ -136,7 +141,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
 ### Removed
 
 - The Normal view and its `[View] NormalViewZoom`, `NormalViewHeightOffset`, `NormalViewPitch` (the diorama view
-  replaces it; a `ViewMode` of `Normal` becomes `Diorama`). `[Camera] WorldScale` now applies to first person only.
+  replaces it; a `ViewMode` of `Normal` becomes `Diorama`).
+- The first-person eye settings `[View] EyeFromHeadBone`, `EyeHeight`, `[Camera] FirstPersonEyeOffset` and
+  `WorldScale`: your measured height and the character's size set the eye level now.
 - Input settings of the old bridge: the 16 `[Controls]` button mappings (`ButtonSouth`, `DpadUp`, ...),
   `[Input] ActionOverrides`, `GamePlayer`, `ForceGamepadMode` (gamepad mode is always kept while VR runs),
   `[Controls] SwapXBFirstPerson`, `BuildModeGamepad`, `[OpenXR] FrameLayout`, `FrameSwapXBFirstPerson`,

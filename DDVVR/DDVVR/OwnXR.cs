@@ -12,7 +12,8 @@ namespace DDVVR;
 // The mod's own OpenXR bridge, in managed code against the official Khronos openxr_loader.dll (the mod calls it
 // through XR.cs):
 //  - instance + session with XR_KHR_D3D11_enable (the D3D11 device comes from a Unity texture, fetched once),
-//  - LOCAL reference space for everything, VIEW space for the head,
+//  - STAGE reference space (y = 0 on your real floor) for everything, LOCAL if the runtime has no STAGE; VIEW
+//    space for the head,
 //  - main thread: xrWaitFrame, then the eye views, head and hands located at that frame's exact XrTime,
 //  - render thread (GL.IssuePluginEvent): acquire, CopyResource of the eye textures into the swapchain images,
 //    release, xrBeginFrame / xrEndFrame with the display time, eye poses and FOVs the frame was drawn with,
@@ -70,7 +71,12 @@ internal static unsafe partial class OwnXR
 	private static ulong instance;
 	private static ulong systemId;
 	private static ulong session;
+	// STAGE (floor level) when the runtime has it, else LOCAL; eyes and hands are located in it
 	private static ulong localSpace;
+
+	/// <summary>Poses are measured from the real floor (STAGE space); false = from where the head was at the start
+	/// (LOCAL space, the runtime has no STAGE).</summary>
+	public static bool HasFloor { get; private set; }
 	private static ulong viewSpace;
 
 	private static IntPtr d3dDevice;
@@ -465,7 +471,13 @@ internal static unsafe partial class OwnXR
 				return;
 			}
 			session = s;
-			localSpace = CreateRefSpace(XrT.RefSpaceLocal);
+			localSpace = CreateRefSpace(XrT.RefSpaceStage, quiet: true);
+			HasFloor = localSpace != 0;
+			if (localSpace == 0)
+			{
+				localSpace = CreateRefSpace(XrT.RefSpaceLocal);
+			}
+			Log(HasFloor ? "tracking from the room's floor (STAGE space)" : "no STAGE space: tracking from where the head was at the start (LOCAL space)");
 			viewSpace = CreateRefSpace(XrT.RefSpaceView);
 			if (localSpace == 0 || viewSpace == 0)
 			{
@@ -541,14 +553,17 @@ internal static unsafe partial class OwnXR
 		xrGetDisplayRefreshRateFB = refreshExt ? (delegate* unmanaged<ulong, float*, int>)Proc("xrGetDisplayRefreshRateFB") : null;
 	}
 
-	private static ulong CreateRefSpace(int type)
+	private static ulong CreateRefSpace(int type, bool quiet = false)
 	{
 		XrReferenceSpaceCreateInfo ci = new XrReferenceSpaceCreateInfo { Type = XrT.TypeReferenceSpaceCreateInfo, ReferenceSpaceType = type, PoseInReferenceSpace = XrPosef.Identity };
 		ulong sp = 0;
 		int r = xrCreateReferenceSpace(session, &ci, &sp);
 		if (r < 0)
 		{
-			Warn("xrCreateReferenceSpace(" + type + ") failed (" + Result(r) + ")");
+			if (!quiet)
+			{
+				Warn("xrCreateReferenceSpace(" + type + ") failed (" + Result(r) + ")");
+			}
 			return 0;
 		}
 		return sp;

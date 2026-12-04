@@ -56,7 +56,7 @@ internal static class Diorama
 			{
 				// back from a conversation / cutscene the table is as you left it
 				rig.RootYaw = yaw;
-				Plugin.L.LogInfo("Diorama view: 1:" + Scale.ToString("0") + ", " + Plugin.DioramaTableDistance.Value.ToString("0.##") + " m in front, " + Plugin.DioramaTableHeight.Value.ToString("0.##") + " m below your eyes");
+				Plugin.L.LogInfo("Diorama view: 1:" + Scale.ToString("0") + ", " + Plugin.DioramaTableDistance.Value.ToString("0.##") + " m in front, " + Plugin.DioramaTableTop.Value.ToString("0.##") + " m above your floor");
 			}
 		}
 		if (!on || !rig.TrackingValid)

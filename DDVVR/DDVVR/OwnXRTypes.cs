@@ -54,6 +54,7 @@ internal static class XrT
 	public const int ViewConfigPrimaryStereo = 2;
 	public const int RefSpaceView = 1;
 	public const int RefSpaceLocal = 2;
+	public const int RefSpaceStage = 3;
 	public const int BlendOpaque = 1;
 	public const int ActionBoolean = 1;
 	public const int ActionFloat = 2;

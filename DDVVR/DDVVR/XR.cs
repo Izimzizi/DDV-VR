@@ -19,6 +19,9 @@ internal static class XR
 
 	public static float DisplayRefreshRate => OwnXR.DisplayRefreshRate;
 
+	/// <summary>Poses are measured from the real floor (y = 0 there).</summary>
+	public static bool HasFloor => OwnXR.HasFloor;
+
 	public static void GetViewSize(int eye, out uint width, out uint height) => OwnXR.GetViewConfig(eye, out width, out height, out _, out _);
 
 	public static void GetProjectionMatrix(int eye, float[] m, float near, float far) => OwnXR.GetProjectionMatrix(eye, m, near, far);

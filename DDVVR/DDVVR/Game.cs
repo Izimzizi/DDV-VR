@@ -46,6 +46,18 @@ internal static class Game
 	/// <summary>Game metres per real metre for the current view (VRRig scales the rig by it).</summary>
 	public static float AnchorScale = 1f;
 
+	/// <summary>What the anchor point (GetAnchor's pos) is: where your eyes go, where your real floor goes, or the
+	/// middle of the diorama table.</summary>
+	public enum AnchorPoint { Eyes, Feet, Table }
+
+	public static AnchorPoint Anchor = AnchorPoint.Eyes;
+
+	/// <summary>The character's eye height above its feet (game metres), steadied: first person scales the world by
+	/// it over your own eye height, so your eyes are where the character's are.</summary>
+	public static float CharacterEyeHeight { get; private set; } = 1.8f;
+
+	private static bool haveCharEye;
+
 	public static Quaternion AimRot = Quaternion.identity;
 
 	public static Vector3 AimPos;
@@ -105,12 +117,6 @@ internal static class Game
 	private static float nextCut;
 
 	private static bool cutLogged;
-
-	public static float MeleeLockUntil;
-
-	private static float lockedEyeY;
-
-	private static bool haveLockedEye;
 
 	private static bool loggedOverlay;
 
@@ -208,9 +214,9 @@ internal static class Game
 			haveSmooth = false;
 			if (FirstPerson)
 			{
-				bool flag9 = HeadHeight(out var y);
-				bool flag10 = AnchorHeight(out var y2);
-				Plugin.L.LogInfo("First person eye: " + ((flag9 && Plugin.EyeFromHeadBone.Value) ? ("head bone " + y.ToString("F2") + " m above the feet") : ((flag10 && Plugin.EyeFromHeadBone.Value) ? ("game's first-person spot " + y2.ToString("F2") + " m above the feet") : ("fixed " + Plugin.EyeHeight.Value.ToString("F2") + " m"))) + ", offset " + Plugin.EyeHeightOffset.Value.ToString("F2") + ((headBone != null) ? (" (head " + Util.Path(headBone) + " at " + y.ToString("F2") + " m)") : ""));
+				haveCharEye = false;
+				UpdateCharacterEye();
+				Plugin.L.LogInfo("First person: the character's eyes are " + CharacterEyeHeight.ToString("F2") + " m above its feet, yours " + VRRig.UserEyeHeight.ToString("F2") + " m" + (Plugin.MatchCharacterSize.Value ? " -> the world is scaled by " + (CharacterEyeHeight / VRRig.UserEyeHeight).ToString("0.00") : " (life size)"));
 			}
 			VRRig.I?.RequestRecenter();
 		}
@@ -300,7 +306,7 @@ internal static class Game
 			if (PlayerT != null)
 			{
 				headBone = FindHead(PlayerT);
-				Plugin.L.LogInfo("Player: " + Util.Path(PlayerT) + ", head " + ((headBone != null) ? Util.Path(headBone) : "not found (using a fixed eye height)"));
+				Plugin.L.LogInfo("Player: " + Util.Path(PlayerT) + ", head " + ((headBone != null) ? Util.Path(headBone) : "not found (the game's first-person spot is used)"));
 			}
 		}
 		if (MainCam != null && MainCam.Pointer != lastMainCam)
@@ -580,19 +586,27 @@ internal static class Game
 		}
 	}
 
-	public static void LockEye()
+	// The game's first-person camera spot on the character (steady), else its head bone; followed slowly and only
+	// while the character stands normally, so animations (sitting, digging, emotes) don't change the world's scale.
+	private static void UpdateCharacterEye()
 	{
-		haveLockedEye = false;
-		try
+		float y;
+		if (!AnchorHeight(out y))
 		{
-			if (headBone != null && !headBone.WasCollected)
+			if (!HeadHeight(out y))
 			{
-				lockedEyeY = headBone.position.y - ((PlayerT != null) ? PlayerT.position.y : 0f);
-				haveLockedEye = true;
+				return;
 			}
+			y += 0.08f;
 		}
-		catch
+		if (!haveCharEye)
 		{
+			haveCharEye = true;
+			CharacterEyeHeight = y;
+		}
+		else if (!HeldItem.PlayerBusy())
+		{
+			CharacterEyeHeight = Mathf.MoveTowards(CharacterEyeHeight, y, 0.05f * Time.unscaledDeltaTime);
 		}
 	}
 
@@ -605,6 +619,7 @@ internal static class Game
 	{
 		pitch = 0f;
 		AnchorScale = 1f;
+		Anchor = AnchorPoint.Eyes;
 		if (MenuTheater.Active)
 		{
 			followYaw = true;
@@ -627,30 +642,19 @@ internal static class Game
 			followYaw = false;
 			yaw = rig.RootYaw;
 			AnchorScale = Diorama.Scale;
+			Anchor = AnchorPoint.Table;
 			pos = Smooth(Diorama.Pivot);
 			return;
 		}
 		if (FirstPerson && PlayerT != null)
 		{
-			AnchorScale = Mathf.Clamp(Plugin.WorldScale.Value, 0.2f, 5f);
+			// your real floor on the character's feet; the world scaled so your eyes are at the character's eyes
+			UpdateCharacterEye();
+			AnchorScale = Plugin.MatchCharacterSize.Value ? Mathf.Clamp(CharacterEyeHeight / VRRig.UserEyeHeight, 0.3f, 3f) : 1f;
+			Anchor = AnchorPoint.Feet;
 			followYaw = false;
 			yaw = rig.RootYaw;
-			Vector3 p;
-			if (!Plugin.EyeFromHeadBone.Value || !HeadHeight(out var y))
-			{
-				p = ((!Plugin.EyeFromHeadBone.Value || !AnchorHeight(out y)) ? (PlayerT.position + Vector3.up * Plugin.EyeHeight.Value) : (PlayerT.position + Vector3.up * y));
-			}
-			else
-			{
-				float num = PlayerT.position.y + y;
-				if (haveLockedEye && Time.unscaledTime < MeleeLockUntil)
-				{
-					num = PlayerT.position.y + lockedEyeY;
-				}
-				p = new Vector3(PlayerT.position.x, num + 0.08f, PlayerT.position.z);
-			}
-			p += Vector3.up * Plugin.EyeHeightOffset.Value;
-			pos = Smooth(p);
+			pos = Smooth(PlayerT.position);
 			return;
 		}
 		followYaw = haveCamPos;
