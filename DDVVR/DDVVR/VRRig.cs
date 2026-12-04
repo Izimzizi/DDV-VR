@@ -73,15 +73,20 @@ internal class VRRig
 	private bool recenterRequested = true;
 
 	// The last re-centre: which way you faced (yaw in the room) and where your head was. Every frame the rig is
-	// placed from these, the view's scale and your eye height, so zooming keeps the same spot under you.
+	// placed from these, the view's anchor (Game.Anchor) and scale, so zooming keeps the same spot under you.
 	private float recYaw;
 	private Vector3 recHead;
-	private bool recenterHeight = true;
 
-	/// <summary>Your eye height in the room (tracking space) that the view's eye level / table is measured from. Set by
-	/// a full re-centre (hold both stick clicks, the settings menu) or "Set eye height here"; automatic re-centres
-	/// (view changes, cutscenes) keep it, so ducking at that moment doesn't stick.</summary>
-	private float eyeY;
+	// Your real floor in the tracking space (0 with STAGE space; without it, estimated from your eye height), and
+	// how far a seated player is lifted to standing eye height. Set by a full re-centre (hold both stick clicks, the
+	// settings menu, switching Seated); automatic re-centres (view changes, cutscenes) keep them.
+	private bool floorWanted = true;
+	private float floorY;
+	private float lift;
+	private bool lastSeated;
+
+	/// <summary>Your standing eye height above the real floor (metres): [View] YourEyeHeight, 1.60 until measured.</summary>
+	public static float UserEyeHeight => Plugin.YourEyeHeight.Value > 0.5f ? Plugin.YourEyeHeight.Value : 1.6f;
 
 	/// <summary>Game metres per real metre right now (1 = life size; the diorama is much bigger).</summary>
 	public static float S => I != null && I.Holder != null ? I.Holder.localScale.x : 1f;
@@ -700,26 +705,36 @@ internal class VRRig
 		}
 	}
 
-	/// <summary>Re-centre the view on where you face. full: also takes your eye height from now and puts the diorama
-	/// back to the character at the starting size (what the player asks for); otherwise the height is kept.</summary>
+	/// <summary>Re-centre the view on where you face. full: also takes the floor / seated height again and puts the
+	/// diorama back to the character at the starting size (what the player asks for).</summary>
 	public void RequestRecenter(bool full = false)
 	{
 		recenterRequested = true;
-		recenterHeight |= full;
+		floorWanted |= full;
 		if (full)
 		{
 			Diorama.Reset();
 		}
 	}
 
-	/// <summary>Takes your eye height from where your head is now (settings menu).</summary>
-	public void SetEyeHeightHere()
+	/// <summary>Stand up straight and look ahead: your eye height above the floor is stored ([View] YourEyeHeight).
+	/// Needs the room's floor (STAGE space).</summary>
+	public void MeasureHeight()
 	{
-		if (TrackingValid)
+		if (!TrackingValid || !XR.HasFloor)
 		{
-			eyeY = Head.localPosition.y;
-			Plugin.L.LogInfo("Eye height set (" + eyeY.ToString("F2") + " m from where tracking started)");
+			Plugin.L.LogInfo("Height: can't measure (" + (XR.HasFloor ? "no tracking" : "the VR runtime gives no floor") + ")");
+			return;
 		}
+		float h = Head.localPosition.y;
+		if (h < 0.8f || h > 2.3f)
+		{
+			Plugin.L.LogInfo("Height: " + h.ToString("F2") + " m is not a standing eye height - stand up straight and try again");
+			return;
+		}
+		Plugin.YourEyeHeight.Value = (float)System.Math.Round(h, 2);
+		RequestRecenter(full: true);
+		Plugin.L.LogInfo("Height: your eye height is " + h.ToString("F2") + " m");
 	}
 
 	private void HandleTurning()
@@ -896,12 +911,17 @@ internal class VRRig
 			recenterRequested = false;
 			recHead = Head.localPosition;
 			recYaw = Head.localRotation.eulerAngles.y;
-			if (recenterHeight)
+			if (floorWanted)
 			{
-				recenterHeight = false;
-				eyeY = recHead.y;
+				floorWanted = false;
+				TakeFloor();
 			}
 			Plugin.L.LogInfo("Recentered (yaw " + recYaw.ToString("F1") + ")");
+		}
+		if (Plugin.Seated.Value != lastSeated)
+		{
+			lastSeated = Plugin.Seated.Value;
+			RequestRecenter(full: true);
 		}
 		PlaceHolder();
 		float num = Mathf.Clamp(Plugin.NearClip.Value, 0.005f, 1f) * S;
@@ -913,8 +933,28 @@ internal class VRRig
 		ApplyProjection();
 	}
 
-	// The point of the room that lands on the anchor: your head (at the eye height) in first person and when
-	// watching from the game's camera; in the diorama the table in front of you, below your eyes.
+	// The real floor and, seated, how far you are lifted (your head now to your standing eye height).
+	private void TakeFloor()
+	{
+		float head = Head.localPosition.y;
+		if (XR.HasFloor)
+		{
+			floorY = 0f;
+			lift = Plugin.Seated.Value ? Mathf.Max(0f, UserEyeHeight - head) : 0f;
+		}
+		else
+		{
+			// no floor from the runtime: your head now is taken as your eye height (standing, or lifted to it seated)
+			floorY = head - UserEyeHeight;
+			lift = 0f;
+		}
+		Plugin.L.LogInfo("Floor: " + (XR.HasFloor ? "the room's" : "estimated") + ", your eye height " + UserEyeHeight.ToString("F2") + " m" + (lift > 0f ? ", seated: lifted " + lift.ToString("F2") + " m" : ""));
+	}
+
+	// The point of the room that lands on the anchor (Game.Anchor):
+	//  - Feet (first person): your floor on the character's feet; the world scaled so your eyes are its eyes;
+	//  - Eyes (the game's camera, the title screen room, build mode): your eye height on that camera, life size;
+	//  - Table (diorama): the table in front of you, TableTop above your real floor.
 	private void PlaceHolder()
 	{
 		float s = Game.AnchorScale;
@@ -923,11 +963,16 @@ internal class VRRig
 			Holder.localScale = new Vector3(s, s, s);
 		}
 		Quaternion q = Quaternion.Euler(0f, -recYaw, 0f);
-		Vector3 t = new Vector3(recHead.x, eyeY, recHead.z);
-		if (Game.DioramaView)
+		Vector3 t = new Vector3(recHead.x, floorY - lift, recHead.z);
+		switch (Game.Anchor)
 		{
+		case Game.AnchorPoint.Eyes:
+			t.y += UserEyeHeight;
+			break;
+		case Game.AnchorPoint.Table:
 			t += Quaternion.Euler(0f, recYaw, 0f) * Vector3.forward * Plugin.DioramaTableDistance.Value;
-			t.y -= Plugin.DioramaTableHeight.Value;
+			t.y = floorY + Plugin.DioramaTableTop.Value;
+			break;
 		}
 		Holder.localRotation = q;
 		Holder.localPosition = -(q * t) * s;

@@ -124,25 +124,24 @@ internal static class SettingsMenu
 		Act("Re-centre view", () =>
 		{
 			VRRig.I?.RequestRecenter(full: true);
-		}, "Also: hold both stick clicks. Takes your eye height from now too; the diorama goes back to the character.");
-		Act("Set eye height here", () =>
-		{
-			VRRig.I?.SetEyeHeightHere();
-		}, "Sit or stand the way you play, look straight ahead and press: first person eye level and the diorama table follow it.");
+		}, "Also: hold both stick clicks. Seated: takes how far you are lifted again; the diorama goes back to the character.");
 		Bool("Skip startup logos / intro video", Plugin.SkipIntros, "Takes effect the next time the game starts.");
 
 		Page(SecView);
 		Choice("View", Plugin.ViewMode, "Diorama = the valley as a model on a table in front of you. FirstPerson = you are the character.");
 		Num("Diorama: starting scale", Plugin.DioramaScale, 2f, Diorama.MinScale, Diorama.MaxScale, "0", "Game metres per real metre (bigger = a smaller model). Zoom while playing: both grips or the right stick.");
-		Num("Diorama: table below eyes (m)", Plugin.DioramaTableHeight, 0.05f, 0f, 1.5f, "0.##");
+		Num("Diorama: table top above floor (m)", Plugin.DioramaTableTop, 0.05f, 0.2f, 1.8f, "0.##");
 		Num("Diorama: table distance (m)", Plugin.DioramaTableDistance, 0.05f, 0f, 1.5f, "0.##");
 		Num("Build mode: view tilt", Plugin.BuildModeTilt, 0.1f, 0f, 1.5f, "0.##", "1 = like the game (looking down at the grid), 0 = level.");
-		Num("First person scale", Plugin.WorldScale, 0.1f, 0.3f, 5f, "0.##", "Bigger = you feel bigger, smaller = you feel smaller.");
 
 		Page(SecFirstPerson);
-		Bool("Eye follows the head", Plugin.EyeFromHeadBone, "Off = a fixed eye height (below).");
-		Num("Fixed eye height (m)", Plugin.EyeHeight, 0.05f, 0.5f, 3f, "0.##", "Used when 'Eye follows the head' is off.");
-		Num("Eye height offset (m)", Plugin.EyeHeightOffset, 0.05f, -2f, 3f);
+		Act("Measure your height", () =>
+		{
+			VRRig.I?.MeasureHeight();
+		}, "Stand up straight, look ahead and press: your eye height above the floor is stored.");
+		Num("Your eye height (m)", Plugin.YourEyeHeight, 0.01f, 0f, 2.3f, "0.00", "Standing, above the floor (0 = not measured: 1.60).");
+		Bool("Seated", Plugin.Seated, "You play sitting: you are lifted to your standing eye height (taken when you switch this on or re-centre).");
+		Bool("Match the character's size", Plugin.MatchCharacterSize, "The world is scaled so your eyes are at the character's eyes (your floor on its feet). Off = life size.");
 		Bool("Body faces where you look", Plugin.BodyFacesHead, "Off = the character turns to the walking direction, as in the game.");
 		Bool("Hide body", Plugin.HideBodyInFirstPerson, "So you don't look out of the character's head.");
 

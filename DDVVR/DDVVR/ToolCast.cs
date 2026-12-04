@@ -161,10 +161,11 @@ internal static class ToolCast
 		// the rod tip relative to your head, in the play space (walking or turning doesn't move it)
 		Transform head = rig.Head;
 		Quaternion toRoot = Quaternion.Inverse(rig.Root.rotation);
-		Vector3 tip = toRoot * (c.position + c.rotation * tipLocal - head.position);
+		// in real metres (the world can be scaled to your height), so cast / yank speeds mean the same arm movement
+		Vector3 tip = toRoot * (c.position + c.rotation * tipLocal - head.position) / VRRig.S;
 		// motion is measured 40 cm along the rod: a flick of the wrist moves the far end of a long rod fast, so it
 		// has to come from the arm
-		Vector3 arm = toRoot * (c.position + c.rotation * (tipLocal.normalized * 0.4f) - head.position);
+		Vector3 arm = toRoot * (c.position + c.rotation * (tipLocal.normalized * 0.4f) - head.position) / VRRig.S;
 		Vector3 fwd = toRoot * head.forward;
 		fwd.y = 0f;
 		if (fwd.sqrMagnitude < 1e-4f)

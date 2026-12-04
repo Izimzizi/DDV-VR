@@ -505,7 +505,8 @@ internal static class ToolSwing
 		}
 		Transform head = rig.Head;
 		Quaternion toRoot = Quaternion.Inverse(rig.Root.rotation);
-		Vector3 tip = toRoot * (tipWorld - head.position);
+		// in real metres (the world can be scaled to your height), so swing speeds mean the same arm movement
+		Vector3 tip = toRoot * (tipWorld - head.position) / VRRig.S;
 		float dt = Time.unscaledDeltaTime;
 		if (!havePrev || dt <= 0f)
 		{

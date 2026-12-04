@@ -79,13 +79,17 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<float> DioramaScale;
 
-	internal static ConfigEntry<float> DioramaTableHeight;
+	internal static ConfigEntry<float> DioramaTableTop;
 
 	internal static ConfigEntry<float> DioramaTableDistance;
 
 	internal static ConfigEntry<string> TurnVignette;
 
-	internal static ConfigEntry<float> EyeHeight;
+	internal static ConfigEntry<float> YourEyeHeight;
+
+	internal static ConfigEntry<bool> Seated;
+
+	internal static ConfigEntry<bool> MatchCharacterSize;
 
 	internal static ConfigEntry<bool> BodyFacesHead;
 
@@ -131,15 +135,9 @@ public class Plugin : BasePlugin
 	internal static ConfigEntry<string> SteamPadButtons;
 
 
-	internal static ConfigEntry<bool> EyeFromHeadBone;
-
 	internal static ConfigEntry<bool> HideBodyInFirstPerson;
 
 	internal static ConfigEntry<string> DisabledRenderFeatures;
-
-	internal static ConfigEntry<float> WorldScale;
-
-	internal static ConfigEntry<float> EyeHeightOffset;
 
 	internal static ConfigEntry<float> AnchorSmoothing;
 
@@ -385,7 +383,7 @@ public class Plugin : BasePlugin
 		WristHud = Config.Bind("Gestures", "WristHud", defaultValue: true, "The hand HUD by the left hand (energy, quest) shows only while you look at your left wrist.");
 		ViewMode = Config.Bind("View", "ViewMode", "Diorama", new ConfigDescription("Diorama = the valley as a model on a table in front of you, your character in the middle (grips drag / zoom / turn it). FirstPerson = you are the character (view at its head, aim with your hand). Switch in the mod's settings menu.", new AcceptableValueList<string>("Diorama", "FirstPerson")));
 		DioramaScale = Config.Bind("Diorama", "Scale", 20f, "Diorama view: game metres per real metre at the start (bigger = a smaller model). Both grips or the right stick zoom it while playing.");
-		DioramaTableHeight = Config.Bind("Diorama", "TableHeight", 0.5f, "Diorama view: how far below your eyes the ground under the character is (metres).");
+		DioramaTableTop = Config.Bind("Diorama", "TableTop", 0.8f, "Diorama view: how high above your real floor the ground under the character is (metres).");
 		DioramaTableDistance = Config.Bind("Diorama", "TableDistance", 0.45f, "Diorama view: how far in front of you the character stands (metres).");
 		TurnVignette = Config.Bind("Comfort", "Vignette", "Medium", new ConfigDescription("First person: the edges of the view darken while you turn with the stick. Off, Light, Medium or High (a smaller clear middle, darker edges).", new AcceptableValueList<string>("Off", "Light", "Medium", "High")));
 		BuildModeTilt = Config.Bind("View", "BuildModeTilt", 1f, "Build mode (furniture / decorating): how much the view tilts with the game's camera. 1 = exactly like the game (looking down at the grid), 0.5 = half, 0 = level.");
@@ -407,13 +405,12 @@ public class Plugin : BasePlugin
 		ToolHeadEnds = Config.Bind("Hands", "ToolHeadEnds", "", "Which end of each tool is its head (A / B), learned from the game's own animation the first time you use the tool. Empty = learn again.");
 		HandOffsets = Config.Bind("Hands", "HandOffsets", "", "CharacterHands: the hands line up with the controllers by themselves; this fine-tunes where the grip sits on each controller (right=px,py,pz metres, rx,ry,rz degrees;left=...). Set with \"Calibrate left / right hand\" in the VR settings menu. A controller without its own entry uses the mirror image of the other. Empty = defaults.");
 		RodInHand = Config.Bind("Hands", "RodInHand", defaultValue: true, "The fishing rod stays in your hand while fishing (cast, wait, catch). Off = it follows the game's fishing animation like the other tools (ItemAnimDetach).");
-		EyeFromHeadBone = Config.Bind("View", "EyeFromHeadBone", defaultValue: true, "First person: eye height follows the character's head (crouching etc.). false = fixed EyeHeight.");
-		EyeHeight = Config.Bind("View", "EyeHeight", 0.8f, "First person: eye height above the character's feet when the head is not used (metres).");
+		YourEyeHeight = Config.Bind("View", "YourEyeHeight", 0f, "Your standing eye height above the floor (metres), from 'Measure your height' in the VR settings menu. 0 = not measured (1.60 is used).");
+		Seated = Config.Bind("View", "Seated", defaultValue: false, "You play sitting: the view is lifted to your standing eye height (measured when switched on or on a re-centre).");
+		MatchCharacterSize = Config.Bind("View", "MatchCharacterSize", defaultValue: true, "First person: the world is scaled so your eyes are at the character's eyes, with your real floor on its feet. false = life size (1 real metre = 1 game metre).");
 		BodyFacesHead = Config.Bind("View", "BodyFacesHead", defaultValue: true, "First person: the character faces where your headset faces, also when walking sideways or backwards. Off = it turns to the walking direction, as in the game.");
 		HideBodyInFirstPerson = Config.Bind("View", "HideBodyInFirstPerson", defaultValue: true, "First person: hide the character's body (so you don't look out of its head).");
 		DisabledRenderFeatures = Config.Bind("Camera", "DisabledRenderFeatures", "DepthOfField,MotionBlur,AmbientOcclusion", "Game render effects switched off in VR (post-processing effect names like DepthOfField, MotionBlur, Bloom, Vignette, Grain, ChromaticAberration, AmbientOcclusion, ColorGrading, and Fog; comma separated). The log lists the effects the game uses.");
-		WorldScale = Config.Bind("Camera", "WorldScale", 1f, "First person: scales your real movement / eye distance. >1 = you feel bigger, <1 = smaller. (The diorama view has its own [Diorama] Scale.)");
-		EyeHeightOffset = Config.Bind("Camera", "FirstPersonEyeOffset", 0f, "First person: metres added to the eye height (up +, down -).");
 		AnchorSmoothing = Config.Bind("Camera", "AnchorSmoothing", 0f, "Smooths out bumps of the view position (e.g. 15). 0 = off.");
 		NearClip = Config.Bind("Camera", "NearClip", 0.03f, "Near clip plane of the VR eyes (metres).");
 		MinFarClip = Config.Bind("Camera", "MinFarClip", 300f, "Minimum draw distance for the VR eyes.");
