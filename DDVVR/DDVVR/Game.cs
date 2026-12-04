@@ -982,7 +982,10 @@ internal static class Game
 		case "FXAA": return AntialiasingMode.FastApproximateAntialiasing;
 		case "SMAA": return AntialiasingMode.SubpixelMorphologicalAntiAliasing;
 		case "TAA":
-		case "DLAA": return AntialiasingMode.TemporalAntiAliasing;
+		case "DLAA":
+		case "DLSS Quality":
+		case "DLSS Balanced":
+		case "DLSS Performance": return AntialiasingMode.TemporalAntiAliasing;
 		case "Auto": return (game == AntialiasingMode.TemporalAntiAliasing) ? AntialiasingMode.SubpixelMorphologicalAntiAliasing : game;
 		default: return AntialiasingMode.None;
 		}
@@ -1065,7 +1068,10 @@ internal static class Game
 				bool through = Dlss.Wanted;
 				TemporalAAQuality q = through ? TemporalAAQuality.VeryLow : TemporalAAQuality.High;
 				float fi = through ? 1f : 0.1f;
-				if (taa.m_Quality != q || taa.m_FrameInfluence != fi)
+				// DLSS upscaling: textures sampled sharper to match the output size (NVIDIA: log2(render / output);
+				// URP applies TAA's mip bias to the game's texture sampling while TAA runs)
+				float mb = through ? Mathf.Log(Dlss.Scale, 2f) : taa.m_MipBias;
+				if (taa.m_Quality != q || taa.m_FrameInfluence != fi || taa.m_MipBias != mb)
 				{
 					taa = UnityEngine.Rendering.Universal.TemporalAA.Settings.Create();
 					taa.m_Quality = q;
@@ -1073,7 +1079,7 @@ internal static class Game
 					if (through)
 					{
 						taa.m_ContrastAdaptiveSharpening = 0f;
-						taa.m_MipBias = 0f;
+						taa.m_MipBias = mb;
 					}
 					universalAdditionalCameraData2.m_TaaSettings = taa;
 				}

@@ -24,7 +24,43 @@ namespace DDVVR;
 // texture, which then goes to the headset as before. Each eye has its own DLSS instance, so its own history.
 internal static class Dlss
 {
-	public static bool Wanted => Plugin.AntiAliasing != null && Plugin.AntiAliasing.Value == "DLAA";
+	public static bool Wanted => Plugin.AntiAliasing != null && IsDlss(Plugin.AntiAliasing.Value);
+
+	public static bool IsDlss(string mode) => mode == "DLAA" || (mode != null && mode.StartsWith("DLSS"));
+
+	// [Camera] AntiAliasing DLSS Quality / Balanced / Performance: the eyes are drawn smaller by this factor per
+	// side and DLSS brings them up to the headset's size (NVIDIA's standard ratios). 1 = DLAA / no DLSS.
+	public static float Scale
+	{
+		get
+		{
+			switch (Plugin.AntiAliasing?.Value)
+			{
+			case "DLSS Quality": return 2f / 3f;
+			case "DLSS Balanced": return 0.58f;
+			case "DLSS Performance": return 0.5f;
+			default: return 1f;
+			}
+		}
+	}
+
+	// NVSDK_NGX_PerfQuality_Value for the mode
+	private static int Quality()
+	{
+		switch (Plugin.AntiAliasing?.Value)
+		{
+		case "DLSS Quality": return 2;
+		case "DLSS Balanced": return 1;
+		case "DLSS Performance": return 0;
+		default: return QualityDlaa;
+		}
+	}
+
+	// the frame each eye last had DLSS's full-size result issued into its upscale texture (VRRig.EndOfFrame
+	// shows that one then, otherwise the small eye picture stretched)
+	private static readonly int[] upscaledFrame = { -1, -1 };
+
+	public static bool Upscaled(int eye) => upscaledFrame[eye] == Time.frameCount;
 
 	// the native bridge's status: 0 not started, 1 ready, -1 failed / not available
 	public static int Status => loaded ? DDV_DLSS_Status() : -1;
@@ -79,11 +115,14 @@ internal static class Dlss
 		public int quality;
 		public int preset;
 		public int flags;
+		public IntPtr output;
 	}
 
 	// NVSDK_NGX_PerfQuality_Value_DLAA and the DLSS create flags used
 	private const int QualityDlaa = 5;
 	private const int FlagDepthInverted = 1 << 3;
+	// motion vectors at the render size, not the output size (DLSS's default assumption): needed when upscaling
+	private const int FlagMvLowRes = 1 << 1;
 
 	// the frames a render-thread event may still be pending for: each eye gets its own slots, reused round-robin
 	private const int Slots = 4;
@@ -349,6 +388,9 @@ internal static class Dlss
 				return;
 			}
 			Vector4 s = Signs();
+			RenderTexture up = rig.UpscaleTarget(eye);
+			int ow = up != null ? up.width : color.width;
+			int oh = up != null ? up.height : color.height;
 			EvalData d = new EvalData
 			{
 				eye = eye,
@@ -358,15 +400,16 @@ internal static class Dlss
 				motion = Native(motion),
 				renderWidth = (uint)color.width,
 				renderHeight = (uint)color.height,
-				outWidth = (uint)color.width,
-				outHeight = (uint)color.height,
+				outWidth = (uint)ow,
+				outHeight = (uint)oh,
 				jitterX = jitter[eye].x * s.x,
 				jitterY = jitter[eye].y * s.y,
 				mvScaleX = color.width * s.z,
 				mvScaleY = color.height * s.w,
-				quality = QualityDlaa,
+				quality = up != null ? Quality() : QualityDlaa,
 				preset = Preset(),
-				flags = SystemInfo.usesReversedZBuffer ? FlagDepthInverted : 0
+				flags = (SystemInfo.usesReversedZBuffer ? FlagDepthInverted : 0) | (up != null ? FlagMvLowRes : 0),
+				output = up != null ? Native(up) : IntPtr.Zero
 			};
 			needReset[eye] = false;
 			IntPtr mem = evalMem[eye, slot[eye]];
@@ -375,6 +418,10 @@ internal static class Dlss
 			cmd.Clear();
 			cmd.IssuePluginEventAndData(eventFunc, 2, mem);
 			Graphics.ExecuteCommandBuffer(cmd);
+			if (up != null)
+			{
+				upscaledFrame[eye] = Time.frameCount;
+			}
 			lastProblem = null;
 		}
 		catch (Exception ex)

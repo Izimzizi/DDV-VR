@@ -122,7 +122,7 @@ internal static class UiPass
 	{
 		try
 		{
-			RenderTexture l = rig.LeftEye.targetTexture, r = rig.RightEye.targetTexture;
+			RenderTexture l = rig.OutputTexture(0), r = rig.OutputTexture(1);
 			if (l == null || r == null)
 			{
 				return false;

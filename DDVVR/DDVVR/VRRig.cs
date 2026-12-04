@@ -50,6 +50,17 @@ internal class VRRig
 
 	private RenderTexture rightOut;
 
+	// DLSS upscaling ([Camera] AntiAliasing DLSS Quality / Balanced / Performance): the eyes draw into smaller
+	// leftRT / rightRT and DLSS writes the full-size picture here; null otherwise
+	private RenderTexture leftUp;
+
+	private RenderTexture rightUp;
+
+	public RenderTexture UpscaleTarget(int eye) => (eye == 0) ? leftUp : rightUp;
+
+	// the full-size picture of an eye as it goes to the headset (OpenXR's view size)
+	public RenderTexture OutputTexture(int eye) => (eye == 0) ? leftOut : rightOut;
+
 	// Native pointers of the two output textures, fetched once ([Camera] FastFrameHandover). GetNativeTexturePtr
 	// waits for Unity's render thread to catch up, so calling it every frame stalls the main thread until the
 	// current frame has been drawn and stops the two threads from overlapping.
@@ -436,37 +447,77 @@ internal class VRRig
 			Plugin.L.LogError("OpenXR returned an invalid view size.");
 			return false;
 		}
-		leftRT = MakeRT((int)width, (int)height, "VR_LeftRT", 24, Plugin.EyeMsaa);
-		rightRT = MakeRT((int)width2, (int)height2, "VR_RightRT", 24, Plugin.EyeMsaa);
 		leftOut = MakeRT((int)width, (int)height, "VR_LeftOut", 0);
 		rightOut = MakeRT((int)width2, (int)height2, "VR_RightOut", 0);
+		leftRT = MakeRT(Scaled(leftOut.width), Scaled(leftOut.height), "VR_LeftRT", 24, Plugin.EyeMsaa);
+		rightRT = MakeRT(Scaled(rightOut.width), Scaled(rightOut.height), "VR_RightRT", 24, Plugin.EyeMsaa);
+		MakeUpscaleTargets();
 		LeftEye.targetTexture = leftRT;
 		RightEye.targetTexture = rightRT;
 		LeftEye.enabled = true;
 		RightEye.enabled = true;
-		Plugin.L.LogInfo("Eye textures " + width + "x" + height + " / " + width2 + "x" + height2 + ", MSAA " + leftRT.antiAliasing + "x");
+		Plugin.L.LogInfo("Eye textures " + width + "x" + height + " / " + width2 + "x" + height2 + ", MSAA " + leftRT.antiAliasing + "x" + (leftUp != null ? (", drawn at " + leftRT.width + "x" + leftRT.height + " for DLSS upscaling") : ""));
 		ApplyProjection();
 		return true;
 	}
 
-	// [Camera] AntiAliasing changed: redraw the eyes into textures with the new MSAA sample count. URP takes a
-	// camera's sample count from its target texture (once the URP asset's own count is above 1, see
-	// RenderFix.Shadows). The end-of-frame blit into leftOut / rightOut resolves the samples, so the textures handed
-	// to OpenXR stay single-sample.
-	public void ApplyEyeMsaa()
+	// The eyes' drawing size: smaller for DLSS upscaling (Dlss.Scale), even, at least 64.
+	private static int Scaled(int full)
+	{
+		float k = Dlss.Scale;
+		if (k >= 0.999f)
+		{
+			return full;
+		}
+		return Mathf.Max(64, Mathf.RoundToInt(full * k / 2f) * 2);
+	}
+
+	// full-size textures DLSS upscales into; only while the eyes are drawn smaller
+	private void MakeUpscaleTargets()
+	{
+		bool want = leftRT.width != leftOut.width || leftRT.height != leftOut.height;
+		if (want && leftUp == null)
+		{
+			leftUp = MakeRT(leftOut.width, leftOut.height, "VR_LeftUp", 0);
+			rightUp = MakeRT(rightOut.width, rightOut.height, "VR_RightUp", 0);
+		}
+		else if (!want && leftUp != null)
+		{
+			FreeRT(leftUp);
+			FreeRT(rightUp);
+			leftUp = rightUp = null;
+		}
+	}
+
+	private static void FreeRT(RenderTexture t)
+	{
+		if (t != null)
+		{
+			Dlss.Forget(t);
+			t.Release();
+			UnityEngine.Object.Destroy(t);
+		}
+	}
+
+	// [Camera] AntiAliasing changed: redraw the eyes into textures with the new MSAA sample count and size. URP
+	// takes a camera's sample count from its target texture (once the URP asset's own count is above 1, see
+	// RenderFix.Shadows). The end-of-frame blit into leftOut / rightOut resolves the samples (and stretches a
+	// smaller picture if DLSS hasn't upscaled it), so the textures handed to OpenXR stay single-sample, full size.
+	public void ApplyEyeTextures()
 	{
 		if (!Ready || leftRT == null || rightRT == null)
 		{
 			return;
 		}
 		int msaa = Plugin.EyeMsaa;
-		if (leftRT.antiAliasing == msaa && rightRT.antiAliasing == msaa)
+		int lw = Scaled(leftOut.width), lh = Scaled(leftOut.height), rw = Scaled(rightOut.width), rh = Scaled(rightOut.height);
+		if (leftRT.antiAliasing == msaa && rightRT.antiAliasing == msaa && leftRT.width == lw && leftRT.height == lh && rightRT.width == rw && rightRT.height == rh)
 		{
 			return;
 		}
 		RenderTexture oldL = leftRT, oldR = rightRT;
-		leftRT = MakeRT(oldL.width, oldL.height, "VR_LeftRT", 24, msaa);
-		rightRT = MakeRT(oldR.width, oldR.height, "VR_RightRT", 24, msaa);
+		leftRT = MakeRT(lw, lh, "VR_LeftRT", 24, msaa);
+		rightRT = MakeRT(rw, rh, "VR_RightRT", 24, msaa);
 		if (LeftEye != null)
 		{
 			LeftEye.targetTexture = leftRT;
@@ -475,11 +526,10 @@ internal class VRRig
 		{
 			RightEye.targetTexture = rightRT;
 		}
-		oldL.Release();
-		oldR.Release();
-		UnityEngine.Object.Destroy(oldL);
-		UnityEngine.Object.Destroy(oldR);
-		Plugin.L.LogInfo("Eye textures MSAA " + msaa + "x");
+		FreeRT(oldL);
+		FreeRT(oldR);
+		MakeUpscaleTargets();
+		Plugin.L.LogInfo("Eye textures " + lw + "x" + lh + " / " + rw + "x" + rh + ", MSAA " + msaa + "x" + (leftUp != null ? (" (DLSS upscales to " + leftOut.width + "x" + leftOut.height + ")") : ""));
 	}
 
 	private static RenderTexture MakeRT(int w, int h, string name, int depth, int msaa = 1)
@@ -782,8 +832,8 @@ internal class VRRig
 		try
 		{
 			long tq = PerfDiag.Now;
-			Graphics.Blit(leftRT, leftOut, new Vector2(1f, -1f), new Vector2(0f, 1f));
-			Graphics.Blit(rightRT, rightOut, new Vector2(1f, -1f), new Vector2(0f, 1f));
+			Graphics.Blit((leftUp != null && Dlss.Upscaled(0)) ? leftUp : leftRT, leftOut, new Vector2(1f, -1f), new Vector2(0f, 1f));
+			Graphics.Blit((rightUp != null && Dlss.Upscaled(1)) ? rightUp : rightRT, rightOut, new Vector2(1f, -1f), new Vector2(0f, 1f));
 			UiPass.Composite(leftOut, rightOut);
 			PerfDiag.Named("submit: eye blits", tq);
 			tq = PerfDiag.Now;
@@ -819,7 +869,7 @@ internal class VRRig
 		try
 		{
 			long tm = PerfDiag.Now;
-			if (UiPass.Active)
+			if (UiPass.Active || leftUp != null)
 			{
 				Graphics.Blit(leftOut, (RenderTexture)null, new Vector2(1f, -1f), new Vector2(0f, 1f));
 			}

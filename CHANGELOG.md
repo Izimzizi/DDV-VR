@@ -19,6 +19,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   graphics cards; needs post-processing): temporal like TAA but sharper; `[Camera] DlssPreset` picks the DLSS
   model. The mod now ships NVIDIA's `nvngx_dlss.dll` and its own `ddv_dlss.dll` (NVIDIA RTX SDKs License, see
   `LICENSES README.txt`). Changes apply live. The flat game camera stays without MSAA.
+  DLSS Quality / Balanced / Performance draw the eyes at 67 / 58 / 50 % size per side and let DLSS bring them up to
+  the headset's resolution (faster; the same `DlssPreset`; textures get a matching mip bias).
   `[Camera] UiAntiAliasing` keeps the VR UI (UI screen, world icons, hand HUD) out of the world's anti-aliasing:
   it is drawn on its own and laid over each eye afterwards, so TAA / DLAA don't smear it and FXAA / SMAA don't blur
   its text (Auto: with those modes; the UI is then always on top, so world icons show through walls).

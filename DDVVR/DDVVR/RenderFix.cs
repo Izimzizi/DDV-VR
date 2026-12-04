@@ -417,7 +417,7 @@ internal static class RenderFix
 				}
 				// [Camera] AntiAliasing MSAA: URP uses MSAA only while the asset's count is above 1, and then takes a
 				// camera's count from its target texture (the eyes' textures carry the wanted count, see
-				// VRRig.ApplyEyeMsaa). The flat camera has MSAA switched off in Game.CopyToEyes.
+				// VRRig.ApplyEyeTextures). The flat camera has MSAA switched off in Game.CopyToEyes.
 				int eyeMsaa = Plugin.EyeMsaa;
 				int msaa = (eyeMsaa > 1) ? eyeMsaa : value.Msaa;
 				if (item.msaaSampleCount != msaa)
