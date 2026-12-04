@@ -135,10 +135,13 @@ internal static class SettingsMenu
 		Num("Build mode: view tilt", Plugin.BuildModeTilt, 0.1f, 0f, 1.5f, "0.##", "1 = like the game (looking down at the grid), 0 = level.");
 
 		Page(SecFirstPerson);
-		Act("Measure your height", () =>
+		Add(new Item
 		{
-			VRRig.I?.MeasureHeight();
-		}, "Stand up straight, look ahead and press: your eye height above the floor is stored.");
+			Label = "Measure your height",
+			Help = "Stand up straight (Seated off), look ahead and press: your eye height above the floor is stored. Playing seated: type it below instead.",
+			Value = () => VRRig.MeasureResult,
+			Activate = () => VRRig.I?.MeasureHeight()
+		});
 		Num("Your eye height (m)", Plugin.YourEyeHeight, 0.01f, 0f, 2.3f, "0.00", "Standing, above the floor (0 = not measured: 1.60).");
 		Bool("Seated", Plugin.Seated, "You play sitting: you are lifted to your standing eye height (taken when you switch this on or re-centre).");
 		Bool("Match the character's size", Plugin.MatchCharacterSize, "The world is scaled so your eyes are at the character's eyes (your floor on its feet). Off = life size.");

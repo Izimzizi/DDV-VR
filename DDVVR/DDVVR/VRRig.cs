@@ -717,24 +717,33 @@ internal class VRRig
 		}
 	}
 
+	/// <summary>The last "Measure your height" result, shown next to it in the settings menu.</summary>
+	public static string MeasureResult = "";
+
 	/// <summary>Stand up straight and look ahead: your eye height above the floor is stored ([View] YourEyeHeight).
-	/// Needs the room's floor (STAGE space).</summary>
+	/// Needs the room's floor (STAGE space), and Seated off: measured sitting it would store the seated height.</summary>
 	public void MeasureHeight()
 	{
+		float h = Head.localPosition.y;
 		if (!TrackingValid || !XR.HasFloor)
 		{
-			Plugin.L.LogInfo("Height: can't measure (" + (XR.HasFloor ? "no tracking" : "the VR runtime gives no floor") + ")");
-			return;
+			MeasureResult = XR.HasFloor ? "No tracking" : "No floor from the VR runtime: type it below";
 		}
-		float h = Head.localPosition.y;
-		if (h < 0.8f || h > 2.3f)
+		else if (Plugin.Seated.Value)
 		{
-			Plugin.L.LogInfo("Height: " + h.ToString("F2") + " m is not a standing eye height - stand up straight and try again");
-			return;
+			MeasureResult = "Switch Seated off and stand up first (or type it below)";
 		}
-		Plugin.YourEyeHeight.Value = (float)System.Math.Round(h, 2);
-		RequestRecenter(full: true);
-		Plugin.L.LogInfo("Height: your eye height is " + h.ToString("F2") + " m");
+		else if (h < 1.3f || h > 2.2f)
+		{
+			MeasureResult = h.ToString("F2") + " m: not a standing eye height, stand up straight";
+		}
+		else
+		{
+			Plugin.YourEyeHeight.Value = (float)System.Math.Round(h, 2);
+			RequestRecenter(full: true);
+			MeasureResult = "Measured " + h.ToString("F2") + " m";
+		}
+		Plugin.L.LogInfo("Height: " + MeasureResult);
 	}
 
 	private void HandleTurning()
