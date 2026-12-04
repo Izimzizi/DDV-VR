@@ -28,7 +28,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   the middle. One grip drags it, both grips zoom and turn it, the right stick turns it in steps and zooms
   (`[Diorama] Scale`, `TableHeight`, `TableDistance`). Conversations, cutscenes and build mode still show the
   game's own camera, life size. Menus, hand wheels and the pointer keep their real size at any scale.
-- Comfort: the view's edges darken while you turn with the stick in first person (`[Comfort] TurnVignette`).
+- Comfort: the view's edges darken while you turn with the stick in first person (`[Comfort] Vignette`: Off, Light,
+  Medium, High).
   Automatic re-centres (view changes, cutscenes) keep your eye height; holding both stick clicks or the settings
   menu's re-centre takes it fresh, and "Set eye height here" sets only the height.
 - **New input system:** the VR controllers are now a controller of their own inside the game's input system, with

@@ -151,7 +151,7 @@ internal static class SettingsMenu
 		Bool("Snap turn", Plugin.SnapTurn, "Off = smooth turn.");
 		Num("Snap turn angle", Plugin.SnapTurnAngle, 15f, 15f, 90f, "0");
 		Num("Smooth turn speed", Plugin.SmoothTurnSpeed, 15f, 30f, 360f, "0");
-		Num("Turn vignette", Plugin.TurnVignette, 0.05f, 0f, 1f, "0.##", "First person: how dark the edges get while you turn (0 = off).");
+		Choice("Turn vignette", Plugin.TurnVignette, "First person: the edges of the view darken while you turn with the stick.");
 		Choice("Walk direction", Plugin.MovementDirection, "Head = where you look, OffHand = where the left controller points, Aim = where the right controller points.");
 		Head("Buttons");
 		Bool("Pointer", Plugin.PointerInteract, "Right grip + A = pointer on / off. While on, A interacts with what it points at, or walks there.");

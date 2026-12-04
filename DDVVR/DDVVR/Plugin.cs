@@ -83,7 +83,7 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<float> DioramaTableDistance;
 
-	internal static ConfigEntry<float> TurnVignette;
+	internal static ConfigEntry<string> TurnVignette;
 
 	internal static ConfigEntry<float> EyeHeight;
 
@@ -387,7 +387,7 @@ public class Plugin : BasePlugin
 		DioramaScale = Config.Bind("Diorama", "Scale", 20f, "Diorama view: game metres per real metre at the start (bigger = a smaller model). Both grips or the right stick zoom it while playing.");
 		DioramaTableHeight = Config.Bind("Diorama", "TableHeight", 0.5f, "Diorama view: how far below your eyes the ground under the character is (metres).");
 		DioramaTableDistance = Config.Bind("Diorama", "TableDistance", 0.45f, "Diorama view: how far in front of you the character stands (metres).");
-		TurnVignette = Config.Bind("Comfort", "TurnVignette", 0.85f, "First person: how dark the edges of the view get while you turn with the stick (0 = off, 1 = black).");
+		TurnVignette = Config.Bind("Comfort", "Vignette", "Medium", new ConfigDescription("First person: the edges of the view darken while you turn with the stick. Off, Light, Medium or High (a smaller clear middle, darker edges).", new AcceptableValueList<string>("Off", "Light", "Medium", "High")));
 		BuildModeTilt = Config.Bind("View", "BuildModeTilt", 1f, "Build mode (furniture / decorating): how much the view tilts with the game's camera. 1 = exactly like the game (looking down at the grid), 0.5 = half, 0 = level.");
 		FrameBindings = Config.Bind("OpenXR", "FrameBindings", true, "Add the Steam Frame controller layout (d-pad, bumpers, View, Menu, X/Y on the right controller) and extra button actions to the OpenXR session. The extra actions can also be rebound in SteamVR's controller binding screen for the game. Restart the game after changing.");
 		SteamPadMode = Config.Bind("SteamPad", "Mode", "Auto", "Extra buttons from Steam Input (Steam Frame: d-pad, bumpers, View, Menu, X/Y on the right controller), read as an XInput gamepad. Auto = use them unless the game already reads that gamepad itself. Always = always add them. Off = only the VR (OpenXR) buttons.");
