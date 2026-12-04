@@ -161,6 +161,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Fixed
 
+- Switching the flat game camera to Lite turned the headset's post-processing off for good (until the graphics
+  preset changed): the mod read the game's post-processing setting from the flat camera, which Lite switches off. It
+  now reads it from the game's graphics preset.
 - Smart cull Auto hid almost nothing when the main thread is the limit: frames then miss the headset's time by
   only a little, which it didn't count as late. It now also raises the hiding while the headset gets fewer than
   94% of its frame rate.
@@ -173,8 +176,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
   "Frames sent with their own eye positions" in the VR settings menu).
 - Smoother frame times: the character hands' skinning, scene searches and the render-effect scan no longer cost
   several milliseconds a frame or cause regular spikes. Frames are handed to the VR bridge without waiting for
-  Unity's render thread (`[Camera] FastFrameHandover`, on by default), which made busy scenes jump between about 1
-  and 11 ms. The tool check, the feet search and the world prompts no longer search the whole scene or the whole
+  Unity's render thread (it made busy scenes jump between about 1 and 11 ms; there is no switch for the old way). The tool check, the feet search and the world prompts no longer search the whole scene or the whole
   character every second.
 - The render effects the game switches with its graphics preset (SSAO) stayed as they were when the mod first saw
   them (off at the title screen), so SSAO never came on and its switch in the VR settings menu did nothing. They now

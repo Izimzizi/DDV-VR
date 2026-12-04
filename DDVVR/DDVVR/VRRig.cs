@@ -61,7 +61,7 @@ internal class VRRig
 	// the full-size picture of an eye as it goes to the headset (OpenXR's view size)
 	public RenderTexture OutputTexture(int eye) => (eye == 0) ? leftOut : rightOut;
 
-	// Native pointers of the two output textures, fetched once ([Camera] FastFrameHandover). GetNativeTexturePtr
+	// Native pointers of the two output textures, fetched once. GetNativeTexturePtr
 	// waits for Unity's render thread to catch up, so calling it every frame stalls the main thread until the
 	// current frame has been drawn and stops the two threads from overlapping.
 	private System.IntPtr leftOutPtr;
@@ -818,22 +818,14 @@ internal class VRRig
 			UiPass.Composite(leftOut, rightOut);
 			PerfDiag.Named("submit: eye blits", tq);
 			tq = PerfDiag.Now;
-			System.IntPtr lp, rp;
-			if (Plugin.FastFrameHandover.Value)
+			// the output textures are made once at startup (AA / DLSS changes don't touch them): their pointers are
+			// fetched once, and again only if Unity has let a texture go
+			if (leftOutPtr == System.IntPtr.Zero || rightOutPtr == System.IntPtr.Zero || !leftOut.IsCreated() || !rightOut.IsCreated())
 			{
-				if (leftOutPtr == System.IntPtr.Zero || rightOutPtr == System.IntPtr.Zero || !leftOut.IsCreated() || !rightOut.IsCreated())
-				{
-					leftOutPtr = leftOut.GetNativeTexturePtr();
-					rightOutPtr = rightOut.GetNativeTexturePtr();
-				}
-				lp = leftOutPtr;
-				rp = rightOutPtr;
+				leftOutPtr = leftOut.GetNativeTexturePtr();
+				rightOutPtr = rightOut.GetNativeTexturePtr();
 			}
-			else
-			{
-				lp = leftOut.GetNativeTexturePtr();
-				rp = rightOut.GetNativeTexturePtr();
-			}
+			System.IntPtr lp = leftOutPtr, rp = rightOutPtr;
 			PerfDiag.Named("submit: texture pointers", tq);
 			tq = PerfDiag.Now;
 			XR.Submit(lp, rp);

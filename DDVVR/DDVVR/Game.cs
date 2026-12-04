@@ -805,14 +805,7 @@ internal static class Game
 			}
 			// the game's own setting now: the value saved when the camera was first switched off can be from another
 			// graphics preset (e.g. the title screen or Ultra Low, both without post-processing)
-			bool post = savedPost.TryGetValue(mainCam.Pointer, out var value2) && value2;
-			try
-			{
-				post = global::GraphicSettings.EnablePostProcess;
-			}
-			catch
-			{
-			}
+			bool post = GamePostProcessing(savedPost.TryGetValue(mainCam.Pointer, out var value2) && value2);
 			universalAdditionalCameraData.renderPostProcessing = post;
 			savedPost.Remove(mainCam.Pointer);
 			blanked.Remove(mainCam.Pointer);
@@ -964,6 +957,26 @@ internal static class Game
 		}
 	}
 
+	// The game's own post-processing setting, from its graphics preset. Not GraphicSettings.EnablePostProcess:
+	// that is only the flat game camera's flag (SystemRoot's player camera data), which the mod itself switches off
+	// for a lite flat camera, so reading it there turned the eyes' post-processing off for good. fallback: when the
+	// preset isn't loaded yet.
+	private static bool GamePostProcessing(bool fallback)
+	{
+		try
+		{
+			global::GraphicSettingsData d = global::GraphicSettings.CurrentGraphicSettingsData;
+			if (d != null)
+			{
+				return d.EnablePostProcess;
+			}
+		}
+		catch
+		{
+		}
+		return fallback;
+	}
+
 	public static void CopyToEyes(bool full)
 	{
 		VRRig i = VRRig.I;
@@ -1003,16 +1016,7 @@ internal static class Game
 		catch
 		{
 		}
-		// The game's own post-processing setting (from its graphics preset). The flat camera's state is not usable
-		// once the flat camera is switched off or lite: it is saved once, and that can happen on the title screen,
-		// where the game has post-processing off, so the eyes stayed without it and the switch did nothing.
-		try
-		{
-			flag = global::GraphicSettings.EnablePostProcess;
-		}
-		catch
-		{
-		}
+		flag = GamePostProcessing(flag);
 		Camera[] array = new Camera[2] { i.LeftEye, i.RightEye };
 		foreach (Camera camera in array)
 		{
