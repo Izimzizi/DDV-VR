@@ -121,6 +121,8 @@ internal static class Dlss
 	// NVSDK_NGX_PerfQuality_Value_DLAA and the DLSS create flags used
 	private const int QualityDlaa = 5;
 	private const int FlagDepthInverted = 1 << 3;
+	// motion vectors at the render size, not the output size (DLSS's default assumption): needed when upscaling
+	private const int FlagMvLowRes = 1 << 1;
 
 	// the frames a render-thread event may still be pending for: each eye gets its own slots, reused round-robin
 	private const int Slots = 4;
@@ -406,7 +408,7 @@ internal static class Dlss
 				mvScaleY = color.height * s.w,
 				quality = up != null ? Quality() : QualityDlaa,
 				preset = Preset(),
-				flags = SystemInfo.usesReversedZBuffer ? FlagDepthInverted : 0,
+				flags = (SystemInfo.usesReversedZBuffer ? FlagDepthInverted : 0) | (up != null ? FlagMvLowRes : 0),
 				output = up != null ? Native(up) : IntPtr.Zero
 			};
 			needReset[eye] = false;
