@@ -126,13 +126,13 @@ internal static class SettingsMenu
 			VRRig.I?.RequestRecenter(full: true);
 		}, "Also: hold both stick clicks. Seated: takes how far you are lifted again; the diorama goes back to the character.");
 		Bool("Skip startup logos / intro video", Plugin.SkipIntros, "Takes effect the next time the game starts.");
+		Bool("Hear from your head", Plugin.HearFromHead, "Sounds come from around you as you turn your head. Off = from the game's camera.");
 
 		Page(SecView);
 		Choice("View", Plugin.ViewMode, "Diorama = the valley as a model on a table in front of you. FirstPerson = you are the character.");
 		Num("Diorama: starting scale", Plugin.DioramaScale, 2f, Diorama.MinScale, Diorama.MaxScale, "0", "Game metres per real metre (bigger = a smaller model). Zoom while playing: both grips or the right stick.");
 		Num("Diorama: table top above floor (m)", Plugin.DioramaTableTop, 0.05f, 0.2f, 1.8f, "0.##");
 		Num("Diorama: table distance (m)", Plugin.DioramaTableDistance, 0.05f, 0f, 1.5f, "0.##");
-		Num("Build mode: view tilt", Plugin.BuildModeTilt, 0.1f, 0f, 1.5f, "0.##", "1 = like the game (looking down at the grid), 0 = level.");
 
 		Page(SecFirstPerson);
 		Add(new Item

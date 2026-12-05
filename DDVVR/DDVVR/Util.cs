@@ -1,71 +1,60 @@
 using System;
-using System.Text;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
 
 namespace DDVVR;
 
+/// <summary>Small helpers shared by many files.</summary>
 internal static class Util
 {
-	private static Shader unlit;
+	private static Shader flatShader;
 
-	public static UniversalAdditionalCameraData UData(Camera c)
+	/// <summary>A camera's URP settings component, added if the camera has none yet.</summary>
+	public static UniversalAdditionalCameraData UData(Camera cam)
 	{
-		UniversalAdditionalCameraData universalAdditionalCameraData = c.GetComponent<UniversalAdditionalCameraData>();
-		if (universalAdditionalCameraData == null)
-		{
-			universalAdditionalCameraData = c.gameObject.AddComponent<UniversalAdditionalCameraData>();
-		}
-		return universalAdditionalCameraData;
+		var data = cam.GetComponent<UniversalAdditionalCameraData>();
+		return data != null ? data : cam.gameObject.AddComponent<UniversalAdditionalCameraData>();
 	}
 
-	public static Material MakeUnlitMaterial(Color c, int queue)
+	/// <summary>A material of one colour, unlit, alpha-blended (the sprite shader), drawn in the given render queue.
+	/// Null if the game has no such shader.</summary>
+	public static Material MakeUnlitMaterial(Color color, int queue)
 	{
 		try
 		{
-			if (unlit == null)
+			if (flatShader == null)
 			{
-				unlit = Shader.Find("Sprites/Default") ?? Shader.Find("UI/Default");
+				flatShader = Shader.Find("Sprites/Default");
+				if (flatShader == null)
+				{
+					flatShader = Shader.Find("UI/Default");
+				}
 			}
-			if (unlit == null)
+			if (flatShader == null)
 			{
 				return null;
 			}
-			Material material = new Material(unlit);
-			if (unlit.name == "Universal Render Pipeline/Unlit")
-			{
-				material.SetFloat("_Surface", 1f);
-				material.SetFloat("_Blend", 0f);
-				material.SetInt("_SrcBlend", 5);
-				material.SetInt("_DstBlend", 10);
-				material.SetInt("_ZWrite", 0);
-				material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-				material.SetColor("_BaseColor", c);
-			}
-			material.color = c;
-			material.renderQueue = queue;
-			return material;
+			return new Material(flatShader) { color = color, renderQueue = queue };
 		}
 		catch (Exception ex)
 		{
-			Plugin.L.LogWarning("Material creation failed: " + ex.Message);
+			Plugin.L.LogWarning("Could not make a plain material: " + ex.Message);
 			return null;
 		}
 	}
 
+	/// <summary>The object's place in the scene, "Root/Child/Grandchild" (for the log).</summary>
 	public static string Path(Transform t)
 	{
 		if (t == null)
 		{
 			return "<null>";
 		}
-		StringBuilder stringBuilder = new StringBuilder(t.name);
-		Transform parent = t.parent;
-		while (parent != null)
+		string path = t.name;
+		for (Transform p = t.parent; p != null; p = p.parent)
 		{
-			stringBuilder.Insert(0, parent.name + "/");
-			parent = parent.parent;
+			path = p.name + "/" + path;
 		}
-		return stringBuilder.ToString();
+		return path;
 	}
 }

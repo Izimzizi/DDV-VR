@@ -93,7 +93,6 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> BodyFacesHead;
 
-	internal static ConfigEntry<float> BuildModeTilt;
 
 
 	internal static ConfigEntry<float> LooseToolReach;
@@ -145,7 +144,7 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<float> NearClip;
 
-	internal static ConfigEntry<bool> MoveAudioListenerToHead;
+	internal static ConfigEntry<bool> HearFromHead;
 
 	internal static ConfigEntry<bool> PostProcessing;
 
@@ -332,6 +331,10 @@ public class Plugin : BasePlugin
 		EyeMatch.Install(Harmony);
 		TemporalAA.Install(Harmony);
 		Dlss.Install(Harmony);
+		EyeCameras.Install(Harmony);
+		FrameSubmit.Install(Harmony);
+		HeadAudio.Install(Harmony);
+		Game.Install();
 		SpawnHost();
 		L.LogInfo("Disney Dreamlight Valley VR " + Version + " (DDV-VR fork) loaded (Unity " + Application.unityVersion + ", " + SystemInfo.graphicsDeviceType.ToString() + ")");
 		try
@@ -386,7 +389,6 @@ public class Plugin : BasePlugin
 		DioramaTableTop = Config.Bind("Diorama", "TableTop", 0.8f, "Diorama view: how high above your real floor the ground under the character is (metres).");
 		DioramaTableDistance = Config.Bind("Diorama", "TableDistance", 0.45f, "Diorama view: how far in front of you the character stands (metres).");
 		TurnVignette = Config.Bind("Comfort", "Vignette", "Medium", new ConfigDescription("First person: the edges of the view darken while you turn with the stick. Off, Light, Medium or High (a smaller clear middle, darker edges).", new AcceptableValueList<string>("Off", "Light", "Medium", "High")));
-		BuildModeTilt = Config.Bind("View", "BuildModeTilt", 1f, "Build mode (furniture / decorating): how much the view tilts with the game's camera. 1 = exactly like the game (looking down at the grid), 0.5 = half, 0 = level.");
 		FrameBindings = Config.Bind("OpenXR", "FrameBindings", true, "Add the Steam Frame controller layout (d-pad, bumpers, View, Menu, X/Y on the right controller) and extra button actions to the OpenXR session. The extra actions can also be rebound in SteamVR's controller binding screen for the game. Restart the game after changing.");
 		SteamPadMode = Config.Bind("SteamPad", "Mode", "Auto", "Extra buttons from Steam Input (Steam Frame: d-pad, bumpers, View, Menu, X/Y on the right controller), read as an XInput gamepad. Auto = use them unless the game already reads that gamepad itself. Always = always add them. Off = only the VR (OpenXR) buttons.");
 		SteamPadButtons = Config.Bind("SteamPad", "ExtraButtons", "DpadUp,DpadDown,DpadLeft,DpadRight,LB,RB,Menu,View,X,Y", "Buttons taken from the Steam pad when the runtime does not give the mod the Steam Frame profile: DpadUp, DpadDown, DpadLeft, DpadRight, LB, RB, Menu, View, A, B, X, Y.");
@@ -414,7 +416,7 @@ public class Plugin : BasePlugin
 		AnchorSmoothing = Config.Bind("Camera", "AnchorSmoothing", 0f, "Smooths out bumps of the view position (e.g. 15). 0 = off.");
 		NearClip = Config.Bind("Camera", "NearClip", 0.03f, "Near clip plane of the VR eyes (metres).");
 		MinFarClip = Config.Bind("Camera", "MinFarClip", 300f, "Minimum draw distance for the VR eyes.");
-		MoveAudioListenerToHead = Config.Bind("Camera", "MoveAudioListenerToHead", defaultValue: false, "Hear the game from your headset position (false = from the game's own listener).");
+		HearFromHead = Config.Bind("Audio", "HearFromHead", defaultValue: true, "Hear the game from your head: sounds come from where they are around you as you turn (diorama: as if you stood at the table's middle). Off = from the game's own camera.");
 		PostProcessing = Config.Bind("Camera", "PostProcessing", defaultValue: true, "Render the game's post-processing (colour grading, bloom...) in the headset.");
 		AntiAliasing = Config.Bind("Camera", "AntiAliasing", "MSAA4", new ConfigDescription("Smooths jagged edges in the headset. MSAA2 / MSAA4 / MSAA8 = hardware multisampling (steady edges, best in VR; costs GPU, more samples cost more); FXAA / SMAA = an edge-blur pass (cheap, slightly soft, needs PostProcessing and the game's post-processing on); TAA = temporal anti-aliasing, built up over several frames (also smooths leaves and other fine detail MSAA can't; can smear a little on fast movement; needs post-processing on); DLAA = NVIDIA DLSS at full resolution (NVIDIA RTX graphics cards only): temporal like TAA but sharper, also smooths leaves; costs more GPU than TAA; DLSS Quality / Balanced / Performance = the eyes drawn at 67 / 58 / 50 % size per side and brought up to full size by DLSS (faster, a little softer the lower you go; same DlssPreset); Auto = whatever the game's graphics preset uses (its TAA becomes SMAA); None = off.", new AcceptableValueList<string>("Auto", "None", "FXAA", "SMAA", "MSAA2", "MSAA4", "MSAA8", "TAA", "DLAA", "DLSS Quality", "DLSS Balanced", "DLSS Performance")));
 		AntiAliasing.SettingChanged += AntiAliasingChanged;
@@ -519,7 +521,7 @@ public class Plugin : BasePlugin
 	{
 		VRRig.I?.ApplyEyeTextures();
 		RenderFix.RefreshAssets();
-		Game.CopyToEyes(full: true);
+		EyeCameras.FollowGameCamera(full: true);
 		Dlss.Reset();
 	}
 

@@ -61,7 +61,7 @@ internal static class MenuTheater
 		VRRig.I?.RequestRecenter();
 		if (!on)
 		{
-			Game.CopyToEyes(full: false);
+			EyeCameras.FollowGameCamera(full: false);
 		}
 	}
 
