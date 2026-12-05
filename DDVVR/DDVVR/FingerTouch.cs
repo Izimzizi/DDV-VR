@@ -9,9 +9,10 @@ namespace DDVVR;
 // Pressing the VR screen with a fingertip, either hand.
 //
 // The fingertip is a point a little in front of each controller ([UI] FingerTip). Near the screen a dot shows
-// where it is over; pushing it through the screen's surface presses there, pulling it back lets go. The game's
-// menus get the same pointer events a mouse or a touch screen gives them (the game also runs on phones, so its
-// menus take touches): enter / exit for the highlight, down / up / click, and drag (lists scroll by dragging).
+// where it is over; touching the screen's surface presses and clicks there at once (like a real button), pulling
+// it back lets go. The game's menus get the same pointer events a mouse or a touch screen gives them (the game
+// also runs on phones, so its menus take touches): enter / exit for the highlight, down / click / up, and drag
+// (sliding a held finger 3 cm scrolls lists).
 // The point on the screen is the texture pixel, which is a pixel of the game's own layout (VrScreen draws it at
 // the window's size), so the game's raycasters find what is under it.
 internal static class FingerTouch
@@ -234,6 +235,12 @@ internal static class FingerTouch
 		d.pointerPress = pressed;
 		d.rawPointerPress = target;
 		d.pointerDrag = drag;
+		// the press acts at once, not on letting go
+		if (pressed != null)
+		{
+			Click(pressed, d);
+		}
+		d.eligibleForClick = false;
 		if (pressLogs++ < 60)
 		{
 			Plugin.L.LogInfo("Finger press at " + d.position.ToString("F0") + ": hit " + (hitGo != null ? Util.Path(hitGo.transform) : "nothing") + (Same(hitGo, target) ? "" : ", button found under it: " + Util.Path(target.transform)) + " -> " + (pressed != null ? pressed.name : "no button"));
@@ -245,6 +252,32 @@ internal static class FingerTouch
 	}
 
 	private static int pressLogs;
+
+	private static void Click(GameObject pressed, PointerEventData d)
+	{
+		ExecuteEvents.Execute(pressed, d, ExecuteEvents.pointerClickHandler);
+		// The game's TemplateButton (menu tabs, the inventory's side bar...) ignores clicks on PC while the mouse
+		// cursor is hidden, which it always is in gamepad mode; it then does what the click would have done:
+		// its OnClicked event, unless the button is off or the game blocks shortcuts right now.
+		try
+		{
+			TemplateButton tb = pressed.GetComponent<TemplateButton>();
+			if (tb == null || !tb.IsInteractable || Cursor.visible)
+			{
+				return;
+			}
+			UiRoot root = BaseUiRoot.Instance?.TryCast<UiRoot>();
+			if (root != null && root.ShouldBlockShortcuts)
+			{
+				return;
+			}
+			tb.OnClicked?.Invoke();
+		}
+		catch (Exception ex)
+		{
+			Plugin.Verbose("Finger click: " + ex.Message);
+		}
+	}
 
 	// The game's visible button under a screen point (the topmost canvas, the deepest in it), found without the
 	// raycasters. Only on a press, so the search over all buttons is fine.
@@ -347,10 +380,6 @@ internal static class FingerTouch
 		if (pressed != null && !pressed.WasCollected)
 		{
 			ExecuteEvents.Execute(pressed, d, ExecuteEvents.pointerUpHandler);
-			if (d.eligibleForClick)
-			{
-				ExecuteEvents.Execute(pressed, d, ExecuteEvents.pointerClickHandler);
-			}
 		}
 		if (d.dragging && d.pointerDrag != null && !d.pointerDrag.WasCollected)
 		{
