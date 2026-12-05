@@ -7,27 +7,37 @@ namespace DDVVR;
 
 /// <summary>
 /// Hearing the game from your head ([Audio] HearFromHead). The game plays its sound through Wwise, which hears from
-/// its default listeners (AkAudioListener; the game's sits on its camera rig, moved by Mdl.Audio.AudioListenerOffset),
-/// so sounds came from where the game's camera faced, not from where you look.
-/// Our own listener ("VR_Ears") becomes the only default listener and follows your head every frame:
+/// the game's listener (an AkAudioListener on SystemRoot/PlayerCamera/PlayerCamera_AudioListener, which is also the
+/// Wwise Spatial Audio listener and sits in the game's audio rooms), so sounds came from where the game's camera
+/// faced, not from where you look.
+/// The game's own listener is kept (a listener of our own heard nothing: it was in none of the game's rooms). Only
+/// the pose Wwise reads changes: around AkGameObj.UpdateImpl, the call in which Wwise takes a game object's position
+/// and orientation, the listener is put on your head and straight back, so nothing else of the game sees it move.
 ///  - first person and the game's camera views: at your head;
 ///  - diorama / build table: as if you were life size, standing at the table's middle (the head's offset from the
 ///    table divided by the table's scale), turned the way your head is.
-/// Game listeners that switch on later are taken off the default list as they enable (AkAudioListener.OnEnable),
-/// and given back when the setting is switched off.
 /// </summary>
 internal static class HeadAudio
 {
-	private static Transform ears;
-	private static AkAudioListener listener;
-	private static IntPtr ours;
+	// the AkGameObj of each of the game's default listeners
+	private static readonly HashSet<IntPtr> listeners = new HashSet<IntPtr>();
 	private static bool on;
-	private static readonly List<AkAudioListener> demoted = new List<AkAudioListener>();
+
+	// where the ears are this frame (VRRig.BeforeRender)
+	private static Vector3 earPos;
+	private static Quaternion earRot = Quaternion.identity;
+	private static bool earKnown;
+
+	// the listener's own pose while Wwise reads ours
+	private static Vector3 keptPos;
+	private static Quaternion keptRot;
+	private static Transform moved;
 
 	public static void Install(Harmony h)
 	{
 		try
 		{
+			h.Patch(AccessTools.Method(typeof(AkGameObj), nameof(AkGameObj.UpdateImpl)), prefix: new HarmonyMethod(typeof(HeadAudio), nameof(BeforeWwiseReads)), postfix: new HarmonyMethod(typeof(HeadAudio), nameof(AfterWwiseRead)));
 			h.Patch(AccessTools.Method(typeof(AkAudioListener), "OnEnable"), postfix: new HarmonyMethod(typeof(HeadAudio), nameof(ListenerEnabled)));
 		}
 		catch (Exception ex)
@@ -38,97 +48,101 @@ internal static class HeadAudio
 
 	public static void Create()
 	{
-		try
-		{
-			var go = new GameObject("VR_Ears");
-			go.SetActive(false);
-			UnityEngine.Object.DontDestroyOnLoad(go);
-			ears = go.transform;
-			listener = go.AddComponent<AkAudioListener>();
-			ours = listener.Pointer;
-			listener.isDefaultListener = false;
-			go.SetActive(true);
-		}
-		catch (Exception ex)
-		{
-			Plugin.L.LogWarning("Could not make the VR ears (Wwise listener): " + ex.Message);
-			listener = null;
-		}
-		Plugin.HearFromHead.SettingChanged += (object s, System.EventArgs e) => Apply();
+		Plugin.HearFromHead.SettingChanged += (object s, EventArgs e) => Apply();
 		Apply();
 	}
 
-	/// <summary>[Audio] HearFromHead on (and VR running): ours is the default listener, the game's are not; off: the
-	/// other way round.</summary>
+	/// <summary>[Audio] HearFromHead on and VR running: the game's listeners hear from your head.</summary>
 	public static void Apply()
 	{
-		bool want = Plugin.HearFromHead.Value && listener != null && VRRig.Ready;
+		bool want = Plugin.HearFromHead.Value && VRRig.Ready;
 		if (want == on)
 		{
 			return;
 		}
 		on = want;
-		try
+		if (on)
 		{
-			if (on)
+			try
 			{
-				listener.SetIsDefaultListener(true);
 				foreach (AkAudioListener l in UnityEngine.Object.FindObjectsByType<AkAudioListener>(FindObjectsSortMode.None))
 				{
-					Demote(l);
+					Add(l);
 				}
 			}
-			else
+			catch (Exception ex)
 			{
-				listener?.SetIsDefaultListener(false);
-				foreach (AkAudioListener l in demoted)
-				{
-					if (l != null && !l.WasCollected)
-					{
-						l.SetIsDefaultListener(true);
-					}
-				}
-				demoted.Clear();
+				Plugin.L.LogWarning("Looking for the game's sound listener failed: " + ex.Message);
 			}
-			Plugin.L.LogInfo("Sound heard from " + (on ? "your head (VR ears)" : "the game's listener"));
 		}
-		catch (Exception ex)
-		{
-			Plugin.L.LogWarning("Switching the Wwise listener failed: " + ex.Message);
-		}
+		Plugin.L.LogInfo("Sound heard from " + (on ? "your head" : "the game's camera"));
 	}
 
-	private static void Demote(AkAudioListener l)
+	private static void Add(AkAudioListener l)
 	{
-		if (l == null || l.Pointer == ours || !l.isDefaultListener)
+		if (l == null || !l.isDefaultListener)
 		{
 			return;
 		}
-		l.SetIsDefaultListener(false);
-		demoted.Add(l);
-		Plugin.L.LogInfo("Game sound listener " + Util.Path(l.transform) + " replaced by the VR ears");
+		AkGameObj g = l.GetComponent<AkGameObj>();
+		if (g != null && listeners.Add(g.Pointer))
+		{
+			Plugin.L.LogInfo("Game sound listener " + Util.Path(l.transform) + " hears from your head");
+		}
 	}
 
 	private static void ListenerEnabled(AkAudioListener __instance)
 	{
-		if (!on)
-		{
-			return;
-		}
 		try
 		{
-			demoted.RemoveAll(l => l == null || l.WasCollected);
-			Demote(__instance);
+			Add(__instance);
 		}
 		catch
 		{
 		}
 	}
 
-	/// <summary>Every frame after the poses (VRRig.BeforeRender).</summary>
+	private static void BeforeWwiseReads(AkGameObj __instance)
+	{
+		if (!on || !earKnown || !listeners.Contains(__instance.Pointer))
+		{
+			return;
+		}
+		try
+		{
+			Transform t = __instance.transform;
+			keptPos = t.position;
+			keptRot = t.rotation;
+			t.SetPositionAndRotation(earPos, earRot);
+			moved = t;
+		}
+		catch
+		{
+			moved = null;
+		}
+	}
+
+	private static void AfterWwiseRead()
+	{
+		if (moved == null)
+		{
+			return;
+		}
+		try
+		{
+			moved.SetPositionAndRotation(keptPos, keptRot);
+		}
+		catch
+		{
+		}
+		moved = null;
+	}
+
+	/// <summary>Every frame after the poses (VRRig.BeforeRender): where the ears go.</summary>
 	public static void Follow(VRRig rig)
 	{
-		if (!on || ears == null || !rig.TrackingValid)
+		earKnown = on && rig.TrackingValid;
+		if (!earKnown)
 		{
 			return;
 		}
@@ -138,6 +152,7 @@ internal static class HeadAudio
 			Vector3 middle = rig.Root.position;
 			head = middle + (head - middle) / Mathf.Max(0.01f, VRRig.S);
 		}
-		ears.SetPositionAndRotation(head, rig.Head.rotation);
+		earPos = head;
+		earRot = rig.Head.rotation;
 	}
 }
