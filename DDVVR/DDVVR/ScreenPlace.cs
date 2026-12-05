@@ -11,7 +11,7 @@ namespace DDVVR;
 //  - Hud: no menu open, only the HUD and notices: a screen further away that turns after you lazily.
 //  - Panel: a menu (inventory, map, quest log, our settings...): a panel at arm's length in front of you, a
 //    little low and tilted towards your eyes, so you can press it with a finger (FingerTouch). It stays where it
-//    opened and only comes back in front of you when you turn well away.
+//    opened while you go from menu to menu (tabs, pages, details), until every menu has been closed for a moment.
 //  - Station: a menu you opened at something in the world (crafting, cooking, a chest, a stall, the mailbox): the
 //    same panel, but towards that thing.
 //  - Dialogue: a conversation or a gift: only the text box part of the screen, below the speaker's face.
@@ -57,8 +57,16 @@ internal static class ScreenPlace
 	private static float hudYaw;
 	private static float hudTargetYaw;
 
-	// Panel: since when you look well away from it
-	private static float awaySince = -1f;
+	// when a menu (panel, station or conversation) last showed
+	private static float lastMenu = -10f;
+
+	// the menus were closed for longer than a page change takes: the next one is placed anew
+	private static bool Fresh => Time.unscaledTime - lastMenu > 1f;
+
+	// the HUD screen's own pose (it never moves the menu panel)
+	private static Vector3 hudPos;
+	private static Quaternion hudRot = Quaternion.identity;
+	private static bool hudPlaced;
 
 	public static void Init()
 	{
@@ -68,7 +76,10 @@ internal static class ScreenPlace
 	/// <summary>Put the screen in front of you again (a menu opened, the view was recentred).</summary>
 	public static void Again()
 	{
-		placed = false;
+		if (Fresh)
+		{
+			placed = false;
+		}
 	}
 
 	/// <summary>A conversation (or a gift to a villager) is open.</summary>
@@ -121,7 +132,6 @@ internal static class ScreenPlace
 		topMenu = p;
 		topRef = top;
 		topName = top != null ? top.GetIl2CppType().Name : "";
-		placed = false;
 		turnedToSpeaker = false;
 		if (top != null)
 		{
@@ -173,11 +183,29 @@ internal static class ScreenPlace
 			return;
 		}
 		Spot spot = Pick();
+		bool menu = spot == Spot.Panel || spot == Spot.Station || spot == Spot.Dialogue;
+		if (spot == Spot.Hud && !Fresh && Time.unscaledTime - lastMenu < 0.3f)
+		{
+			// between two menus the game shows the HUD for a moment: keep the panel
+			spot = Current;
+			menu = true;
+		}
 		if (spot != Current)
 		{
+			// a new conversation is placed towards its speaker; other menus keep the panel where it is
+			if ((menu && Fresh) || spot == Spot.Dialogue)
+			{
+				placed = false;
+			}
+			if (spot == Spot.Hud)
+			{
+				hudPlaced = false;
+			}
 			Current = spot;
-			placed = false;
-			awaySince = -1f;
+		}
+		if (menu)
+		{
+			lastMenu = Time.unscaledTime;
 		}
 		bool mainOn = spot != Spot.Off;
 		bool bubbleOn = false;
@@ -206,20 +234,18 @@ internal static class ScreenPlace
 			Hud(head, fwd);
 			break;
 		case Spot.Panel:
-			if (!placed || TurnedAway(head, fwd))
+			if (!placed)
 			{
 				AtArm(head, fwd);
 			}
+			Full();
 			break;
 		case Spot.Station:
 			if (!placed)
 			{
 				AtArm(head, Towards(holder, head, fwd, StationPoint()));
 			}
-			else if (TurnedAway(head, fwd))
-			{
-				AtArm(head, fwd);
-			}
+			Full();
 			break;
 		case Spot.Dialogue:
 			Dialogue(rig, holder, head, fwd, out mainOn, out bubbleOn);
@@ -227,7 +253,11 @@ internal static class ScreenPlace
 		}
 		VrScreen.Main.Show(mainOn);
 		VrScreen.Bubble.Show(bubbleOn);
-		if (mainOn)
+		if (mainOn && spot == Spot.Hud)
+		{
+			VrScreen.Main.Place(holder.TransformPoint(hudPos), holder.rotation * hudRot, Plugin.UIWidth.Value * VRRig.S, new Rect(0f, 0f, 1f, 1f));
+		}
+		else if (mainOn)
 		{
 			VrScreen.Main.Place(holder.TransformPoint(localPos), holder.rotation * localRot, width * VRRig.S, part);
 		}
@@ -238,10 +268,10 @@ internal static class ScreenPlace
 	private static void Hud(Vector3 head, Vector3 fwd)
 	{
 		float yaw = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
-		if (!placed)
+		if (!hudPlaced)
 		{
 			hudYaw = hudTargetYaw = yaw;
-			placed = true;
+			hudPlaced = true;
 		}
 		if (Mathf.Abs(Mathf.DeltaAngle(hudTargetYaw, yaw)) > Plugin.UIFollowAngle.Value)
 		{
@@ -249,10 +279,8 @@ internal static class ScreenPlace
 		}
 		hudYaw = Mathf.LerpAngle(hudYaw, hudTargetYaw, 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime));
 		Quaternion q = Quaternion.Euler(0f, hudYaw, 0f);
-		localPos = head + q * Vector3.forward * Plugin.UIDistance.Value + Vector3.up * Plugin.UIHeightOffset.Value;
-		localRot = q;
-		width = Plugin.UIWidth.Value;
-		part = new Rect(0f, 0f, 1f, 1f);
+		hudPos = head + q * Vector3.forward * Plugin.UIDistance.Value + Vector3.up * Plugin.UIHeightOffset.Value;
+		hudRot = q;
 	}
 
 	// A panel within reach: in front of you along fwd, below your eyes, its face tilted towards them.
@@ -260,27 +288,14 @@ internal static class ScreenPlace
 	{
 		localPos = head + fwd * Plugin.PanelDistance.Value + Vector3.up * Plugin.PanelHeight.Value;
 		localRot = Quaternion.LookRotation(localPos - head, Vector3.up);
-		width = Plugin.PanelWidth.Value;
-		part = new Rect(0f, 0f, 1f, 1f);
 		placed = true;
-		awaySince = -1f;
 	}
 
-	// You look more than 70 degrees away from the panel for a second: it comes back in front of you.
-	private static bool TurnedAway(Vector3 head, Vector3 fwd)
+	// the whole screen on the panel
+	private static void Full()
 	{
-		Vector3 to = localPos - head;
-		to.y = 0f;
-		if (Vector3.Angle(fwd, to) < 70f)
-		{
-			awaySince = -1f;
-			return false;
-		}
-		if (awaySince < 0f)
-		{
-			awaySince = Time.unscaledTime;
-		}
-		return Time.unscaledTime - awaySince > 1f;
+		width = Plugin.PanelWidth.Value;
+		part = new Rect(0f, 0f, 1f, 1f);
 	}
 
 	// The level direction from your head towards a world point (fwd when there is none).
