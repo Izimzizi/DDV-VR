@@ -14,9 +14,11 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - **Menus at arm's length, pressed with a finger**: a game menu (inventory, map, quest log...) opens on a panel
   within reach in front of you, a little low and tilted towards your eyes; push a fingertip (either hand) into it
   to press, drag to scroll. A dot shows where your finger is over. Stick and buttons still work. Menus opened at
-  something in the world (crafting, cooking, chests, stalls, the mailbox) open towards that thing; in a
-  conversation only the text box shows, below the speaker's face. `[UI] TouchMenus`, `PanelDistance`,
-  `PanelWidth`, `PanelHeight`, `DialoguePart`, `FingerTip`.
+  something in the world (crafting, cooking, chests, stalls, the mailbox) open towards that thing. `[UI]
+  TouchMenus`, `PanelDistance`, `PanelWidth`, `PanelHeight`, `FingerTip`.
+- **Conversations in VR**: they stay in first person (or the diorama) instead of switching to the game's camera;
+  what the villager says floats in a bubble over their head, and your answers are on the panel in front of you
+  (a long quest answer makes the panel bigger instead of being cut off). `[UI] BubbleHeight`, `BubbleScale`.
 - `[Audio] HearFromHead` (on by default; VR settings menu: Hear from your head): the game's sound is heard from
   your head, so it comes from around you as you turn (diorama and build mode: as if you stood at the table's
   middle). Before, it came from the game's camera whichever way you looked.

@@ -13,9 +13,9 @@ namespace DDVVR;
 // The game lays its UI out for a window: canvases under UiRoot (MenuStack holds the HUD and every menu,
 // PopupStack, SystemPromptStack, MainMenuBar, Messages, FadeEffect...). We point each of those canvases at a
 // camera of our own that draws only them into one texture the size of the game window (the game places parts
-// of its menus by the window size, so any other size puts them off centre). A quad shows that texture in VR;
-// ScreenPlace decides where the quad goes (title room, a panel at arm's length, by a station or a speaker) and
-// which part of the texture it shows. FingerTouch presses it.
+// of its menus by the window size, so any other size puts them off centre). Quads (ScreenView) show parts of
+// that texture in VR: Main (the menu panel) and Bubble (a conversation's speech, over the speaker).
+// ScreenPlace decides where they go and which part each shows. FingerTouch presses Main.
 //
 // Menus with a 3D preview (wardrobe, avatar) have a camera of their own under UiRoot: it draws into the same
 // texture first, and ours draws the canvases over it without clearing.
@@ -30,10 +30,13 @@ internal static class VrScreen
 	public static Camera Cam;
 	public static RenderTexture Tex;
 
-	/// <summary>The quad that shows Tex (its local x / y run -0.5..0.5).</summary>
-	public static Transform Quad;
+	/// <summary>The menu panel / screen.</summary>
+	public static ScreenView Main;
 
-	private static Material mat;
+	/// <summary>A conversation's speech bubble over the speaker.</summary>
+	public static ScreenView Bubble;
+
+	public static Transform Quad => Main?.Quad;
 
 	public static int Width => Tex != null ? Tex.width : 0;
 	public static int Height => Tex != null ? Tex.height : 0;
@@ -88,20 +91,8 @@ internal static class VrScreen
 	{
 		MakeTexture();
 		MakeCamera();
-		GameObject go = GameObject.CreatePrimitive(PrimitiveType.Quad);
-		UnityEngine.Object.Destroy(go.GetComponent<Collider>());
-		go.name = "VR_Screen";
-		go.layer = UiPass.Layer;
-		UnityEngine.Object.DontDestroyOnLoad(go);
-		Quad = go.transform;
-		mat = new Material(Canvas.GetDefaultCanvasMaterial());
-		mat.mainTexture = Tex;
-		mat.renderQueue = 4000;
-		MeshRenderer r = go.GetComponent<MeshRenderer>();
-		r.sharedMaterial = mat;
-		r.shadowCastingMode = ShadowCastingMode.Off;
-		r.receiveShadows = false;
-		go.SetActive(false);
+		Main = new ScreenView("VR_Screen", 4000);
+		Bubble = new ScreenView("VR_SpeechBubble", 3999);
 		HookCameras();
 		ScreenPlace.Init();
 	}
@@ -289,7 +280,8 @@ internal static class VrScreen
 		}
 		RenderTexture old = Tex;
 		MakeTexture();
-		mat.mainTexture = Tex;
+		Main.SetTexture(Tex);
+		Bubble.SetTexture(Tex);
 		Cam.targetTexture = Tex;
 		foreach (Camera c in menuCams.Values)
 		{
@@ -422,9 +414,79 @@ internal static class VrScreen
 		return (main != null && t.IsChildOf(main.transform)) || (Game.PlayerT != null && t.IsChildOf(Game.PlayerT)) || (Game.Ply != null && t.IsChildOf(Game.Ply.transform));
 	}
 
-	// ---- the quad ----
+	/// <summary>The texture part (0..1) a RectTransform of a canvas on our camera covers; empty when it is off.</summary>
+	public static Rect PartOf(RectTransform rt, float marginPx = 0f)
+	{
+		if (rt == null || Cam == null || !rt.gameObject.activeInHierarchy)
+		{
+			return Rect.zero;
+		}
+		var corners = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Vector3>(4);
+		rt.GetWorldCorners(corners);
+		float x0 = 1f, y0 = 1f, x1 = 0f, y1 = 0f;
+		for (int i = 0; i < 4; i++)
+		{
+			Vector3 v = Cam.WorldToViewportPoint(corners[i]);
+			x0 = Mathf.Min(x0, v.x);
+			y0 = Mathf.Min(y0, v.y);
+			x1 = Mathf.Max(x1, v.x);
+			y1 = Mathf.Max(y1, v.y);
+		}
+		float mx = marginPx / Mathf.Max(1, Width), my = marginPx / Mathf.Max(1, Height);
+		x0 = Mathf.Clamp01(x0 - mx);
+		y0 = Mathf.Clamp01(y0 - my);
+		x1 = Mathf.Clamp01(x1 + mx);
+		y1 = Mathf.Clamp01(y1 + my);
+		return x1 - x0 < 0.005f || y1 - y0 < 0.005f ? Rect.zero : Rect.MinMaxRect(x0, y0, x1, y1);
+	}
 
-	public static void Show(bool on)
+	public static Rect Union(Rect a, Rect b)
+	{
+		if (a.width <= 0f)
+		{
+			return b;
+		}
+		if (b.width <= 0f)
+		{
+			return a;
+		}
+		return Rect.MinMaxRect(Mathf.Min(a.xMin, b.xMin), Mathf.Min(a.yMin, b.yMin), Mathf.Max(a.xMax, b.xMax), Mathf.Max(a.yMax, b.yMax));
+	}
+}
+
+/// <summary>A quad in the world showing a part of the VR screen texture (its local x / y run -0.5..0.5, its front
+/// faces -z, towards you).</summary>
+internal sealed class ScreenView
+{
+	public readonly Transform Quad;
+	private readonly Material mat;
+	private Rect part = new Rect(0f, 0f, 1f, 1f);
+
+	public Rect Part => part;
+
+	public ScreenView(string name, int queue)
+	{
+		GameObject go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+		UnityEngine.Object.Destroy(go.GetComponent<Collider>());
+		go.name = name;
+		go.layer = UiPass.Layer;
+		UnityEngine.Object.DontDestroyOnLoad(go);
+		Quad = go.transform;
+		mat = new Material(Canvas.GetDefaultCanvasMaterial());
+		mat.mainTexture = VrScreen.Tex;
+		mat.renderQueue = queue;
+		MeshRenderer r = go.GetComponent<MeshRenderer>();
+		r.sharedMaterial = mat;
+		r.shadowCastingMode = ShadowCastingMode.Off;
+		r.receiveShadows = false;
+		go.SetActive(false);
+	}
+
+	public void SetTexture(Texture t) => mat.mainTexture = t;
+
+	public bool Shown => Quad != null && Quad.gameObject.activeInHierarchy;
+
+	public void Show(bool on)
 	{
 		if (Quad != null && Quad.gameObject.activeSelf != on)
 		{
@@ -432,49 +494,41 @@ internal static class VrScreen
 		}
 	}
 
-	/// <summary>Place the quad: centre, facing (its front looks along -rot*forward, towards you), size in world units,
-	/// and the part of the texture it shows (x, y, w, h in 0..1).</summary>
-	public static void Place(Vector3 pos, Quaternion rot, float width, Rect part)
+	/// <summary>Place it: centre, rotation, width in world units and the texture part (x, y, w, h in 0..1) it shows.</summary>
+	public void Place(Vector3 pos, Quaternion rot, float width, Rect shows)
 	{
-		if (Quad == null)
-		{
-			return;
-		}
-		float aspect = (float)Height / Mathf.Max(1, Width) * (part.height / Mathf.Max(0.01f, part.width));
+		float aspect = (float)VrScreen.Height / Mathf.Max(1, VrScreen.Width) * (shows.height / Mathf.Max(0.001f, shows.width));
 		Quad.SetPositionAndRotation(pos, rot);
 		Quad.localScale = new Vector3(width, width * aspect, 1f);
-		mat.mainTextureOffset = new Vector2(part.x, part.y);
-		mat.mainTextureScale = new Vector2(part.width, part.height);
-		shownPart = part;
+		mat.mainTextureOffset = new Vector2(shows.x, shows.y);
+		mat.mainTextureScale = new Vector2(shows.width, shows.height);
+		part = shows;
 	}
 
-	private static Rect shownPart = new Rect(0f, 0f, 1f, 1f);
-
-	/// <summary>Where a world point lies on the screen: its distance in front of the quad (world units, + = in
-	/// front, on your side) and the texture point (0..1) it is over. False when off the quad's edges.</summary>
-	public static bool Over(Vector3 p, out float front, out Vector2 uv)
+	/// <summary>Where a world point lies: its distance in front of the quad (world units, + = your side) and the
+	/// texture point (0..1) it is over. False when off the quad's edges.</summary>
+	public bool Over(Vector3 p, out float front, out Vector2 uv)
 	{
 		front = 0f;
 		uv = Vector2.zero;
-		if (Quad == null || !Quad.gameObject.activeInHierarchy)
+		if (!Shown)
 		{
 			return false;
 		}
 		Vector3 local = Quad.InverseTransformPoint(p);
-		// the quad's front faces -z
 		front = -local.z * Quad.lossyScale.z;
 		if (local.x < -0.5f || local.x > 0.5f || local.y < -0.5f || local.y > 0.5f)
 		{
 			return false;
 		}
-		uv = new Vector2(shownPart.x + (local.x + 0.5f) * shownPart.width, shownPart.y + (local.y + 0.5f) * shownPart.height);
+		uv = new Vector2(part.x + (local.x + 0.5f) * part.width, part.y + (local.y + 0.5f) * part.height);
 		return true;
 	}
 
 	/// <summary>A texture point (0..1) back on the quad, in the world.</summary>
-	public static Vector3 OnQuad(Vector2 uv)
+	public Vector3 OnQuad(Vector2 uv)
 	{
-		Vector2 l = new Vector2((uv.x - shownPart.x) / Mathf.Max(0.001f, shownPart.width) - 0.5f, (uv.y - shownPart.y) / Mathf.Max(0.001f, shownPart.height) - 0.5f);
+		Vector2 l = new Vector2((uv.x - part.x) / Mathf.Max(0.001f, part.width) - 0.5f, (uv.y - part.y) / Mathf.Max(0.001f, part.height) - 0.5f);
 		return Quad.TransformPoint(new Vector3(l.x, l.y, 0f));
 	}
 }

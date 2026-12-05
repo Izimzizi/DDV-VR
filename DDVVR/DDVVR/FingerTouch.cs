@@ -22,14 +22,19 @@ internal static class FingerTouch
 		public GameObject Over;
 		public bool Down;
 		public bool Behind;
+		// where the press started (the press stays there until the finger slides far enough to drag)
+		public Vector3 PressAt;
+		public Vector2 PressPx;
 		public Transform Dot;
 		public Material DotMat;
 	}
 
 	// how near the screen the dot shows, where a press starts and ends (real metres in front of the surface)
 	private const float Near = 0.12f;
-	private const float PressAt = 0.004f;
-	private const float LetGoAt = 0.015f;
+	private const float PressDepth = 0.01f;
+	private const float LetGoAt = 0.025f;
+	// a finger pushing in at an angle slides along the surface: only this much sliding (real metres) is a drag
+	private const float DragAfter = 0.03f;
 
 	private static readonly Finger[] fingers = { new Finger { Hand = Hand.Main, Id = 11 }, new Finger { Hand = Hand.Off, Id = 12 } };
 	private static bool hooked;
@@ -87,7 +92,7 @@ internal static class FingerTouch
 		Transform aim = f.Hand == Hand.Main ? rig.MainAim : rig.OffAim;
 		// the aim's scale is the view's scale: the offset stays real metres
 		Vector3 tip = aim.TransformPoint(Plugin.Vec(Plugin.FingerTip.Value));
-		bool over = VrScreen.Over(tip, out float front, out Vector2 uv);
+		bool over = VrScreen.Main.Over(tip, out float front, out Vector2 uv);
 		front /= Mathf.Max(1e-4f, VRRig.S);
 		if (!over || front > Near || front < -0.08f)
 		{
@@ -116,6 +121,13 @@ internal static class FingerTouch
 		}
 
 		Vector2 px = new Vector2(uv.x * VrScreen.Width, uv.y * VrScreen.Height);
+		Vector3 onSurface = VrScreen.Main.OnQuad(uv);
+		bool slid = f.Down && (onSurface - f.PressAt).magnitude / Mathf.Max(1e-4f, VRRig.S) > DragAfter;
+		if (f.Down && !slid && !f.Data.dragging)
+		{
+			// held still on the press point
+			px = f.PressPx;
+		}
 		if (f.Data == null)
 		{
 			f.Data = new PointerEventData(es);
@@ -130,19 +142,21 @@ internal static class FingerTouch
 		GameObject target = hit.gameObject;
 		Hover(f, target);
 
-		if (!f.Down && front <= PressAt)
+		if (!f.Down && front <= PressDepth)
 		{
+			f.PressAt = onSurface;
+			f.PressPx = px;
 			Press(f, target, hit);
 		}
 		else if (f.Down && front >= LetGoAt)
 		{
 			Release(f, target);
 		}
-		else if (f.Down)
+		else if (f.Down && slid)
 		{
 			Drag(f);
 		}
-		ShowDot(f, true, VrScreen.OnQuad(uv), f.Down);
+		ShowDot(f, true, f.Down && !d.dragging ? f.PressAt : onSurface, f.Down);
 	}
 
 	private static RaycastResult Hit(EventSystem es, PointerEventData d)
@@ -208,6 +222,7 @@ internal static class FingerTouch
 		d.pointerPress = pressed;
 		d.rawPointerPress = target;
 		d.pointerDrag = drag;
+		Plugin.Verbose("Finger press on " + (target != null ? Util.Path(target.transform) : "nothing") + " -> " + (pressed != null ? pressed.name : "no button"));
 		if (Plugin.Haptics.Value)
 		{
 			Controls.Haptic(f.Hand, 0.35f, 0.02f);
@@ -224,13 +239,6 @@ internal static class FingerTouch
 		}
 		if (!d.dragging)
 		{
-			EventSystem es = EventSystem.current;
-			float threshold = es != null ? es.pixelDragThreshold : 10f;
-			// a finger shakes more than a mouse: a bit more room before a press becomes a drag
-			if ((d.position - d.pressPosition).sqrMagnitude < threshold * threshold * 4f)
-			{
-				return;
-			}
 			ExecuteEvents.Execute(drag, d, ExecuteEvents.beginDragHandler);
 			d.dragging = true;
 			d.eligibleForClick = false;
@@ -244,7 +252,7 @@ internal static class FingerTouch
 		ExecuteEvents.Execute(drag, d, ExecuteEvents.dragHandler);
 	}
 
-	private static void Release(Finger f, GameObject target)
+	private static void Release(Finger f, GameObject unused)
 	{
 		PointerEventData d = f.Data;
 		f.Down = false;
@@ -252,8 +260,7 @@ internal static class FingerTouch
 		if (pressed != null && !pressed.WasCollected)
 		{
 			ExecuteEvents.Execute(pressed, d, ExecuteEvents.pointerUpHandler);
-			GameObject click = target != null ? ExecuteEvents.GetEventHandler<IPointerClickHandler>(target) : null;
-			if (d.eligibleForClick && Same(click, pressed))
+			if (d.eligibleForClick)
 			{
 				ExecuteEvents.Execute(pressed, d, ExecuteEvents.pointerClickHandler);
 			}

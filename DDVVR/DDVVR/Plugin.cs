@@ -206,7 +206,9 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<float> PanelWidth;
 
-	internal static ConfigEntry<float> DialoguePart;
+	internal static ConfigEntry<float> BubbleHeight;
+
+	internal static ConfigEntry<float> BubbleScale;
 
 	internal static ConfigEntry<bool> TouchMenus;
 
@@ -466,13 +468,14 @@ public class Plugin : BasePlugin
 		PanelDistance = Config.Bind("UI", "PanelDistance", 0.5f, "Menus open on a panel this far in front of you (metres), within reach of your fingers.");
 		PanelHeight = Config.Bind("UI", "PanelHeight", -0.25f, "Menu panel height from your eyes (metres).");
 		PanelWidth = Config.Bind("UI", "PanelWidth", 0.7f, "Menu panel width (metres).");
-		DialoguePart = Config.Bind("UI", "DialoguePart", 0.4f, "Conversations: how much of the game's screen (from the bottom) the panel below the speaker shows.");
+		BubbleHeight = Config.Bind("UI", "BubbleHeight", 0.25f, "Conversations: the speaker's text bubble floats this far above the game's speech point (metres).");
+		BubbleScale = Config.Bind("UI", "BubbleScale", 1f, "Conversations: size of the speaker's text bubble (1 = the menu panel's text size).");
 		TouchMenus = Config.Bind("UI", "TouchMenus", defaultValue: true, "Press the menu panel with a fingertip (either hand). Stick and buttons work as well.");
 		FingerTip = Config.Bind("UI", "FingerTip", "0,-0.01,0.06", "Where your fingertip is from the controller (metres: x right, y up, z forward).");
 		MenuTheater = Config.Bind("UI", "MenuTheater", defaultValue: true, "Title screen, intros and loading before the game world: you stand in a quiet room in front of a big fixed screen.");
 		TheaterScreenDistance = Config.Bind("UI", "TheaterScreenDistance", 3f, "Title screen room: distance to the big screen (metres).");
 		TheaterScreenWidth = Config.Bind("UI", "TheaterScreenWidth", 3.6f, "Title screen room: width of the big screen (metres).");
-		MenusInFirstPerson = Config.Bind("UI", "MenusInFirstPerson", defaultValue: true, "First person view: stay in first person while a menu (map, quest log, settings, inventory...) is open. Scenes where the game moves its own camera to show something (build mode, wardrobe, conversations) still use the game's camera.");
+		MenusInFirstPerson = Config.Bind("UI", "MenusInFirstPerson", defaultValue: true, "First person view: stay in first person while a menu (map, quest log, settings, inventory...) or a conversation is open. Scenes where the game moves its own camera to show something (build mode, wardrobe) still use the game's camera.");
 		HudOnScreen = Config.Bind("UI", "HudOnScreen", defaultValue: true, "Show the game's HUD and menus on the floating VR screen.");
 		NoDepthOfField = Config.Bind("Camera", "NoDepthOfField", defaultValue: true, "Switch off the game's depth-of-field blur (and motion blur) - blurry backgrounds feel wrong in VR.");
 		NoFog = Config.Bind("Camera", "NoFog", defaultValue: true, "Switch off the scene fog / distance haze.");

@@ -71,6 +71,9 @@ internal static class ScreenPlace
 		placed = false;
 	}
 
+	/// <summary>A conversation (or a gift to a villager) is open.</summary>
+	public static bool Talking => SpeakerMenus.Contains(topName);
+
 	/// <summary>The type name of the game's menu or pop-up on top ("" when only the HUD shows).</summary>
 	public static string TopMenu => topName;
 
@@ -132,7 +135,7 @@ internal static class ScreenPlace
 		{
 			return Game.MenuContext && !Game.InWorld ? Spot.Panel : Spot.Hud;
 		}
-		if (SpeakerMenus.Contains(topName))
+		if (topName == "DialogueMenu")
 		{
 			return Spot.Dialogue;
 		}
@@ -153,12 +156,15 @@ internal static class ScreenPlace
 			placed = false;
 			awaySince = -1f;
 		}
-		VrScreen.Show(spot != Spot.Off);
+		bool mainOn = spot != Spot.Off;
+		bool bubbleOn = false;
 		if (spot == Spot.Theater)
 		{
+			VrScreen.Main.Show(true);
+			VrScreen.Bubble.Show(false);
 			float w = MenuTheater.ScreenWidth;
 			float h = w * VrScreen.Height / Mathf.Max(1, VrScreen.Width);
-			VrScreen.Place(MenuTheater.ScreenPos, MenuTheater.ScreenRot, w, new Rect(0f, 0f, 1f, 1f));
+			VrScreen.Main.Place(MenuTheater.ScreenPos, MenuTheater.ScreenRot, w, new Rect(0f, 0f, 1f, 1f));
 			MenuTheater.FitScreen(w, h);
 			return;
 		}
@@ -193,10 +199,15 @@ internal static class ScreenPlace
 			}
 			break;
 		case Spot.Dialogue:
-			Dialogue(holder, head, fwd);
+			Dialogue(rig, holder, head, fwd, out mainOn, out bubbleOn);
 			break;
 		}
-		VrScreen.Place(holder.TransformPoint(localPos), holder.rotation * localRot, width * VRRig.S, part);
+		VrScreen.Main.Show(mainOn);
+		VrScreen.Bubble.Show(bubbleOn);
+		if (mainOn)
+		{
+			VrScreen.Main.Place(holder.TransformPoint(localPos), holder.rotation * localRot, width * VRRig.S, part);
+		}
 	}
 
 	// ---- the spots ----
@@ -295,30 +306,98 @@ internal static class ScreenPlace
 		return found;
 	}
 
-	// Conversations: the text box part of the screen at arm's length, towards the speaker, below their face.
-	private static void Dialogue(Transform holder, Vector3 head, Vector3 fwd)
+	// Conversations: the game's dialogue menu has the speaker's text box and, when you answer, your choices (and
+	// your own line). The choices are cut out of the screen onto the panel at arm's length (towards the speaker,
+	// at the panel's size per pixel, so a long quest answer only makes it bigger); the speaker's text box goes
+	// into a bubble over the speaker's head, keeping the same size in your view whatever the distance.
+	private static void Dialogue(VRRig rig, Transform holder, Vector3 head, Vector3 fwd, out bool mainOn, out bool bubbleOn)
 	{
+		mainOn = bubbleOn = false;
+		DialogueMenu dm = topRef?.TryCast<DialogueMenu>();
+		if (dm == null)
+		{
+			return;
+		}
+		Vector3? speaker = Speaker(dm);
 		if (!placed)
 		{
-			Vector3 dir = Towards(holder, head, fwd, Speaker());
-			localPos = head + dir * Plugin.PanelDistance.Value + Vector3.up * (Plugin.PanelHeight.Value - 0.05f);
+			Vector3 dir = Towards(holder, head, fwd, speaker);
+			localPos = head + dir * Plugin.PanelDistance.Value + Vector3.up * Plugin.PanelHeight.Value;
 			localRot = Quaternion.LookRotation(localPos - head, Vector3.up);
 			placed = true;
 		}
-		// the game's dialogue box is the lower part of its layout
-		part = new Rect(0f, 0f, 1f, Plugin.DialoguePart.Value);
-		width = Plugin.PanelWidth.Value;
+		Rect speech = Rect.zero, answers = Rect.zero;
+		try
+		{
+			CanvasGroup g = dm._subtitleCanvasGroup;
+			if (g == null || g.alpha > 0.05f)
+			{
+				speech = VrScreen.PartOf(dm._subtitleContainer, 10f);
+			}
+			RectTransform options = dm._dialogueOption != null && dm._dialogueOption.gameObject.activeInHierarchy ? dm._dialogueOption : dm.optionsGroup;
+			if (dm.optionsGroup != null && dm.optionsGroup.gameObject.activeInHierarchy && dm.optionsGroup.childCount > 0)
+			{
+				answers = VrScreen.PartOf(options, 10f);
+			}
+			answers = VrScreen.Union(answers, VrScreen.PartOf(dm.playerDialogueGroup, 10f));
+		}
+		catch (Exception ex)
+		{
+			Plugin.Verbose("Dialogue layout: " + ex.Message);
+			// unknown layout: the whole screen on the panel
+			answers = new Rect(0f, 0f, 1f, 1f);
+		}
+		if (answers.width > 0f)
+		{
+			mainOn = true;
+			part = answers;
+			width = Plugin.PanelWidth.Value * answers.width;
+		}
+		if (speech.width > 0f)
+		{
+			bubbleOn = true;
+			PlaceBubble(rig, speaker, speech);
+		}
 	}
 
-	private static Vector3? Speaker()
+	// The bubble: over the speaker (or further out in front of the panel when unknown), facing you.
+	private static void PlaceBubble(VRRig rig, Vector3? speaker, Rect speech)
+	{
+		float s = VRRig.S;
+		Vector3 eye = rig.Head.position;
+		Vector3 at;
+		if (speaker != null)
+		{
+			at = speaker.Value + Vector3.up * (Plugin.BubbleHeight.Value * s);
+		}
+		else
+		{
+			Vector3 panel = rig.Holder.TransformPoint(localPos);
+			Vector3 d = panel - eye;
+			d.y = 0f;
+			at = eye + d.normalized * (1.5f * s) + Vector3.up * (0.1f * s);
+		}
+		Vector3 to = at - eye;
+		float dist = Mathf.Max(0.3f * s, to.magnitude);
+		// the panel's size per pixel, seen from the panel's distance, kept the same in your view
+		float w = Plugin.PanelWidth.Value * speech.width * dist / Mathf.Max(0.1f, Plugin.PanelDistance.Value) * Plugin.BubbleScale.Value;
+		VrScreen.Bubble.Place(at, Quaternion.LookRotation(to, Vector3.up), w, speech);
+	}
+
+	private static Vector3? Speaker(DialogueMenu dm)
 	{
 		try
 		{
-			DialogueMenu menu = topRef?.TryCast<DialogueMenu>();
-			var actor = menu?._currentSubtitleInfo?.actor;
+			var actor = dm._currentSubtitleInfo?.actor;
 			if (actor != null)
 			{
-				return actor.dialoguePosition;
+				Vector3 p = actor.dialoguePosition;
+				if (spokeLog++ < 3)
+				{
+					Transform t = actor.transform;
+					Plugin.L.LogInfo("Dialogue: speaker " + actor.name + " at " + p.ToString("F2") + (t != null ? " (root " + t.position.ToString("F2") + ")" : ""));
+				}
+				return p;
 			}
 		}
 		catch
@@ -326,4 +405,6 @@ internal static class ScreenPlace
 		}
 		return null;
 	}
+
+	private static int spokeLog;
 }
