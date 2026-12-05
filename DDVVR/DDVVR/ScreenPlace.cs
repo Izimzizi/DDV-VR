@@ -14,7 +14,8 @@ namespace DDVVR;
 //    opened while you go from menu to menu (tabs, pages, details), until every menu has been closed for a moment.
 //  - Station: a menu you opened at something in the world (crafting, cooking, a chest, a stall, the mailbox): the
 //    same panel, but towards that thing.
-//  - Dialogue: a conversation or a gift: only the text box part of the screen, below the speaker's face.
+//  - Dialogue: a conversation or a gift: the answers on the panel, what the speaker says in a bubble over them.
+//  - Held: the inventory, the map, the journal: in your off hand, with a backpack / paper map / book (HandMenus).
 // Poses are kept in the rig's holder space (real metres), so the panel stays put in your room while the view
 // scales or turns.
 internal static class ScreenPlace
@@ -26,7 +27,8 @@ internal static class ScreenPlace
 		Hud,
 		Panel,
 		Station,
-		Dialogue
+		Dialogue,
+		Held
 	}
 
 	public static Spot Current { get; private set; } = Spot.Off;
@@ -173,6 +175,10 @@ internal static class ScreenPlace
 		{
 			return Spot.Dialogue;
 		}
+		if (HandMenus.For(topName) != HandMenus.Prop.None)
+		{
+			return Spot.Held;
+		}
 		return StationMenus.Contains(topName) ? Spot.Station : Spot.Panel;
 	}
 
@@ -184,7 +190,7 @@ internal static class ScreenPlace
 			return;
 		}
 		Spot spot = Pick();
-		bool menu = spot == Spot.Panel || spot == Spot.Station || spot == Spot.Dialogue;
+		bool menu = spot == Spot.Panel || spot == Spot.Station || spot == Spot.Dialogue || spot == Spot.Held;
 		if (spot == Spot.Hud && !Fresh && Time.unscaledTime - lastMenu < 0.3f)
 		{
 			// between two menus the game shows the HUD for a moment: keep the panel
@@ -251,6 +257,13 @@ internal static class ScreenPlace
 		case Spot.Dialogue:
 			Dialogue(rig, holder, head, fwd, out mainOn, out bubbleOn);
 			break;
+		case Spot.Held:
+			// in your off hand, with its backpack / map / book
+			width = Plugin.HandMenuWidth.Value;
+			part = new Rect(0f, 0f, 1f, 1f);
+			HandMenus.Pose(rig, holder, head, HandMenus.For(topName), width, out localPos, out localRot);
+			placed = true;
+			break;
 		}
 		VrScreen.Main.Show(mainOn);
 		VrScreen.Bubble.Show(bubbleOn);
@@ -262,6 +275,7 @@ internal static class ScreenPlace
 		{
 			VrScreen.Main.Place(holder.TransformPoint(localPos), holder.rotation * localRot, width * VRRig.S, part);
 		}
+		HandMenus.Show(mainOn && spot == Spot.Held ? HandMenus.For(topName) : HandMenus.Prop.None, width);
 	}
 
 	// ---- the spots ----

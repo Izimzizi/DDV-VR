@@ -22,6 +22,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   except those that show something with the game's camera (wardrobe, photo mode, house expansion, mounts);
   what the villager says floats in a bubble over their head, and your answers are on the panel in front of you
   (a long quest answer makes the panel bigger instead of being cut off). `[UI] BubbleHeight`, `BubbleScale`.
+- **Inventory, map and journal in your hand**: the inventory rises out of a backpack hanging from your off hand,
+  the map is a paper map and the quest log (and collection, Dreamlight duties) an open book, all held in your off
+  hand and facing you; press them with the other hand's finger. `[UI] HandMenus`, `HandMenuWidth`.
 - **A watch on your wrist**: the back of your off-hand wrist carries a watch with the time (the valley runs on your
   real clock), your energy and your currencies; bring the wrist up and look to read it. The quest tracker shows
   over it while you look, and the game's pop-ups (item gained, notifications, coins) rise out of it. `[UI] Watch`,

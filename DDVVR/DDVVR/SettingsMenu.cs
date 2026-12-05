@@ -197,6 +197,9 @@ internal static class SettingsMenu
 		Num("  watch size (m)", Plugin.WatchSize, 0.005f, 0.03f, 0.15f, "0.000");
 		Vec("  out of the wrist", Plugin.WatchOffset, 0, 0.005f);
 		Vec("  along the arm", Plugin.WatchOffset, 2, 0.01f);
+		Head("In your hand");
+		Bool("Inventory, map, journal in your hand", Plugin.HandMenus, "Held in your off hand: a backpack, a paper map, a book.");
+		Num("  their width (m)", Plugin.HandMenuWidth, 0.05f, 0.2f, 1f, "0.00");
 		Head("Tool wheel");
 		Bool("Real tools in a ring", Plugin.ToolRing, "Hold the tool button: your tools float around your hand; reach into one to pick it.");
 		Num("  ring size (m)", Plugin.ToolRingRadius, 0.01f, 0.06f, 0.3f, "0.00");

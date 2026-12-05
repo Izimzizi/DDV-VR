@@ -261,6 +261,10 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> ToolRing;
 
+	internal static ConfigEntry<bool> HandMenus;
+
+	internal static ConfigEntry<float> HandMenuWidth;
+
 	internal static ConfigEntry<float> ToolRingRadius;
 
 	internal static ConfigEntry<float> ToolRingModelSize;
@@ -437,6 +441,8 @@ public class Plugin : BasePlugin
 		Watch = Config.Bind("UI", "Watch", defaultValue: true, "A watch on the back of your off-hand wrist: the time, your energy and currencies; the quest tracker and the game's pop-ups over it.");
 		WatchOffset = Config.Bind("UI", "WatchOffset", "0.035,0,-0.07", "Where the watch sits from the off-hand controller (metres: x out of the back of the wrist, y up, z forward).");
 		WatchSize = Config.Bind("UI", "WatchSize", 0.055f, "Width of the watch face (metres).");
+		HandMenus = Config.Bind("UI", "HandMenus", defaultValue: true, "The inventory, the map and the journal are held in your off hand: the inventory rises out of a backpack, the map is a paper map, the journal an open book.");
+		HandMenuWidth = Config.Bind("UI", "HandMenuWidth", 0.45f, "Width of a menu held in your hand (metres).");
 		ToolRing = Config.Bind("UI", "ToolRing", defaultValue: true, "The tool wheel shows your real tools in a ring around your hand; reach into one to pick it.");
 		ToolRingRadius = Config.Bind("UI", "ToolRingRadius", 0.12f, "Radius of the tool ring (metres).");
 		ToolRingModelSize = Config.Bind("UI", "ToolRingModelSize", 0.07f, "Size of each tool in the ring (metres).");
