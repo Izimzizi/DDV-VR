@@ -439,9 +439,11 @@ internal static class ScreenPlace
 		float s = VRRig.S;
 		Vector3 eye = rig.Head.position;
 		Vector3 at;
+		bool bottomAligned = false;
 		if (speaker != null)
 		{
 			at = speaker.Value + Vector3.up * (Plugin.BubbleHeight.Value * s);
+			bottomAligned = true;
 		}
 		else
 		{
@@ -454,6 +456,13 @@ internal static class ScreenPlace
 		float dist = Mathf.Max(0.3f * s, to.magnitude);
 		// the panel's size per pixel, seen from the panel's distance, kept the same in your view
 		float w = Plugin.PanelWidth.Value * speech.width * dist / Mathf.Max(0.1f, Plugin.PanelDistance.Value) * Plugin.BubbleScale.Value;
+		if (bottomAligned)
+		{
+			// the bubble's lower edge sits over the head, however tall the text is
+			float h = w * VrScreen.Height / Mathf.Max(1, VrScreen.Width) * speech.height / Mathf.Max(0.001f, speech.width);
+			at += Vector3.up * (h * 0.5f);
+			to = at - eye;
+		}
 		VrScreen.Bubble.Place(at, Quaternion.LookRotation(to, Vector3.up), w, speech);
 	}
 
@@ -464,11 +473,13 @@ internal static class ScreenPlace
 			var actor = dm._currentSubtitleInfo?.actor;
 			if (actor != null)
 			{
-				Vector3 p = actor.dialoguePosition;
-				if (spokeLog++ < 3)
+				// the game's speech point is a camera framing point, for some characters far above the head
+				Transform root = actor.transform;
+				Vector3? top = root != null ? HeadTop(root) : null;
+				Vector3 p = top ?? actor.dialoguePosition;
+				if (spokeLog++ < 6)
 				{
-					Transform t = actor.transform;
-					Plugin.L.LogInfo("Dialogue: speaker " + actor.name + " at " + p.ToString("F2") + (t != null ? " (root " + t.position.ToString("F2") + ")" : ""));
+					Plugin.L.LogInfo("Dialogue: speaker " + actor.name + ", head top " + (top?.ToString("F2") ?? "not found") + ", game's speech point " + actor.dialoguePosition.ToString("F2") + (root != null ? ", feet " + root.position.ToString("F2") : ""));
 				}
 				return p;
 			}
@@ -480,4 +491,41 @@ internal static class ScreenPlace
 	}
 
 	private static int spokeLog;
+
+	private static readonly Dictionary<IntPtr, Transform> heads = new Dictionary<IntPtr, Transform>();
+
+	// The top of a character's head: its head bone (plus a little), else the top of its model.
+	private static Vector3? HeadTop(Transform root)
+	{
+		if (!heads.TryGetValue(root.Pointer, out Transform head))
+		{
+			foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+			{
+				string n = t.name.ToLowerInvariant();
+				if ((n == "head" || n.EndsWith(" head") || n.EndsWith("_head") || n.EndsWith(":head")) && !n.Contains("end"))
+				{
+					head = t;
+					break;
+				}
+			}
+			if (heads.Count > 200)
+			{
+				heads.Clear();
+			}
+			heads[root.Pointer] = head;
+		}
+		if (head != null && !head.WasCollected)
+		{
+			return head.position + Vector3.up * (0.12f * root.lossyScale.y);
+		}
+		float y = float.MinValue;
+		foreach (SkinnedMeshRenderer m in root.GetComponentsInChildren<SkinnedMeshRenderer>())
+		{
+			if (m != null && m.enabled)
+			{
+				y = Mathf.Max(y, m.bounds.max.y);
+			}
+		}
+		return y > float.MinValue ? new Vector3(root.position.x, y, root.position.z) : null;
+	}
 }

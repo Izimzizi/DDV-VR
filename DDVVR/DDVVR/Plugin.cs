@@ -468,7 +468,7 @@ public class Plugin : BasePlugin
 		PanelDistance = Config.Bind("UI", "PanelDistance", 0.5f, "Menus open on a panel this far in front of you (metres), within reach of your fingers.");
 		PanelHeight = Config.Bind("UI", "PanelHeight", -0.25f, "Menu panel height from your eyes (metres).");
 		PanelWidth = Config.Bind("UI", "PanelWidth", 0.7f, "Menu panel width (metres).");
-		BubbleHeight = Config.Bind("UI", "BubbleHeight", 0.25f, "Conversations: the speaker's text bubble floats this far above the game's speech point (metres).");
+		BubbleHeight = Config.Bind("UI", "BubbleHeight", 0.1f, "Conversations: gap between the speaker's head and the bottom of their text bubble (metres).");
 		BubbleScale = Config.Bind("UI", "BubbleScale", 1f, "Conversations: size of the speaker's text bubble (1 = the menu panel's text size).");
 		TouchMenus = Config.Bind("UI", "TouchMenus", defaultValue: true, "Press the menu panel with a fingertip (either hand). Stick and buttons work as well.");
 		FingerTip = Config.Bind("UI", "FingerTip", "0,-0.01,0.06", "Where your fingertip is from the controller (metres: x right, y up, z forward).");
