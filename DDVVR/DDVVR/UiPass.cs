@@ -23,7 +23,7 @@ internal static class UiPass
 {
 	private const int UiLayer = 5;
 
-	// The layer of the mod's screen quads (VrScreen, HandScreen): a free (unnamed) one, so the UI cameras can draw
+	// The layer of the mod's screen quads (VrScreen): a free (unnamed) one, so the UI cameras can draw
 	// them without drawing the world. 0 (the default layer, as before) if none is free.
 	public static int Layer
 	{

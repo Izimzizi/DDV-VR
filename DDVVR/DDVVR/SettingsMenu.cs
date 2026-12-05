@@ -36,7 +36,7 @@ internal static class SettingsMenu
 
 	private static readonly string[] Sections = new string[10]
 	{
-		"General", "View", "First person", "Controls", "Hands", "Tools", "Hand HUD", "Screen", "Picture", "Eye matching"
+		"General", "View", "First person", "Controls", "Hands", "Tools", "Watch & wheel", "Screen", "Picture", "Eye matching"
 	};
 
 	private const int SecGeneral = 0;
@@ -51,7 +51,7 @@ internal static class SettingsMenu
 
 	private const int SecTools = 5;
 
-	private const int SecHandHud = 6;
+	private const int SecWatch = 6;
 
 	private const int SecScreen = 7;
 
@@ -156,8 +156,8 @@ internal static class SettingsMenu
 		Choice("Turn vignette", Plugin.TurnVignette, "First person: the edges of the view darken while you turn with the stick.");
 		Choice("Walk direction", Plugin.MovementDirection, "Head = where you look, OffHand = where the left controller points, Aim = where the right controller points.");
 		Head("Buttons");
-		Bool("Gestures", Plugin.GesturesOn, "Over the shoulder + grip = inventory, wave / clap = emote, look at your left wrist = hand HUD.");
-		Bool("Hand HUD only on a wrist look", Plugin.WristHud);
+		Bool("Gestures", Plugin.GesturesOn, "Over the shoulder + grip = inventory, wave / clap = emote, look at your wrist = watch.");
+		Bool("Watch shows only on a wrist look", Plugin.WristHud);
 
 		Page(SecHands);
 		{
@@ -192,17 +192,15 @@ internal static class SettingsMenu
 			Num("  crank needed (degrees)", Plugin.ReelCrankDegrees, 30f, 30f, 720f, "0");
 		}
 
-		Page(SecHandHud);
-		Bool("Energy + objectives on left hand", Plugin.HandHud);
-		Num("  their size", Plugin.HandHudScale, 5E-05f, 0.0001f, 0.002f, "0.#####");
-		Head("Right hand icons");
-		Vec("  left / right", Plugin.HandHudRightOffset, 0, 0.02f);
-		Vec("  up / down", Plugin.HandHudRightOffset, 1, 0.02f);
-		Vec("  forward / back", Plugin.HandHudRightOffset, 2, 0.02f);
-		Num("  size", Plugin.HandHudRightScale, 0.1f, 0.3f, 3f);
-		Head("Wheels");
-		Bool("Tool wheel on right hand, emote wheel on left", Plugin.HandWheels);
-		Num("  wheel size (m)", Plugin.HandWheelSize, 0.05f, 0.1f, 1.5f);
+		Page(SecWatch);
+		Bool("Watch on your wrist", Plugin.Watch, "Time, energy and currencies on the back of your off-hand wrist; quest and pop-ups over it.");
+		Num("  watch size (m)", Plugin.WatchSize, 0.005f, 0.03f, 0.15f, "0.000");
+		Vec("  out of the wrist", Plugin.WatchOffset, 0, 0.005f);
+		Vec("  along the arm", Plugin.WatchOffset, 2, 0.01f);
+		Head("Tool wheel");
+		Bool("Real tools in a ring", Plugin.ToolRing, "Hold the tool button: your tools float around your hand; reach into one to pick it.");
+		Num("  ring size (m)", Plugin.ToolRingRadius, 0.01f, 0.06f, 0.3f, "0.00");
+		Num("  tool size (m)", Plugin.ToolRingModelSize, 0.005f, 0.03f, 0.15f, "0.000");
 		Num("  purple cloud size", Plugin.ToolCloudScale, 0.1f, 0.1f, 3f);
 
 		Page(SecScreen);

@@ -524,7 +524,7 @@ internal static class HeldItem
 			return;
 		}
 		Vector3 position = VRRig.I.Head.position;
-		if (!HandHud.ToolWheelCentre(out var pos))
+		if (!ToolRing.Centre(out var pos))
 		{
 			return;
 		}

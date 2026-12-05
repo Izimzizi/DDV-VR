@@ -487,7 +487,7 @@ internal static class GameControls
 		{
 			move = new Vector2(Step(move.x, ref stepX, ref stepNextX, now), Step(move.y, ref stepY, ref stepNextY, now));
 		}
-		else if (!menu && (Game.FirstPerson || Game.DioramaView) && !HandHud.WheelOpen)
+		else if (!menu && (Game.FirstPerson || Game.DioramaView) && !ToolRing.WheelOpen)
 		{
 			move = TowardsView(move);
 		}

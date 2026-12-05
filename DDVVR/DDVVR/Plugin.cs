@@ -177,7 +177,6 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> MenuStickSteps;
 
-	internal static ConfigEntry<bool> HandHud;
 
 	internal static ConfigEntry<bool> WorldPrompts;
 
@@ -249,38 +248,42 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<float> DetailDistance;
 
-	internal static ConfigEntry<bool> HandWheels;
 
-	internal static ConfigEntry<float> HandWheelScale;
 
-	internal static ConfigEntry<float> HandWheelSize;
 
 	internal static ConfigEntry<float> ToolCloudScale;
 
+	internal static ConfigEntry<bool> Watch;
+
+	internal static ConfigEntry<string> WatchOffset;
+
+	internal static ConfigEntry<float> WatchSize;
+
+	internal static ConfigEntry<bool> ToolRing;
+
+	internal static ConfigEntry<float> ToolRingRadius;
+
+	internal static ConfigEntry<float> ToolRingModelSize;
+
 	internal static ConfigEntry<string> HeldItemOffsets;
 
-	internal static ConfigEntry<string> HandHudRightOffset;
 
 
 	internal static ConfigEntry<string> ScreenOnlyPrompts;
 
-	internal static ConfigEntry<float> HandHudRightScale;
 
 	internal static ConfigEntry<float> RewardHeight;
 
 	internal static ConfigEntry<float> RewardScale;
 
-	internal static ConfigEntry<string> HandWheelOffset;
 
 	internal static ConfigEntry<string> RewardRotation;
 
-	internal static ConfigEntry<string> HandHudLeftOffset;
 
 	internal static ConfigEntry<float> MenuRepeatDelay;
 
 	internal static ConfigEntry<float> MenuRepeatRate;
 
-	internal static ConfigEntry<float> HandHudScale;
 
 	internal static ConfigEntry<float> WorldPromptSize;
 
@@ -378,7 +381,7 @@ public class Plugin : BasePlugin
 		ToolDiag = Config.Bind("Diagnostics", "ToolDiag", defaultValue: false, "Logs tool use, fishing steps and where the fishing rod sits, and records controller motion around them to BepInEx\\ddvvr_tooldiag.csv (for developing physical tool use).");
 		Haptics = Config.Bind("General", "Haptics", defaultValue: true, "Controller vibration.");
 		GesturesOn = Config.Bind("Gestures", "Enabled", defaultValue: true, "Body gestures: reach over a shoulder and grip = inventory, wave a raised hand at a villager = talk to them (like A), look at your left wrist = hand HUD.");
-		WristHud = Config.Bind("Gestures", "WristHud", defaultValue: true, "The hand HUD by the left hand (energy, quest) shows only while you look at your left wrist.");
+		WristHud = Config.Bind("Gestures", "WristHud", defaultValue: true, "What is on the watch (time, energy, quest) shows only while you look at your wrist.");
 		ViewMode = Config.Bind("View", "ViewMode", "Diorama", new ConfigDescription("Diorama = the valley as a model on a table in front of you, your character in the middle (grips drag / zoom / turn it). FirstPerson = you are the character (view at its head, aim with your hand). Switch in the mod's settings menu.", new AcceptableValueList<string>("Diorama", "FirstPerson")));
 		DioramaScale = Config.Bind("Diorama", "Scale", 20f, "Diorama view: game metres per real metre at the start (bigger = a smaller model). Both grips or the right stick zoom it while playing.");
 		DioramaTableTop = Config.Bind("Diorama", "TableTop", 0.8f, "Diorama view: how high above your real floor the ground under the character is (metres).");
@@ -430,7 +433,13 @@ public class Plugin : BasePlugin
 		RewardScale = Config.Bind("Hands", "RewardScale", 0.5f, "Size of a caught fish / reward shown above the right controller (1 = the game's size).");
 		ItemAnimDetach = Config.Bind("Hands", "ItemAnimDetach", defaultValue: true, "While the character uses the item (watering, digging, mining...) it leaves your controller and plays the game's animation, then comes back to your hand.");
 		HeldItemOffsets = Config.Bind("Hands", "HeldItemOffsets", "acc_wateringcan=0,0.08,0.04,-30,180,120;acc_gardeningShovel=-0.02,-0.36,-0.1,-90,120,-15;acc_pickaxe=-0.14,-0.08,-0.1,30,-165,15;acc_phone=-0.04,-0.1,0.04,0,165,-60", "Each held item's own placement (set in the VR settings menu while holding it): name=px,py,pz,rx,ry,rz;...");
-		ToolCloudScale = Config.Bind("UI", "ToolCloudScale2", 0.6f, "Size of the purple tool cloud inside the tool wheel.");
+		ToolCloudScale = Config.Bind("UI", "ToolCloudScale2", 0.6f, "Size of the purple tool cloud in the middle of the tool ring.");
+		Watch = Config.Bind("UI", "Watch", defaultValue: true, "A watch on the back of your off-hand wrist: the time, your energy and currencies; the quest tracker and the game's pop-ups over it.");
+		WatchOffset = Config.Bind("UI", "WatchOffset", "0.035,0,-0.07", "Where the watch sits from the off-hand controller (metres: x out of the back of the wrist, y up, z forward).");
+		WatchSize = Config.Bind("UI", "WatchSize", 0.055f, "Width of the watch face (metres).");
+		ToolRing = Config.Bind("UI", "ToolRing", defaultValue: true, "The tool wheel shows your real tools in a ring around your hand; reach into one to pick it.");
+		ToolRingRadius = Config.Bind("UI", "ToolRingRadius", 0.12f, "Radius of the tool ring (metres).");
+		ToolRingModelSize = Config.Bind("UI", "ToolRingModelSize", 0.07f, "Size of each tool in the ring (metres).");
 		MatchEyeShadows = Config.Bind("Camera", "MatchEyeShadows", defaultValue: true, "Shadows the same in both eyes: the right eye uses the left eye's shadow maps each frame (also a sharper shadow map and steadier fitting).");
 		MatchEyeEffects = Config.Bind("Camera", "MatchEyeEffects", defaultValue: true, "The game's grass, sky, fog and water light patterns look the same in both eyes: both eyes cull with one view and share one grass mask, and the sky / fog / caustics shaders get each eye's off-centre view right.");
 		GrassDistance = Config.Bind("Camera", "GrassDistance", 1.5f, "How far the game's grass is drawn, times the game's own distance: further pushes the grass popping in / out at its edge away from you.");
@@ -440,15 +449,6 @@ public class Plugin : BasePlugin
 		MenuStickSteps = Config.Bind("Input", "MenuStickSteps", defaultValue: true, "Menus: the left stick moves one item at a time (then repeats slowly while held) instead of racing through lists.");
 		MenuRepeatDelay = Config.Bind("Input", "MenuRepeatDelay", 0.45f, "Menus: seconds before a held stick starts repeating.");
 		MenuRepeatRate = Config.Bind("Input", "MenuRepeatRate", 0.18f, "Menus: seconds between repeats while the stick is held.");
-		HandHud = Config.Bind("UI", "HandHud", defaultValue: true, "Health, stamina and objective float by your left hand, the weapon / ammo / quick slot icons to the right of your weapon (instead of on the VR screen).");
-		HandWheels = Config.Bind("UI", "HandWheels", defaultValue: true, "The tool wheel (and the equipped-tool cloud) float by the right hand, the emote wheel by the left hand.");
-		HandWheelScale = Config.Bind("UI", "HandWheelScale", 0.00015f, "Size of the tool / emote wheels (metres per HUD pixel).");
-		HandWheelSize = Config.Bind("UI", "HandWheelSize", 0.35f, "Width of the tool / emote wheel by the hand (metres).");
-		HandWheelOffset = Config.Bind("UI", "HandWheelOffset", "0,0.15,0.05", "Where the wheels sit from the controller (metres: y up, z towards you).");
-		HandHudRightOffset = Config.Bind("UI", "HandHudRightOffset", "0,0.07,0", "Where the right-hand icons (emote / tool / backpack, tool action) sit from the right controller (metres: x right, y up, z forward).");
-		HandHudRightScale = Config.Bind("UI", "HandHudRightScale", 1f, "Size of the right-hand icons (x the left-hand HUD size).");
-		HandHudScale = Config.Bind("UI", "HandHudScale", 0.0003f, "Size of the hand HUD (metres per HUD pixel).");
-		HandHudLeftOffset = Config.Bind("UI", "HandHudLeftOffset", "0,0.07,0", "Where the left-hand HUD sits from the left controller (metres: x right, y up, z forward).");
 		WorldPrompts = Config.Bind("UI", "WorldPrompts", defaultValue: true, "The game's floating prompts (interact button, progress circle, locked, speech) hang in the world over what they belong to, shown when it is near you or you look at it.");
 		ScreenOnlyPrompts = Config.Bind("UI", "ScreenOnlyPrompts", "ItemSelector,GardeningTaskInfo,ItemAmount,HudLimit,AddressablesHud,FishingReel,StallShelf,HourglassMaterialization", "Game pop-ups (by type name, comma separated) that stay on the VR screen instead of floating in the world: item pickers (seeds...), item gained / given pop-ups.");
 		WorldPromptSize = Config.Bind("UI", "WorldPromptSize", 0.0006f, "Size of the prompts in the world (they grow with distance, so they always look the same size).");

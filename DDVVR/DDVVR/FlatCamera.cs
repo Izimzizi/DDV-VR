@@ -123,7 +123,7 @@ internal static class FlatCamera
 		{
 			mask |= Game.MainCam.cullingMask;
 		}
-		if (Plugin.HudOnScreen.Value && !WorldPrompts.Active && !HandHud.Active)
+		if (Plugin.HudOnScreen.Value && !WorldPrompts.Active && !Watch.Active)
 		{
 			mask &= ~(1 << 5);
 		}

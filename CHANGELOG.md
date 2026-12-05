@@ -22,6 +22,13 @@ becomes that version's section, and the release notes on GitHub are taken from i
   except those that show something with the game's camera (wardrobe, photo mode, house expansion, mounts);
   what the villager says floats in a bubble over their head, and your answers are on the panel in front of you
   (a long quest answer makes the panel bigger instead of being cut off). `[UI] BubbleHeight`, `BubbleScale`.
+- **A watch on your wrist**: the back of your off-hand wrist carries a watch with the time (the valley runs on your
+  real clock), your energy and your currencies; bring the wrist up and look to read it. The quest tracker shows
+  over it while you look, and the game's pop-ups (item gained, notifications, coins) rise out of it. `[UI] Watch`,
+  `WatchOffset`, `WatchSize`; `[Gestures] WristHud` (on: the watch shows its contents only on a wrist look).
+- **Tool ring**: holding the tool button shows your real tools in a ring around your hand instead of the flat
+  wheel; reach into one to pick it (it grows and turns), let go of the button to take it. The stick still works.
+  `[UI] ToolRing`, `ToolRingRadius`, `ToolRingModelSize`. The emote wheel stays the game's wheel, on the HUD screen.
 - **VR button pictures**: the game's button prompts (by "Talk", "Use tool", menu tabs...) show the button on your
   VR controller that does that action now (Steam Frame layout or Quest / Index layout), drawn by the mod: a letter
   on a disc, a stick with its arrows, a d-pad arrow, LT / RT / LB / RB, Menu's bars; on Quest / Index a held Y / X
@@ -173,6 +180,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - The pointer (right grip + A, `[Controls] PointerInteract`) and the VR screen's follow modes (`[UI] FollowMode`,
   `HandWidth`, `HandOffset`, `ResolutionX`, `ResolutionY`, `MatchGameResolution`, `UIPlainRender`): menus are
   pressed with a finger now; the screen always matches the game window and never takes the game's picture effects.
+- The hand HUD and hand wheels (`[UI] HandHud`, `HandHudScale`, `HandHudLeftOffset`, `HandHudRightOffset`,
+  `HandHudRightScale`, `HandWheels`, `HandWheelSize`, `HandWheelScale`, `HandWheelOffset`): replaced by the watch
+  and the tool ring.
 - `[UI] XboxButtonIcons` (replaced by `VRButtonPictures`), `PickerDistance`, `PickerHeight`, `PickerSize` and
   `WorldPromptItemHeight` (pickers are on the reachable screen; prompts sit on top of what they belong to).
 - `[View] BuildModeTilt` (build mode is on the diorama table now) and `[Camera] MoveAudioListenerToHead` (it moved
