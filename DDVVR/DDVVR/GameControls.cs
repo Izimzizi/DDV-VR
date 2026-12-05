@@ -473,7 +473,7 @@ internal static class GameControls
 		}
 		float now = Time.unscaledTime;
 		bool calibrating = ItemCalibration.Active || ItemCalibration.WaitRelease;
-		if (SettingsMenu.Open || SettingsMenu.WaitRelease || ItemCalibration.Active)
+		if (SettingsMenu.Open || SettingsMenu.WaitRelease || ItemCalibration.Active || BodyCalibration.Active)
 		{
 			return;
 		}

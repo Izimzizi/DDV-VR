@@ -147,6 +147,13 @@ internal static class SettingsMenu
 		Bool("Match the character's size", Plugin.MatchCharacterSize, "The world is scaled so your eyes are at the character's eyes (your floor on its feet). Off = life size.");
 		Bool("Body faces where you look", Plugin.BodyFacesHead, "Off = the character turns to the walking direction, as in the game.");
 		Bool("Hide body", Plugin.HideBodyInFirstPerson, "So you don't look out of the character's head.");
+		Bool("Full body", Plugin.FullBody, "See your whole body (not the head): its arms reach your controllers, it leans and crouches with you. Tools stay in your tools hand.");
+		Act("  Calibrate body (T-pose) ...", () =>
+		{
+			Close();
+			BodyCalibration.Start();
+		}, "Arms straight out to the sides, hold both triggers for 2 s, let go to save: your arm length and shoulders for the full body.");
+		Bool("Room scale", Plugin.RoomScale, "Walk around your room and the character comes with you (where it can walk).");
 
 		Page(SecControls);
 		Head("Turning / walking (first person)");

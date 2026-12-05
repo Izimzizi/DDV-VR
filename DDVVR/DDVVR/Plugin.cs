@@ -136,6 +136,12 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> HideBodyInFirstPerson;
 
+	internal static ConfigEntry<bool> FullBody;
+
+	internal static ConfigEntry<string> BodyCalibration;
+
+	internal static ConfigEntry<bool> RoomScale;
+
 	internal static ConfigEntry<string> DisabledRenderFeatures;
 
 	internal static ConfigEntry<float> AnchorSmoothing;
@@ -414,6 +420,9 @@ public class Plugin : BasePlugin
 		MatchCharacterSize = Config.Bind("View", "MatchCharacterSize", defaultValue: true, "First person: the world is scaled so your eyes are at the character's eyes, with your real floor on its feet. false = life size (1 real metre = 1 game metre).");
 		BodyFacesHead = Config.Bind("View", "BodyFacesHead", defaultValue: true, "First person: the character faces where your headset faces, also when walking sideways or backwards. Off = it turns to the walking direction, as in the game.");
 		HideBodyInFirstPerson = Config.Bind("View", "HideBodyInFirstPerson", defaultValue: true, "First person: hide the character's body (so you don't look out of its head).");
+		FullBody = Config.Bind("View", "FullBody", defaultValue: false, "First person: show the whole body (all but the head) and pose it to you: its arms reach your controllers, it leans, bends and crouches with your head. Tools stay in the hand set by [Hands] ToolsHand. Takes the place of HideBodyInFirstPerson.");
+		BodyCalibration = Config.Bind("View", "BodyCalibration", "", "FullBody: your body's measurements in real metres (span = fist to fist with arms out in a T, drop = shoulders below the eyes, front = eyes in front of the shoulders), set by \"Calibrate body (T-pose)\" in the VR settings menu. The character's arms take your length and its shoulders sit where yours are. Empty = the character's own proportions.");
+		RoomScale = Config.Bind("View", "RoomScale", defaultValue: true, "First person: when you walk around your room the character walks with you (along the ground it can walk on), so you stay in its body.");
 		DisabledRenderFeatures = Config.Bind("Camera", "DisabledRenderFeatures", "DepthOfField,MotionBlur,AmbientOcclusion", "Game render effects switched off in VR (post-processing effect names like DepthOfField, MotionBlur, Bloom, Vignette, Grain, ChromaticAberration, AmbientOcclusion, ColorGrading, and Fog; comma separated). The log lists the effects the game uses.");
 		AnchorSmoothing = Config.Bind("Camera", "AnchorSmoothing", 0f, "Smooths out bumps of the view position (e.g. 15). 0 = off.");
 		NearClip = Config.Bind("Camera", "NearClip", 0.03f, "Near clip plane of the VR eyes (metres).");

@@ -40,7 +40,8 @@ public class VRBehaviour(IntPtr ptr) : MonoBehaviour(ptr)
 	{
 		new Step("tick: config / DLSS", -1, () => { Plugin.CheckConfigReload(); Dlss.Tick(); }),
 		new Step("tick: Game.Tick", PerfDiag.GameTick, Game.Tick),
-		new Step("tick: FirstPersonBody", PerfDiag.OtherTicks, () => FirstPersonBody.Apply(Game.FirstPerson && Plugin.HideBodyInFirstPerson.Value)),
+		new Step("tick: RoomScale", PerfDiag.OtherTicks, RoomScale.Tick),
+		new Step("tick: FirstPersonBody", PerfDiag.OtherTicks, () => FirstPersonBody.Apply(Game.FirstPerson && (Plugin.HideBodyInFirstPerson.Value || FullBody.On))),
 		new Step("tick: RenderFix", PerfDiag.OtherTicks, () => { RenderFix.Tick(); QualityDiag.Tick(); TextureStreaming.Tick(); SmartCull.Tick(); }),
 		new Step("tick: SettingsMenu", PerfDiag.SettingsMenu, SettingsMenu.Tick),
 		new Step("tick: gestures / haptics", PerfDiag.OtherTicks, () => { Gestures.Update(); HapticCues.Update(); }),
@@ -49,6 +50,7 @@ public class VRBehaviour(IntPtr ptr) : MonoBehaviour(ptr)
 		new Step("tick: ToolRing", PerfDiag.HandHud, ToolRing.Tick),
 		new Step("tick: HeldItem", PerfDiag.HeldItem, HeldItem.Tick),
 		new Step("tick: CharacterHands", PerfDiag.CharacterHands, CharacterHands.Tick),
+		new Step("tick: FullBody", PerfDiag.OtherTicks, () => { BodyCalibration.Tick(); FullBody.Tick(); }),
 		new Step("tick: tools", PerfDiag.ToolSwing, () => { ToolSwing.Tick(); ToolPour.Tick(); }),
 		new Step("tick: BodyFacing", PerfDiag.OtherTicks, BodyFacing.Tick),
 		new Step("tick: ToolDiag", PerfDiag.ToolDiag, ToolDiag.Tick),

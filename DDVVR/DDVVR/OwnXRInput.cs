@@ -30,10 +30,14 @@ internal static unsafe partial class OwnXR
 	private static bool extraAttached;
 	private static volatile bool profileDirty;
 
-	private static ulong aTrigger, aGrip, aPrimary, aSecondary, aStickClick, aStick, aHaptic, aPose;
+	private static ulong aTrigger, aGrip, aPrimary, aSecondary, aStickClick, aStick, aHaptic, aPose, aAim;
 	private static readonly ulong[] extraActions = new ulong[FrameControls.Extras.Length];
 	private static readonly ulong[] handPath = new ulong[2];
 	private static readonly ulong[] handSpace = new ulong[2];
+	// the runtime's aim pose (input/aim/pose), only to know how it sits on the grip pose
+	private static readonly ulong[] aimSpace = new ulong[2];
+	private static readonly XrPosef[] aimInGrip = new XrPosef[2];
+	private static readonly bool[] hasAim = new bool[2];
 	private static readonly XrPosef[] lastHand = new XrPosef[2] { XrPosef.Identity, XrPosef.Identity };
 	private static readonly string[] lastProfile = new string[2];
 
@@ -69,6 +73,8 @@ internal static unsafe partial class OwnXR
 		extraAttached = false;
 		mainSet = extraSet = 0;
 		handSpace[0] = handSpace[1] = 0;
+		aimSpace[0] = aimSpace[1] = 0;
+		hasAim[0] = hasAim[1] = false;
 		lastProfile[0] = lastProfile[1] = null;
 		FrameControls.Active = false;
 		FrameControls.FrameActive = false;
@@ -151,6 +157,7 @@ internal static unsafe partial class OwnXR
 		aStick = CreateAction(mainSet, "stick", "Thumbstick", XrT.ActionVector2f, true);
 		aHaptic = CreateAction(mainSet, "haptic", "Vibration", XrT.ActionVibration, true);
 		aPose = CreateAction(mainSet, "hand_pose", "Hand pose", XrT.ActionPose, true);
+		aAim = CreateAction(mainSet, "aim_pose", "Aim pose", XrT.ActionPose, true);
 		bool extras = Plugin.FrameBindings.Value;
 		if (extras)
 		{
@@ -191,6 +198,14 @@ internal static unsafe partial class OwnXR
 				Warn("hand space " + h + " failed (" + Result(r) + ")");
 			}
 			handSpace[h] = sp;
+			sci.Action = aAim;
+			sp = 0;
+			r = xrCreateActionSpace(session, &sci, &sp);
+			if (r < 0)
+			{
+				Warn("aim space " + h + " failed (" + Result(r) + ")");
+			}
+			aimSpace[h] = sp;
 		}
 		inputReady = true;
 		profileDirty = true;
@@ -228,6 +243,7 @@ internal static unsafe partial class OwnXR
 		Both(l, aStick, "input/thumbstick");
 		Both(l, aHaptic, "output/haptic");
 		Both(l, aPose, "input/grip/pose");
+		Both(l, aAim, "input/aim/pose");
 		// the Quest's own Menu button (left controller) -> the extra "menu" action, so Menu works without holding Y
 		int menu = Array.FindIndex(FrameControls.Extras, e => e.id == "menu");
 		if (menu >= 0 && extraActions[menu] != 0)
@@ -254,6 +270,7 @@ internal static unsafe partial class OwnXR
 		Both(l, aStick, "input/thumbstick");
 		Both(l, aHaptic, "output/haptic");
 		Both(l, aPose, "input/grip/pose");
+		Both(l, aAim, "input/aim/pose");
 		return l;
 	}
 
@@ -264,6 +281,7 @@ internal static unsafe partial class OwnXR
 		Both(l, aSecondary, "input/menu/click");
 		Both(l, aHaptic, "output/haptic");
 		Both(l, aPose, "input/grip/pose");
+		Both(l, aAim, "input/aim/pose");
 		return l;
 	}
 
@@ -571,7 +589,29 @@ internal static unsafe partial class OwnXR
 				}
 			}
 			PerfDiag.Named("xr own: xrLocateSpace (hand)", t0);
+			if (aimSpace[hand] != 0)
+			{
+				// the aim pose in the grip pose's space: fixed for a controller model
+				XrSpaceLocation al = new XrSpaceLocation { Type = XrT.TypeSpaceLocation };
+				if (xrLocateSpace(aimSpace[hand], handSpace[hand], time, &al) >= 0 && (al.LocationFlags & XrT.LocOrientationValid) != 0 && (al.LocationFlags & XrT.LocPositionValid) != 0)
+				{
+					aimInGrip[hand] = al.Pose;
+					hasAim[hand] = true;
+				}
+			}
 		}
 		Write(lastHand[hand], pos, ori);
+	}
+
+	/// <summary>The runtime's aim pose in its grip pose's space (OpenXR axes), once it has been seen.</summary>
+	public static bool GetAimInGrip(int hand, float[] pos, float[] ori)
+	{
+		hand &= 1;
+		if (!hasAim[hand])
+		{
+			return false;
+		}
+		Write(aimInGrip[hand], pos, ori);
+		return true;
 	}
 }

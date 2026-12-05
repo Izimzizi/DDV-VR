@@ -11,6 +11,20 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Added
 
+- **Full body in first person** (test): see your whole body except the head. Its arms reach your controllers
+  (the elbows bend down and out, the shoulders follow long reaches, the forearms stretch a little if your arms are
+  longer than the character's), and it leans, bends and crouches with your head while the feet stay planted. Tools
+  stay in the hand `[Hands] ToolsHand` picks: in your right hand the body's own right hand holds the tool with the
+  game's grip. The body faces where your hands are and lets your head turn up to 45 deg on its own before following it (turning just your head no longer moves the shoulders), holds still while you stand (no idle sway), keeps its own upper body (the spine, shoulders and arms start from the character's rest pose - upright, shoulders level - instead of the game's animation, which turned the chest when holding a tool; the legs still walk with the game's animation and the fingers take the game's grip), and the elbow swings and the forearm turns with your wrist
+  (look at your watch). With it on, your eyes are at the character's eyes (its eye bones; the game's
+  first-person spot sits lower). It is drawn by a copy of the character, so the game's own animation is left untouched. `[View] FullBody` (off by default),
+  "Full body" in the settings menu.
+- **Body calibration** for the full body: "Calibrate body (T-pose)" in the settings menu. Stand with your arms out
+  to the sides, hold both triggers for two seconds, let go to save (`[View] BodyCalibration`). The character's arms
+  then have your length, so its elbows bend where yours do, and its shoulders sit where yours are. It also measures the line each forearm turns round and the line each wrist bends round (turn your palms, then bend your wrists), so turning a palm turns only the forearm, the elbow stays put, and a bent wrist (web-shooter) keeps the forearm where it is; the drawn wrist never bends past 85 deg.
+- **Room scale in first person**: walk around your room and the character walks with you, along the ground it can
+  walk on (a wall or a drop stops it), smoothly from a few centimetres, so you stay in its body. `[View] RoomScale` (on), "Room scale" in the
+  settings menu.
 - **Menus at arm's length, pressed with a finger**: a game menu (inventory, map, quest log...) opens on a panel
   within reach in front of you, a little low and tilted towards your eyes; touch it with a fingertip (either
   hand) to press (it acts on touch, like a real button; menu tabs too), slide a held finger to scroll. The panel
@@ -153,6 +167,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Changed
 
+- The character's hands line up with the controller as SteamVR (the OpenXR runtime) defines it: the middle of
+  the fist on its grip pose, the knuckles along its aim pose (the controller's pointing ray), the thumb on top.
+  This replaces the mod's own 5 cm drop and 25° forward tilt. `[Hands] HandOffsets` and "Calibrate left / right
+  hand" still fine-tune it.
 - Build mode shows the house / valley on the diorama table, centred where the game's build camera looks and
   turned with it (the right stick still turns and zooms the game's camera). Both grips zoom, one grip drags; its
   size is kept apart from the valley's. This replaces the life-size view from the game's camera.

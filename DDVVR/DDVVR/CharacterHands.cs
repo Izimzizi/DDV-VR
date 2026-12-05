@@ -222,7 +222,8 @@ internal static class CharacterHands
 	private static void Pose()
 	{
 		bool live = Live;
-		if ((!live && !InMenu) || hands.Count == 0 || !Alive())
+		// full body: the body's own hands are on the controllers
+		if ((!live && !InMenu) || hands.Count == 0 || !Alive() || FullBody.On)
 		{
 			Show(false);
 			return;

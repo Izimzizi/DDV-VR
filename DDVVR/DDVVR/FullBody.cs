@@ -1,0 +1,1797 @@
+using System;
+using System.Collections.Generic;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
+using Mdl.Avatar;
+using Mdl.Navigation;
+using UnityEngine;
+using UnityEngine.AI;
+using UnityEngine.Rendering;
+
+namespace DDVVR;
+
+// First person with the whole body ([View] FullBody): you see a body from the character's eyes whose arms reach
+// your controllers and which follows your head.
+//
+// It is a clone. The game's own character is left exactly as the game drives it, drawn as shadow only
+// (FirstPersonBody), so its shadow keeps its head and nothing the game reads (hand anchors, tools, the head the
+// eye height comes from) is ever moved by the IK. What you see is our copy:
+//  - a skeleton of plain transforms: only the bones the body's renderers use, the IK's bones and their parents up
+//    to the character's visual root (no tools, items or scripts are copied);
+//  - one skinned renderer per piece of the body, sharing the game's mesh and materials (no mesh data is copied;
+//    the game's combined mesh can't be read, but drawing doesn't need that). The game builds the body as one
+//    combined mesh (AvatarAppearance.combinedBody) and the head as another (combinedHead); outfit pieces it keeps
+//    apart are separate renderers. Taken: every renderer with a bone outside the head and neck. Left out:
+//    combinedHead and pieces skinned to the head only (hair, hats...), so the head is out of the view; the clone's
+//    head bone is shrunk as well, for the part of the body mesh weighted to it.
+// Every frame, before anything moves the game's bones (VRRig.BeforeRender), the clone takes the animated pose
+// (CopyPose). After the hands are on the controllers (HeldItem), the IK bends the clone (Pose):
+//  - the spine bends and the pelvis moves so the head sits under your eyes (lean, bend, crouch); the feet stay
+//    where the game puts them (two-bone leg IK) unless the body moved further than a short step;
+//  - each arm reaches the game's hand bone that HeldItem put on that side's controller (two-bone IK; the elbow
+//    sits behind the hand along its long axis, the elbow a hinge as in the clips; turning the palm only twists the forearm) - a little
+//    shoulder shrug for long reaches, the forearm stretching up to 15% when your arm is longer than the
+//    character's); the wrist's roll goes onto the forearm's twist bone, so the forearm turns with the hand.
+// In the game's menus the hands go where HeldItem would put them on the controllers.
+// Tools in your right hand ([Hands] ToolsHand Right): the game holds tools in the character's left hand, so
+// HeldItem puts that hand on your right controller drawn mirrored (a right hand), the tool mirrored with it. The
+// clone is not mirrored: its own right arm reaches that drawn right hand. Every left / right arm, hand and finger
+// bone of the rig is the exact mirror image of the other across the body's middle with its local z flipped
+// (measured in the avatarFull prefab, .decomp/avatar/lr.py), so the drawn hand's pose converts exactly: the
+// clone's right hand takes the mirrored left hand's turn with z flipped, and its fingers the left fingers' grip
+// (local rotation (-x, -y, z, w), position (x, y, -z)).
+// The clone's body turns on its own, smoothly after your headset (the game's character snaps round in steps).
+// An outfit change (the game rebuilds its meshes) or a new character rebuilds the clone (checked once a second).
+internal static class FullBody
+{
+	private sealed class Arm
+	{
+		public Transform Clavicle, Upper, Lower, Hand;
+		// the game's hand bone (HeldItem puts it on the controller): the target
+		public Transform GameHand;
+		public bool Left;
+		// where the hand sits on the forearm as animated (the forearm's local space)
+		public Vector3 EndLocal;
+		public Quaternion EndLocalRot;
+		// the forearm's twist bone (bn_foreArm_twist_L/R_01)
+		public List<Transform> Twist = new List<Transform>();
+		// the other side's game fingers and this side's clone fingers (a converted hand takes their grip)
+		public List<(Transform src, Transform dst)> OtherFingers = new List<(Transform, Transform)>();
+		// the thumb side of the hand (hand bone space, from where the finger bases sit) and the elbow's way
+		public Vector3 Thumb;
+		public bool HasThumb;
+		public Vector3 PoleDir;
+		public float NextLog;
+		public int Logs;
+		// the hand's long axis, wrist to knuckles (hand bone space, from where the finger bases sit)
+		public Vector3 Knuckles = Vector3.left;
+		// test: what the elbow's side came from, and how much
+		public bool CueFromForearm;
+		// the wrist's turn from thumb-up, followed without the jump at +-180
+		public float Roll, RollAt;
+		public bool HasRoll;
+		// the upper arm's side of the hinge (0 = not known yet), how much the forearm cue is trusted now
+		public int ZSign;
+		public float CueTrust;
+		// the forearm's way (elbow to wrist) the bent-wrist cue chose last
+		public Vector3 ForeDir;
+		public float ForeAt;
+		public bool HasFore;
+		public float TraceRoll, TraceAt;
+		public float CueW;
+		public bool HasPole;
+	}
+
+	private sealed class Leg
+	{
+		public Transform Thigh, Calf, Foot;
+		// the game's foot bone (HeldItem sets it on the ground): the target
+		public Transform GameFoot;
+		public Vector3 EndLocal;
+	}
+
+	private sealed class Piece
+	{
+		public SkinnedMeshRenderer Src, Dst;
+		public int BlendShapes;
+	}
+
+	private const string ObjName = "DDVVR_Body";
+
+	// how far the forearm may stretch past its length
+	private const float MaxStretch = 1.15f;
+
+	// how far (m, game scale) the body moves under your head before the feet come along
+	private const float PlantedReach = 0.18f;
+
+	// the most the spine bends (degrees)
+	private const float MaxBend = 70f;
+
+	private static Transform player;
+	private static bool hooked;
+	private static int logs;
+	private static float nextCheck;
+	private static string signature;
+
+	// the clone: its root (placed on the game's visual root), every copied bone with its game bone, the renderers
+	private static GameObject cloneGo;
+	private static Transform visualRoot;
+	private static readonly List<(Transform game, Transform clone)> pairs = new List<(Transform, Transform)>();
+	private static readonly Dictionary<IntPtr, Transform> cloneOf = new Dictionary<IntPtr, Transform>();
+	private static readonly List<Piece> pieces = new List<Piece>();
+	private static MaterialPropertyBlock block;
+	private static bool shown;
+
+	// the clone's bones the IK turns
+	private static Transform pelvis, head, gameHead;
+	private static readonly List<Transform> spine = new List<Transform>();
+	private static Arm armL, armR;
+	private static Leg legL, legR;
+	private static bool built;
+	private static bool posedCopy;
+	// avatarFull (the visual root's child above the skeleton), the game's and the clone's: the body's turn
+	private static Transform gameBody, bodyT;
+	// the way the clone's body faces (flat, world) and the game's character
+	private static Vector3 facing, gameFacing;
+	private static bool hasFacing;
+
+	// the body calibration (BodyCalibration, real metres) this frame: shoulder targets (world) and the shoulders'
+	// half width, when the torso follows you
+	private static bool calibrated, anchorOn;
+	private static BodyCalibration.Body body;
+	private static Vector3 shoulderL, shoulderR;
+	private static float halfShoulders;
+	private static int calLogs;
+
+	// standing still: the body holds one pose instead of the game's idle animation (sway, breathing, fidgets) - all
+	// bones but the fingers and the body's turn; blended in and out over a moment
+	private static readonly List<int> holdIdx = new List<int>();
+	private static Vector3[] holdPos = new Vector3[0];
+	private static Quaternion[] holdRot = new Quaternion[0];
+	private static float holdW, stillFor;
+	private static NavMeshAgent agent;
+	private const float HoldBlend = 0.3f;
+
+	// the character's eyes relative to its head bone (up, forward): between its eye bones
+	private static float eyeUp = 0.08f, eyeFwd = 0.08f;
+	private static Transform gameEyeL, gameEyeR;
+
+	/// <summary>[View] FullBody in first person: the clone is shown (FirstPersonBody draws the game's character as
+	/// shadow only, CharacterHands steps aside, HeldItem keeps each hand on its own controller).</summary>
+	public static bool On => Plugin.FullBody.Value && Game.FirstPerson && VRRig.Ready;
+
+	public static bool IsOurs(Transform t) => t != null && t.name.StartsWith(ObjName);
+
+	public static void Tick()
+	{
+		if (!hooked && VRRig.I != null)
+		{
+			// after HeldItem.Place and CharacterHands.Pose (they hook in earlier steps)
+			hooked = true;
+			VRRig.OnPoseUpdated += Pose;
+		}
+		if (Game.PlayerT != player)
+		{
+			player = Game.PlayerT;
+			Destroy();
+		}
+		if (!On)
+		{
+			Show(false);
+			return;
+		}
+		if (built && (cloneGo == null || cloneGo.WasCollected || visualRoot == null || visualRoot.WasCollected))
+		{
+			// the scene went, or the character's visual
+			Destroy();
+		}
+		if (Time.unscaledTime < nextCheck)
+		{
+			return;
+		}
+		nextCheck = Time.unscaledTime + 1f;
+		try
+		{
+			string sig = Signature();
+			if (sig == null)
+			{
+				return;
+			}
+			if (!built || sig != signature)
+			{
+				Destroy();
+				signature = sig;
+				Build();
+			}
+		}
+		catch (Exception ex)
+		{
+			Log("building the body failed: " + ex.Message);
+			Destroy();
+		}
+	}
+
+	// ---------- the game's character ----------
+
+	// The game's visual root: the lowest transform holding both the body renderer and the hand bones.
+	private static Transform FindVisualRoot(SkinnedMeshRenderer body, Transform hand)
+	{
+		for (Transform t = hand; t != null; t = t.parent)
+		{
+			if (body.transform.IsChildOf(t))
+			{
+				return t;
+			}
+		}
+		return null;
+	}
+
+	private static AvatarAppearance Appearance()
+	{
+		if (player == null)
+		{
+			return null;
+		}
+		AvatarAppearance a = player.GetComponentInChildren<AvatarAppearance>(true);
+		if (a == null && HeldItem.HandBone != null)
+		{
+			a = HeldItem.HandBone.GetComponentInParent<AvatarAppearance>();
+		}
+		return a;
+	}
+
+	// What the clone is made from: every skinned renderer under the visual root and its mesh. A change (outfit,
+	// new character) rebuilds the clone.
+	private static string Signature()
+	{
+		AvatarAppearance app = Appearance();
+		Transform hand = HeldItem.HandBone;
+		if (app == null || hand == null || HeldItem.OtherHandBone == null)
+		{
+			return null;
+		}
+		SkinnedMeshRenderer body = app.combinedBody;
+		if (body == null || body.sharedMesh == null)
+		{
+			return null;
+		}
+		Transform root = FindVisualRoot(body, hand);
+		if (root == null)
+		{
+			return null;
+		}
+		System.Text.StringBuilder sb = new System.Text.StringBuilder();
+		sb.Append(root.Pointer.ToInt64()).Append(';');
+		foreach (SkinnedMeshRenderer r in root.GetComponentsInChildren<SkinnedMeshRenderer>(false))
+		{
+			if (r != null && r.enabled && r.sharedMesh != null)
+			{
+				sb.Append(r.Pointer.ToInt64()).Append(':').Append(r.sharedMesh.Pointer.ToInt64()).Append(';');
+			}
+		}
+		return sb.ToString();
+	}
+
+	// ---------- building the clone ----------
+
+	private static void Build()
+	{
+		AvatarAppearance app = Appearance();
+		SkinnedMeshRenderer body = app.combinedBody;
+		SkinnedMeshRenderer headMesh = app.combinedHead;
+		Transform h1 = HeldItem.HandBone, h2 = HeldItem.OtherHandBone;
+		Transform gameLH = HeldItem.IsLeftBone(h1) ? h1 : h2;
+		Transform gameRH = HeldItem.IsLeftBone(h1) ? h2 : h1;
+		visualRoot = FindVisualRoot(body, h1);
+		if (visualRoot == null)
+		{
+			Log("no visual root above " + Util.Path(h1));
+			return;
+		}
+		// the game's skeleton parts the IK needs
+		Transform gPelvis = null;
+		for (Transform t = gameLH.parent; t != null; t = t.parent)
+		{
+			string n = t.name.ToLowerInvariant();
+			if (n.Contains("pelvis") || n.Contains("hips"))
+			{
+				gPelvis = t;
+				break;
+			}
+		}
+		gameHead = null;
+		if (gPelvis != null)
+		{
+			foreach (Transform t in gPelvis.GetComponentsInChildren<Transform>(true))
+			{
+				string n = t.name.ToLowerInvariant();
+				if (n.EndsWith(" head") || n == "head" || n.EndsWith("_head"))
+				{
+					gameHead = t;
+					break;
+				}
+			}
+		}
+		if (gPelvis == null || gameHead == null || gameHead.parent == null)
+		{
+			Log("no pelvis / head bone above " + Util.Path(gameLH));
+			return;
+		}
+		Transform gNeck = gameHead.parent;
+		// the pieces: every enabled skinned renderer with a bone outside the head and neck
+		List<SkinnedMeshRenderer> take = new List<SkinnedMeshRenderer>();
+		List<string> taken = new List<string>(), left = new List<string>();
+		foreach (SkinnedMeshRenderer r in visualRoot.GetComponentsInChildren<SkinnedMeshRenderer>(false))
+		{
+			if (r == null || !r.enabled || r.sharedMesh == null || CharacterHands.IsOurs(r.transform) || HeldItem.InHands(r.transform) || r.GetComponentInParent<Tool>() != null)
+			{
+				continue;
+			}
+			if (headMesh != null && r.Pointer == headMesh.Pointer)
+			{
+				left.Add(r.name + " (the head)");
+				continue;
+			}
+			bool beyondHead = false;
+			Il2CppReferenceArray<Transform> bs = r.bones;
+			if (bs != null)
+			{
+				foreach (Transform b in bs)
+				{
+					if (b != null && b.Pointer != gNeck.Pointer && b.Pointer != gameHead.Pointer && !b.IsChildOf(gameHead))
+					{
+						beyondHead = true;
+						break;
+					}
+				}
+			}
+			if (!beyondHead)
+			{
+				left.Add(r.name + " (on the head)");
+				continue;
+			}
+			take.Add(r);
+			taken.Add(r.name + " (" + (bs != null ? bs.Length : 0) + " bones)");
+		}
+		if (take.Count == 0)
+		{
+			Log("nothing to clone under " + Util.Path(visualRoot));
+			return;
+		}
+		cloneGo = new GameObject(ObjName);
+		cloneOf.Clear();
+		pairs.Clear();
+		pieces.Clear();
+		cloneOf[visualRoot.Pointer] = cloneGo.transform;
+		// the bones: every bone the pieces use, the IK's chains, and their parents
+		foreach (SkinnedMeshRenderer r in take)
+		{
+			foreach (Transform b in r.bones)
+			{
+				CloneOf(b);
+			}
+			CloneOf(r.rootBone);
+		}
+		foreach (Transform t in new[] { gameLH, gameRH, gameHead })
+		{
+			CloneOf(t);
+		}
+		foreach (Transform g in gPelvis.GetComponentsInChildren<Transform>(true))
+		{
+			string n = g.name.ToLowerInvariant();
+			if (n.EndsWith("foot") || n.StartsWith("bn_forearm_twist"))
+			{
+				CloneOf(g);
+			}
+		}
+		// the renderers
+		foreach (SkinnedMeshRenderer r in take)
+		{
+			GameObject go = new GameObject(ObjName + "_" + r.name);
+			go.layer = r.gameObject.layer;
+			go.transform.SetParent(cloneGo.transform, false);
+			SkinnedMeshRenderer d = go.AddComponent<SkinnedMeshRenderer>();
+			Transform[] mapped = new Transform[r.bones.Length];
+			for (int i = 0; i < mapped.Length; i++)
+			{
+				mapped[i] = CloneOf(r.bones[i]);
+			}
+			d.sharedMesh = r.sharedMesh;
+			d.bones = new Il2CppReferenceArray<Transform>(mapped);
+			d.rootBone = CloneOf(r.rootBone);
+			d.sharedMaterials = r.sharedMaterials;
+			d.localBounds = r.localBounds;
+			d.updateWhenOffscreen = true;
+			d.shadowCastingMode = ShadowCastingMode.Off;
+			d.receiveShadows = r.receiveShadows;
+			d.lightProbeUsage = r.lightProbeUsage;
+			d.reflectionProbeUsage = r.reflectionProbeUsage;
+			d.probeAnchor = r.probeAnchor != null ? r.probeAnchor : r.rootBone;
+			d.renderingLayerMask = r.renderingLayerMask;
+			d.forceRenderingOff = true;
+			pieces.Add(new Piece { Src = r, Dst = d, BlendShapes = r.sharedMesh.blendShapeCount });
+		}
+		// the IK's chains on the clone
+		gameBody = bodyT = null;
+		for (Transform g = gameLH; g != null && g.parent != null; g = g.parent)
+		{
+			if (g.parent.Pointer == visualRoot.Pointer)
+			{
+				gameBody = g;
+				bodyT = CloneOf(g);
+				break;
+			}
+		}
+		hasFacing = false;
+		armL = MakeArm(gameLH, true);
+		armR = MakeArm(gameRH, false);
+		OtherFingers(armL, gameRH);
+		OtherFingers(armR, gameLH);
+		gameEyeL = gameEyeR = null;
+		foreach (Transform t in gameHead.GetComponentsInChildren<Transform>(true))
+		{
+			if (t.name == "bn_eye_L_01")
+			{
+				gameEyeL = t;
+			}
+			else if (t.name == "bn_eye_R_01")
+			{
+				gameEyeR = t;
+			}
+		}
+		pelvis = CloneOf(gPelvis);
+		head = CloneOf(gameHead);
+		spine.Clear();
+		for (Transform g = gameHead.parent; g != null && g.Pointer != gPelvis.Pointer; g = g.parent)
+		{
+			spine.Insert(0, CloneOf(g));
+		}
+		legL = legR = null;
+		foreach (Transform g in gPelvis.GetComponentsInChildren<Transform>(true))
+		{
+			string n = g.name.ToLowerInvariant();
+			if (!n.EndsWith("foot") || g.parent == null || g.parent.parent == null)
+			{
+				continue;
+			}
+			Leg leg = new Leg { Foot = CloneOf(g), Calf = CloneOf(g.parent), Thigh = CloneOf(g.parent.parent), GameFoot = g };
+			if (n.EndsWith("l foot") && legL == null)
+			{
+				legL = leg;
+			}
+			else if (n.EndsWith("r foot") && legR == null)
+			{
+				legR = leg;
+			}
+		}
+		holdIdx.Clear();
+		Transform cLH = CloneOf(gameLH), cRH = CloneOf(gameRH);
+		for (int i = 0; i < pairs.Count; i++)
+		{
+			Transform c = pairs[i].clone;
+			if ((c != cLH && c.IsChildOf(cLH)) || (c != cRH && c.IsChildOf(cRH)) || c == bodyT)
+			{
+				continue;
+			}
+			holdIdx.Add(i);
+		}
+		FindRest();
+		holdPos = new Vector3[pairs.Count];
+		holdRot = new Quaternion[pairs.Count];
+		holdW = 0f;
+		stillFor = 0f;
+		try
+		{
+			// the game's walking agent (the stick sets its velocity)
+			agent = Game.Ply != null ? Game.Ply.Agent : player.GetComponentInChildren<NavMeshAgent>(true);
+		}
+		catch
+		{
+			agent = null;
+		}
+		built = true;
+		shown = false;
+		Plugin.L.LogInfo("Full body: clone of " + Util.Path(visualRoot) + " with " + pairs.Count + " bones; drawn: " + string.Join(", ", taken)
+			+ "; left out: " + (left.Count == 0 ? "nothing" : string.Join(", ", left)) + "; spine " + string.Join(" > ", spine.ConvertAll(t => t.name))
+			+ ", legs " + (legL != null ? "L" : "-") + (legR != null ? "R" : "-") + ", forearm twist bones " + armL.Twist.Count + " / " + armR.Twist.Count
+			+ ", fingers " + armL.OtherFingers.Count + " / " + armR.OtherFingers.Count + ", thumb " + (armL.HasThumb ? "L" : "-") + (armR.HasThumb ? "R" : "-")
+			+ ", eyes " + (gameEyeL != null && gameEyeR != null ? "yes" : "no") + ", body turn " + (gameBody != null ? gameBody.name : "-"));
+	}
+
+	// The clone of a game bone (made with its parents the first time).
+	private static Transform CloneOf(Transform g)
+	{
+		if (g == null)
+		{
+			return null;
+		}
+		if (cloneOf.TryGetValue(g.Pointer, out Transform c))
+		{
+			return c;
+		}
+		Transform parent = g.parent != null && g.IsChildOf(visualRoot) ? CloneOf(g.parent) : cloneGo.transform;
+		GameObject go = new GameObject(g.name);
+		c = go.transform;
+		c.SetParent(parent, false);
+		c.localPosition = g.localPosition;
+		c.localRotation = g.localRotation;
+		c.localScale = g.localScale;
+		cloneOf[g.Pointer] = c;
+		pairs.Add((g, c));
+		return c;
+	}
+
+	private static Arm MakeArm(Transform gameHand, bool left)
+	{
+		Arm arm = new Arm { GameHand = gameHand, Hand = CloneOf(gameHand), Left = left };
+		arm.Lower = arm.Hand.parent;
+		arm.Upper = arm.Lower.parent;
+		arm.Clavicle = arm.Upper.parent;
+		for (int c = 0; c < arm.Lower.childCount; c++)
+		{
+			Transform ch = arm.Lower.GetChild(c);
+			if (ch != null && ch.name.ToLowerInvariant().StartsWith("bn_forearm_twist"))
+			{
+				arm.Twist.Add(ch);
+			}
+		}
+		// the thumb side: the thumb's base off the line of the finger bases (Biped: Finger0 = thumb)
+		Transform thumb = null, f1 = null, f2 = null;
+		for (int c = 0; c < arm.Hand.childCount; c++)
+		{
+			Transform ch = arm.Hand.GetChild(c);
+			if (ch.name.EndsWith("Finger0"))
+			{
+				thumb = ch;
+			}
+			else if (ch.name.EndsWith("Finger1"))
+			{
+				f1 = ch;
+			}
+			else if (ch.name.EndsWith("Finger2"))
+			{
+				f2 = ch;
+			}
+		}
+		if (thumb != null && f1 != null && f2 != null)
+		{
+			Vector3 k = (f1.localPosition + f2.localPosition).normalized;
+			arm.Knuckles = k;
+			Vector3 t = thumb.localPosition - Vector3.Dot(thumb.localPosition, k) * k;
+			if (t.sqrMagnitude > 1e-8f)
+			{
+				arm.Thumb = t.normalized;
+				arm.HasThumb = true;
+			}
+		}
+		return arm;
+	}
+
+	// The other side's game finger bones, each with this side's clone finger (" L " <-> " R " in the name).
+	private static void OtherFingers(Arm arm, Transform otherGameHand)
+	{
+		Dictionary<string, Transform> mine = new Dictionary<string, Transform>();
+		foreach (Transform t in arm.GameHand.GetComponentsInChildren<Transform>(true))
+		{
+			mine[t.name] = t;
+		}
+		foreach (Transform t in otherGameHand.GetComponentsInChildren<Transform>(true))
+		{
+			if (!t.name.Contains("Finger"))
+			{
+				continue;
+			}
+			string n = t.name.Contains(" L ") ? t.name.Replace(" L ", " R ") : t.name.Replace(" R ", " L ");
+			if (mine.TryGetValue(n, out Transform g) && cloneOf.TryGetValue(g.Pointer, out Transform c))
+			{
+				arm.OtherFingers.Add((t, c));
+			}
+		}
+	}
+
+	private static void Destroy()
+	{
+		built = false;
+		signature = null;
+		pairs.Clear();
+		cloneOf.Clear();
+		pieces.Clear();
+		spine.Clear();
+		armL = armR = null;
+		legL = legR = null;
+		gameBody = bodyT = null;
+		gameEyeL = gameEyeR = null;
+		if (cloneGo != null && !cloneGo.WasCollected)
+		{
+			UnityEngine.Object.Destroy(cloneGo);
+		}
+		cloneGo = null;
+		shown = false;
+	}
+
+	private static void Show(bool show)
+	{
+		if (shown == show)
+		{
+			return;
+		}
+		shown = show;
+		foreach (Piece p in pieces)
+		{
+			if (p.Dst != null && !p.Dst.WasCollected)
+			{
+				p.Dst.forceRenderingOff = !show;
+			}
+		}
+	}
+
+	// ---------- every frame: the animated pose, before anything moves the game's bones ----------
+
+	/// <summary>VRRig.BeforeRender, before OnPoseUpdated: the clone takes the game's animated pose (HeldItem moves
+	/// the game's hands and feet later this frame).</summary>
+	public static void CopyPose()
+	{
+		posedCopy = false;
+		if (!On || !built)
+		{
+			return;
+		}
+		try
+		{
+			if (visualRoot == null || visualRoot.WasCollected || cloneGo == null || cloneGo.WasCollected)
+			{
+				return;
+			}
+			Transform root = cloneGo.transform;
+			root.SetPositionAndRotation(visualRoot.position, visualRoot.rotation);
+			root.localScale = visualRoot.lossyScale;
+			foreach ((Transform g, Transform c) in pairs)
+			{
+				if (g == null || g.WasCollected)
+				{
+					continue;
+				}
+				c.localPosition = g.localPosition;
+				c.localRotation = g.localRotation;
+				c.localScale = g.localScale;
+			}
+			HoldStill();
+			UpperRest();
+			block ??= new MaterialPropertyBlock();
+			foreach (Piece p in pieces)
+			{
+				if (p.Src == null || p.Src.WasCollected)
+				{
+					continue;
+				}
+				// skin colour, makeup... are per-renderer properties
+				p.Src.GetPropertyBlock(block);
+				p.Dst.SetPropertyBlock(block);
+				for (int i = 0; i < p.BlendShapes; i++)
+				{
+					p.Dst.SetBlendShapeWeight(i, p.Src.GetBlendShapeWeight(i));
+				}
+			}
+			armL.EndLocal = armL.Hand.localPosition;
+			armR.EndLocal = armR.Hand.localPosition;
+			armL.EndLocalRot = armL.Hand.localRotation;
+			armR.EndLocalRot = armR.Hand.localRotation;
+			if (legL != null)
+			{
+				legL.EndLocal = legL.Foot.localPosition;
+			}
+			if (legR != null)
+			{
+				legR.EndLocal = legR.Foot.localPosition;
+			}
+			// out of the view (the part of the body mesh on the head bone)
+			head.localScale = Vector3.one * 0.0001f;
+			TurnBody();
+			posedCopy = true;
+			Show(true);
+		}
+		catch (Exception ex)
+		{
+			Log("copying the pose failed: " + ex.Message);
+		}
+	}
+
+	// ---------- the upper body: our pose, not the game's ----------
+	// The arms follow your controllers and the chest your head, so the game's upper-body animation (holding a tool:
+	// the chest turned, one shoulder ahead; idle sways, tool swings) only gets in the way. While you drive the body
+	// the spine, neck, collarbones, arms and twist bones start from the character's rest pose instead - taken from the
+	// skin's bind poses (as the mesh was modelled: spine upright, shoulders level and even, arms down at the sides;
+	// avatarFull prefab, .decomp/avatar). The legs and pelvis keep the game's animation (walking), the fingers the
+	// game's grip (tools). In cutscenes, sitting... the clone shows the game's pose as before.
+	private static readonly List<int> restIdx = new List<int>();
+	private static readonly List<Quaternion> restRot = new List<Quaternion>();
+	private static float restW;
+	private const float RestBlend = 0.3f;
+
+	private static Quaternion BindRot(Matrix4x4 m)
+	{
+		return Quaternion.LookRotation(m.GetColumn(2), m.GetColumn(1));
+	}
+
+	private static void FindRest()
+	{
+		restIdx.Clear();
+		restRot.Clear();
+		restW = 0f;
+		if (spine.Count == 0)
+		{
+			return;
+		}
+		// each bone in the mesh's space as modelled, from the first piece skinned to both it and its parent
+		Dictionary<IntPtr, int> index = new Dictionary<IntPtr, int>();
+		for (int i = 0; i < pairs.Count; i++)
+		{
+			index[pairs[i].game.Pointer] = i;
+		}
+		Transform top = spine[0];
+		Transform cLH = armL.Hand, cRH = armR.Hand;
+		Dictionary<int, Quaternion> found = new Dictionary<int, Quaternion>();
+		foreach (Piece p in pieces)
+		{
+			try
+			{
+				Mesh m = p.Src.sharedMesh;
+				Il2CppReferenceArray<Transform> bones = p.Src.bones;
+				Il2CppStructArray<Matrix4x4> bp = m != null ? m.bindposes : null;
+				if (bones == null || bp == null)
+				{
+					continue;
+				}
+				Dictionary<IntPtr, Matrix4x4> inMesh = new Dictionary<IntPtr, Matrix4x4>();
+				int n = Math.Min(bones.Length, bp.Length);
+				for (int i = 0; i < n; i++)
+				{
+					if (bones[i] != null)
+					{
+						inMesh[bones[i].Pointer] = bp[i].inverse;
+					}
+				}
+				for (int i = 0; i < n; i++)
+				{
+					Transform g = bones[i];
+					if (g == null || g.parent == null || !index.TryGetValue(g.Pointer, out int k) || found.ContainsKey(k)
+						|| !inMesh.TryGetValue(g.parent.Pointer, out Matrix4x4 mp))
+					{
+						continue;
+					}
+					Transform c = pairs[k].clone;
+					string nm = c.name.ToLowerInvariant();
+					bool upper = (c == top || c.IsChildOf(top)) && (nm.StartsWith("bip001") || nm.Contains("twist"))
+						&& !(c != cLH && c.IsChildOf(cLH)) && !(c != cRH && c.IsChildOf(cRH));
+					if (!upper)
+					{
+						continue;
+					}
+					found[k] = Quaternion.Inverse(BindRot(mp)) * BindRot(inMesh[g.Pointer]);
+				}
+			}
+			catch (Exception ex)
+			{
+				Log("rest pose from " + (p.Src != null ? p.Src.name : "?") + " failed: " + ex.Message);
+			}
+		}
+		foreach (KeyValuePair<int, Quaternion> kv in found)
+		{
+			restIdx.Add(kv.Key);
+			restRot.Add(kv.Value);
+		}
+		// test: the left and right collarbones' rest are mirror images (R = (-x, -y, z, w) of L) if this is right
+		string check = "";
+		int iL = restIdx.FindIndex(k => pairs[k].clone == armL.Clavicle), iR = restIdx.FindIndex(k => pairs[k].clone == armR.Clavicle);
+		if (iL >= 0 && iR >= 0)
+		{
+			Quaternion l = restRot[iL];
+			check = ", collarbones " + Quaternion.Angle(restRot[iR], new Quaternion(-l.x, -l.y, l.z, l.w)).ToString("0.0") + " deg from mirror images, the left "
+				+ Quaternion.Angle(restRot[iL], armL.Clavicle.localRotation).ToString("0") + " deg off the animation's";
+		}
+		Log("upper body rest pose: " + restIdx.Count + " bones from the skin's bind poses" + check);
+	}
+
+	private static void UpperRest()
+	{
+		bool want = ((HeldItem.Active && Game.Driving) || Game.MenuContext) && !Game.InCutscene;
+		restW = Mathf.MoveTowards(restW, want ? 1f : 0f, Time.unscaledDeltaTime / RestBlend);
+		if (restW <= 0f)
+		{
+			return;
+		}
+		float w = Mathf.SmoothStep(0f, 1f, restW);
+		for (int i = 0; i < restIdx.Count; i++)
+		{
+			Transform c = pairs[restIdx[i]].clone;
+			c.localRotation = Quaternion.Slerp(c.localRotation, restRot[i], w);
+		}
+	}
+
+	// Standing still (not walking, not busy with a tool or anything, playing): the pose of the moment you stopped is
+	// held, so the body doesn't sway with the game's idle animation.
+	private static void HoldStill()
+	{
+		bool walking = false;
+		try
+		{
+			walking = agent != null && !agent.WasCollected && agent.enabled && agent.velocity.sqrMagnitude > 0.01f;
+		}
+		catch
+		{
+		}
+		bool still = !walking && Game.Driving && !Game.InCutscene && !HeldItem.PlayerBusy();
+		float dt = Time.unscaledDeltaTime;
+		stillFor = still ? stillFor + dt : 0f;
+		float want = stillFor > 0.4f ? 1f : 0f;
+		if (holdW <= 0f && want > 0f)
+		{
+			// take the pose now
+			foreach (int i in holdIdx)
+			{
+				holdPos[i] = pairs[i].clone.localPosition;
+				holdRot[i] = pairs[i].clone.localRotation;
+			}
+		}
+		holdW = Mathf.MoveTowards(holdW, want, dt / HoldBlend);
+		if (holdW <= 0f)
+		{
+			return;
+		}
+		float w = Mathf.SmoothStep(0f, 1f, holdW);
+		foreach (int i in holdIdx)
+		{
+			Transform c = pairs[i].clone;
+			c.localPosition = Vector3.Lerp(c.localPosition, holdPos[i], w);
+			c.localRotation = Quaternion.Slerp(c.localRotation, holdRot[i], w);
+		}
+	}
+
+	// ---------- every frame, after the hands are on the controllers ----------
+
+	private static void Pose()
+	{
+		if (!posedCopy)
+		{
+			return;
+		}
+		VRRig rig = VRRig.I;
+		if (rig == null || !rig.TrackingValid || player == null || player.WasCollected)
+		{
+			return;
+		}
+		try
+		{
+			bool menu = Game.MenuContext;
+			if (!menu && !HeldItem.Active)
+			{
+				// the game has the hands (a cutscene, sitting...): the clone shows the game's pose
+				return;
+			}
+			// the hands' targets: each side's controller
+			if (!HandTarget(armL, out Vector3 lp, out Quaternion lr) || !HandTarget(armR, out Vector3 rp, out Quaternion rr))
+			{
+				return;
+			}
+			Vector3 up = Vector3.up;
+			if (!Game.InCutscene)
+			{
+				Untwist();
+			}
+			Vector3 fwd = BodyForward();
+			Vector3 right = Vector3.Cross(up, fwd);
+			calibrated = BodyCalibration.Saved(out body);
+			anchorOn = false;
+			halfShoulders = 0.5f * (armR.Upper.position - armL.Upper.position).magnitude;
+			if (!menu && !Game.InCutscene)
+			{
+				Torso(rig, up, fwd);
+				if (calibrated)
+				{
+					// your shoulders' height: that far below your eyes (only the height - in a T the arms drift
+					// forward, so how far the eyes are in front of them isn't measured well; that stays the
+					// character's)
+					float y = rig.Head.position.y - body.Drop * VRRig.S;
+					// side by side across the chest, square to where it faces: the animation's collarbones push one
+					// shoulder forward in some poses (holding a tool), yours don't
+					Vector3 mid = 0.5f * (armL.Upper.position + armR.Upper.position);
+					Vector3 across = armR.Upper.position - armL.Upper.position;
+					float half = 0.5f * new Vector3(across.x, 0f, across.z).magnitude;
+					shoulderL = mid - right * half;
+					shoulderR = mid + right * half;
+					shoulderL.y = y;
+					shoulderR.y = y;
+					anchorOn = true;
+				}
+			}
+			ReachArm(armL, lp, lr, up, fwd, -right);
+			ReachArm(armR, rp, rr, up, fwd, right);
+		}
+		catch (Exception ex)
+		{
+			Log("posing failed: " + ex.Message);
+		}
+	}
+
+	private static bool HandTarget(Arm arm, out Vector3 p, out Quaternion r)
+	{
+		// Each drawn hand is placed straight from its own controller with its own hand's grip, the same way for both
+		// sides: no tool-hand swap and no mirror in between.
+		VRRig rig = VRRig.I;
+		Transform ctl = rig == null ? null : (arm.Left ? rig.LeftHand : rig.RightHand);
+		if (ctl == null)
+		{
+			p = Vector3.zero;
+			r = Quaternion.identity;
+			return false;
+		}
+		HeldItem.HandTargetAt(arm.GameHand, ctl.position, ctl.rotation * HeldItem.HandFrame(arm.Left), false, out p, out r);
+		// the fingers copy the grip of the game hand on this controller (the tool hand when tools are swapped)
+		if (HeldItem.OnLeftController(arm.GameHand) == arm.Left)
+		{
+			return true;
+		}
+		foreach ((Transform s, Transform d) in arm.OtherFingers)
+		{
+			if (s == null || s.WasCollected)
+			{
+				continue;
+			}
+			Quaternion q = s.localRotation;
+			d.localRotation = new Quaternion(-q.x, -q.y, q.z, q.w);
+			Vector3 lp = s.localPosition;
+			d.localPosition = new Vector3(lp.x, lp.y, -lp.z);
+		}
+		return true;
+	}
+
+	// ---------- the body's turn ----------
+
+	// The game's character snaps round to your headset in steps (BodyFacing) and its body eases after it; the
+	// clone's body (avatarFull) instead turns smoothly after your headset while you play, and after the game's
+	// facing otherwise (menus, cutscenes, tools in use, BodyFacesHead off).
+	private static void TurnBody()
+	{
+		if (bodyT == null || gameBody == null || gameBody.WasCollected || player == null || !BodyFacing.Rest(gameBody, out Quaternion rest))
+		{
+			return;
+		}
+		Transform parent = gameBody.parent;
+		if (parent == null)
+		{
+			return;
+		}
+		Vector3 pf = player.forward;
+		pf.y = 0f;
+		if (pf.sqrMagnitude < 1e-4f)
+		{
+			return;
+		}
+		pf.Normalize();
+		// the game's facing: BodyFacing's turn of the body (parent * local = yaw * parent * rest)
+		Quaternion yaw = parent.rotation * gameBody.localRotation * Quaternion.Inverse(parent.rotation * rest);
+		gameFacing = yaw * pf;
+		gameFacing.y = 0f;
+		gameFacing = gameFacing.sqrMagnitude > 1e-4f ? gameFacing.normalized : pf;
+		Vector3 want = gameFacing;
+		VRRig rig = VRRig.I;
+		if (!hasFacing)
+		{
+			facing = gameFacing;
+			hasFacing = true;
+		}
+		if (Plugin.BodyFacesHead.Value && rig != null && rig.TrackingValid && HeldItem.Active && !Game.MenuContext && !Game.InCutscene && Game.Driving && !HeldItem.PlayerBusy())
+		{
+			Vector3 hf = rig.Head.forward;
+			hf.y = 0f;
+			if (hf.sqrMagnitude > 0.01f)
+			{
+				want = TorsoYaw(rig, hf.normalized);
+			}
+		}
+		float a = 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime);
+		facing = Quaternion.AngleAxis(Vector3.SignedAngle(facing, want, Vector3.up) * a, Vector3.up) * facing;
+		float turn = Vector3.SignedAngle(pf, facing, Vector3.up);
+		Quaternion cp = bodyT.parent.rotation;
+		bodyT.localRotation = Quaternion.Inverse(cp) * Quaternion.AngleAxis(turn, Vector3.up) * cp * rest;
+	}
+
+	// A real torso doesn't turn when you only turn your head: the neck turns up to ~70 deg each way. The torso faces
+	// where your hands are (square to the line between the controllers, when they are apart and in front of you) and
+	// otherwise stays as it is; either way never more than MaxNeck off where your head looks, so a big look round
+	// still brings the body along.
+	private const float MaxNeck = 45f;
+
+	private static Vector3 TorsoYaw(VRRig rig, Vector3 head)
+	{
+		Vector3 want = facing;
+		Vector3 across = rig.RightHand.position - rig.LeftHand.position;
+		across.y = 0f;
+		if (across.magnitude > 0.15f * VRRig.S)
+		{
+			Vector3 hands = Vector3.Cross(across.normalized, Vector3.up);
+			if (Vector3.Dot(hands, head) > 0f)
+			{
+				want = hands;
+			}
+		}
+		float off = Vector3.SignedAngle(head, want, Vector3.up);
+		if (Mathf.Abs(off) > MaxNeck)
+		{
+			want = Quaternion.AngleAxis(Mathf.Sign(off) * MaxNeck, Vector3.up) * head;
+		}
+		return want;
+	}
+
+	// test: the torso's turn from where your head looks
+	private static float TorsoOffHead()
+	{
+		VRRig rig = VRRig.I;
+		if (rig == null)
+		{
+			return 0f;
+		}
+		Vector3 hf = rig.Head.forward;
+		hf.y = 0f;
+		return hf.sqrMagnitude > 1e-4f ? Vector3.SignedAngle(hf, facing, Vector3.up) : 0f;
+	}
+
+	private static Vector3 BodyForward()
+	{
+		Vector3 f = player.forward;
+		// the drawn body's facing, from shoulder to shoulder (BodyFacing turns avatarFull, not the character)
+		Vector3 across = armR.Upper.position - armL.Upper.position;
+		across.y = 0f;
+		if (across.sqrMagnitude > 1e-4f)
+		{
+			f = Vector3.Cross(across.normalized, Vector3.up);
+		}
+		f.y = 0f;
+		return f.sqrMagnitude > 1e-6f ? f.normalized : Vector3.forward;
+	}
+
+	// The game's poses turn the chest (holding a tool: the right shoulder ahead of the left); your chest faces
+	// where the body does. The spine turns that back round the up axis, shared between its bones.
+	private static float chestTwist;
+
+	private static void Untwist()
+	{
+		Vector3 across = armR.Clavicle.position - armL.Clavicle.position;
+		across.y = 0f;
+		if (across.sqrMagnitude < 1e-6f || spine.Count == 0 || !hasFacing)
+		{
+			return;
+		}
+		Vector3 chest = Vector3.Cross(across.normalized, Vector3.up);
+		chestTwist = Vector3.SignedAngle(chest, facing, Vector3.up);
+		float share = Mathf.Clamp(chestTwist, -40f, 40f) / spine.Count;
+		if (Mathf.Abs(share) < 0.05f)
+		{
+			return;
+		}
+		foreach (Transform b in spine)
+		{
+			b.rotation = Quaternion.AngleAxis(share, Vector3.up) * b.rotation;
+		}
+	}
+
+	/// <summary>Test logs again from the start (after a body calibration).</summary>
+	public static void RestartTrace()
+	{
+		traces = 0;
+		torsoLogs = 0;
+		calLogs = 0;
+	}
+
+	// ---------- torso: the head under your eyes ----------
+
+	private static float nextTorsoLog;
+	private static int torsoLogs;
+
+	private static void Torso(VRRig rig, Vector3 up, Vector3 fwd)
+	{
+		MeasureEyes();
+		// where the head bone goes: your eyes minus the eyes' offset from the head, turned as your head is (no roll)
+		Transform hmd = rig.Head;
+		Vector3 look = hmd.forward;
+		Quaternion headTurn = Mathf.Abs(look.y) < 0.99f ? Quaternion.LookRotation(look, Vector3.up) : Quaternion.LookRotation(fwd, Vector3.up);
+		Vector3 headTarget = hmd.position - headTurn * new Vector3(0f, eyeUp, eyeFwd);
+		Vector3 h0 = head.position;
+		Vector3 baseP = spine[0].position;
+		float len = (h0 - baseP).magnitude;
+		if (len < 0.1f)
+		{
+			return;
+		}
+		bool seated = headTarget.y - h0.y > 0.35f * len;
+		if (torsoLogs < 15 && Time.unscaledTime >= nextTorsoLog)
+		{
+			// test: where the head is against where your eyes want it
+			Vector3 dv = headTarget - h0;
+			nextTorsoLog = Time.unscaledTime + 3f;
+			torsoLogs++;
+			Plugin.L.LogInfo("Full body: head " + dv.y.ToString("0.000") + " m below where it should be, " + new Vector3(dv.x, 0f, dv.z).magnitude.ToString("0.000")
+				+ " m to the side; chest turned " + chestTwist.ToString("0") + " deg off the body's facing by the animation (turned back); spine " + len.ToString("0.000") + " m, eyes " + eyeUp.ToString("0.000") + " up / " + eyeFwd.ToString("0.000") + " forward of the head bone"
+				+ (seated ? " - left as the game has it (sitting?)" : ""));
+		}
+		// sitting, lying, riding: the head far below your eyes - leave the body as the game has it
+		if (seated)
+		{
+			return;
+		}
+		// the feet as animated, at the height HeldItem set the game's feet to (the ground)
+		FootTarget(legL, out Vector3 flp, out Quaternion flr);
+		FootTarget(legR, out Vector3 frp, out Quaternion frr);
+		Vector3 off = headTarget - h0;
+		// walked off in your room: the body follows only so far (RoomScale moves the character itself)
+		Vector3 offH = Vector3.ClampMagnitude(new Vector3(off.x, 0f, off.z), 1.5f);
+		// the spine bends for most of a short reach, the pelvis moves for the rest
+		Vector3 bendH = Vector3.ClampMagnitude(offH, 0.5f * len) * 0.8f;
+		Vector3 moveH = offH - bendH;
+		Quaternion bend = Quaternion.FromToRotation(h0 - baseP, h0 + bendH - baseP);
+		bend.ToAngleAxis(out float angle, out Vector3 axis);
+		if (angle > 180f)
+		{
+			angle -= 360f;
+		}
+		angle = Mathf.Clamp(angle, -MaxBend, MaxBend);
+		if (Mathf.Abs(angle) > 0.1f && axis.sqrMagnitude > 1e-6f)
+		{
+			float share = 1f / spine.Count;
+			foreach (Transform b in spine)
+			{
+				b.rotation = Quaternion.AngleAxis(angle * share, axis) * b.rotation;
+			}
+		}
+		// crouch: the pelvis goes down as far as the head is too high (not up: the legs don't stretch)
+		float drop = Mathf.Max(0f, head.position.y - headTarget.y);
+		float legLen = LegLength();
+		drop = legLen > 0f ? Mathf.Min(drop, 0.6f * legLen) : 0f;
+		Vector3 move = moveH - up * drop;
+		// the feet where the game has them (on the ground), unless the body went further than a short step
+		Vector3 feetAlong = moveH - Vector3.ClampMagnitude(moveH, PlantedReach);
+		if (move.sqrMagnitude > 1e-6f)
+		{
+			pelvis.position += move;
+		}
+		PlantLeg(legL, flp + feetAlong, flr, fwd);
+		PlantLeg(legR, frp + feetAlong, frr, fwd);
+	}
+
+	/// <summary>Full body: the character's eyes (between its eye bones) above its feet, game metres - the view's
+	/// eye height (the game's first-person spot sits lower than the eyes).</summary>
+	public static bool EyeHeight(out float h)
+	{
+		h = 0f;
+		if (!On || !built || gameEyeL == null || gameEyeR == null || gameEyeL.WasCollected || gameEyeR.WasCollected || player == null)
+		{
+			return false;
+		}
+		h = 0.5f * (gameEyeL.position.y + gameEyeR.position.y) - player.position.y;
+		return true;
+	}
+
+	// Between the game's eye bones (bn_eye_L/R_01 under the head), relative to its head bone: up and along the
+	// game's facing.
+	private static void MeasureEyes()
+	{
+		if (gameEyeL == null || gameEyeR == null || gameEyeL.WasCollected || gameEyeR.WasCollected || gameHead == null || HeldItem.PlayerBusy())
+		{
+			return;
+		}
+		Vector3 d = 0.5f * (gameEyeL.position + gameEyeR.position) - gameHead.position;
+		float u = Mathf.Clamp(Vector3.Dot(d, Vector3.up), -0.2f, 0.4f);
+		float f = Mathf.Clamp(Vector3.Dot(d, hasFacing ? gameFacing : player.forward), -0.2f, 0.4f);
+		float a = 1f - Mathf.Exp(-4f * Time.unscaledDeltaTime);
+		eyeUp = Mathf.Lerp(eyeUp, u, a);
+		eyeFwd = Mathf.Lerp(eyeFwd, f, a);
+	}
+
+	private static float LegLength()
+	{
+		Leg l = legL ?? legR;
+		if (l == null)
+		{
+			return 0f;
+		}
+		return (l.Calf.position - l.Thigh.position).magnitude + l.Calf.TransformVector(l.EndLocal).magnitude;
+	}
+
+	private static void FootTarget(Leg leg, out Vector3 p, out Quaternion r)
+	{
+		p = Vector3.zero;
+		r = Quaternion.identity;
+		if (leg == null)
+		{
+			return;
+		}
+		p = leg.Foot.position;
+		r = leg.Foot.rotation;
+		if (leg.GameFoot != null && !leg.GameFoot.WasCollected)
+		{
+			p.y = leg.GameFoot.position.y;
+		}
+	}
+
+	private static void PlantLeg(Leg leg, Vector3 p, Quaternion r, Vector3 fwd)
+	{
+		if (leg == null)
+		{
+			return;
+		}
+		// the knee points forward
+		Vector3 pole = leg.Thigh.position + fwd * 2f;
+		TwoBone(leg.Thigh, leg.Calf, leg.EndLocal, p, pole, 1f);
+		leg.Foot.SetPositionAndRotation(p, r);
+	}
+
+	// ---------- arms ----------
+
+	private static void ReachArm(Arm arm, Vector3 p, Quaternion r, Vector3 up, Vector3 fwd, Vector3 side)
+	{
+		if (calibrated)
+		{
+			Calibrate(arm, side);
+		}
+		Vector3 a = arm.Upper.position;
+		float l1 = (arm.Lower.position - a).magnitude;
+		float l2 = arm.Lower.TransformVector(arm.EndLocal).magnitude;
+		float reach = (p - a).magnitude / Mathf.Max(l1 + l2, 1e-4f);
+		// a long reach: the shoulder comes along a little
+		if (reach > 0.75f)
+		{
+			Vector3 from = a - arm.Clavicle.position;
+			Vector3 to = p - arm.Clavicle.position;
+			float w = Mathf.Clamp01((reach - 0.75f) / 0.5f) * 0.3f;
+			Quaternion q = Quaternion.Slerp(Quaternion.identity, Quaternion.FromToRotation(from, to), w);
+			q.ToAngleAxis(out float ang, out Vector3 ax);
+			if (ang > 180f)
+			{
+				ang -= 360f;
+			}
+			ang = Mathf.Clamp(ang, -25f, 25f);
+			if (Mathf.Abs(ang) > 0.1f && ax.sqrMagnitude > 1e-6f)
+			{
+				arm.Clavicle.rotation = Quaternion.AngleAxis(ang, ax) * arm.Clavicle.rotation;
+			}
+		}
+		// the elbow: down, out and a little back, unless your forearm's direction says otherwise - the elbow is
+		// where the forearm comes from (wrist across your face to read the watch: elbow out to the side). Only the side, not the place: the IK keeps the elbow on that side and bends
+		// it as the hand comes closer or goes away (a real wrist bends; the elbow stays where it is). The hand's
+		// direction counts by how far it points off the shoulder-hand line (fully at 30 deg): with the arm near
+		// straight it says nothing, and the elbow stays down. That way is never above level.
+		Vector3 rest = (-up * 1f + side * 0.6f - fwd * 0.4f).normalized;
+		float foreLen = arm.Lower.TransformVector(arm.EndLocal).magnitude;
+		Vector3 sa = arm.Upper.position;
+		Vector3 line = p - sa;
+		Vector3 want = rest;
+		if (line.sqrMagnitude > 1e-6f)
+		{
+			line.Normalize();
+			// your forearm's own line, measured in the body calibration in the controller's space: turning the palm
+			// turns the controller round that line, so it - and the elbow - stays put (the pointing ray, the old cue,
+			// sweeps round it as the palm turns and took the elbow round with it)
+			VRRig rig = VRRig.I;
+			Transform ctl = rig != null ? (arm.Left ? rig.LeftHand : rig.RightHand) : null;
+			arm.CueFromForearm = calibrated && body.HasAxes && ctl != null;
+			Vector3 cue = arm.CueFromForearm ? ForearmCue(arm, ctl, sa, p, line, foreLen) : -(r * arm.Knuckles).normalized;
+			cue -= Vector3.Dot(cue, line) * line;
+			Vector3 restPerp = rest - Vector3.Dot(rest, line) * line;
+			float w = Mathf.Clamp01(cue.magnitude / 0.5f);
+			arm.CueW = w;
+			if (restPerp.sqrMagnitude > 1e-6f)
+			{
+				want = restPerp.normalized * (1f - w) + (w > 0f ? cue.normalized * w : Vector3.zero);
+				want = want.sqrMagnitude > 1e-6f ? want.normalized : restPerp.normalized;
+				// the body is in the way: round the shoulder-hand line the elbow goes out from its resting place (up
+				// to the side for the watch) but at most ElbowIn toward the body - a bent wrist (palm out, circling)
+				// pointed the controller's forearm line inward and took the elbow into the chest (trace: 0.22 m in)
+				Vector3 outP = side - Vector3.Dot(side, line) * line;
+				if (outP.sqrMagnitude > 1e-6f)
+				{
+					Vector3 rp = restPerp.normalized;
+					float phi = Vector3.SignedAngle(rp, want, line);
+					float outSign = Mathf.Sign(Vector3.SignedAngle(rp, outP.normalized, line));
+					float o = phi * outSign;
+					if (o < -ElbowIn)
+					{
+						want = Quaternion.AngleAxis(-ElbowIn * outSign, line) * rp;
+					}
+				}
+			}
+		}
+		float upC = Vector3.Dot(want, up);
+		if (upC > 0f)
+		{
+			want -= up * upC;
+			want = want.sqrMagnitude > 1e-6f ? want.normalized : rest;
+		}
+		if (!arm.HasPole || want.sqrMagnitude < 0.5f)
+		{
+			arm.PoleDir = want.sqrMagnitude > 0.5f ? want : -up;
+			arm.HasPole = true;
+		}
+		else
+		{
+			arm.PoleDir = Vector3.Slerp(arm.PoleDir, want, 1f - Mathf.Exp(-8f * Time.unscaledDeltaTime));
+		}
+		// the elbow on that side; the wrist's turn goes to the forearm (TwistForearm), never to the shoulder
+		Vector3 bendDir = ElbowIK(arm.Upper, arm.Lower, arm.EndLocal, p, arm.Upper.position + arm.PoleDir, MaxStretch, ref arm.ZSign, out float bend, out float animBend);
+		TwistForearm(arm, r, bendDir, bend, animBend);
+		Trace(arm, bend, up, fwd, side);
+		arm.Hand.SetPositionAndRotation(p, LimitWrist(arm, r));
+	}
+
+
+	// The elbow's side from your forearm, with the wrist bent as far as it goes (spider-man: back ~90 deg, arms
+	// brought in). The controller only gives the forearm's line with a straight wrist (the calibration); bent, that
+	// line turns with the hand. The arm's lengths put the forearm on a cone round the shoulder-hand line; each place
+	// on it needs some wrist bend (round the thumb-to-little-finger line) and sideways bend to reach the hand, and the
+	// elbow stays put while that is within the wrist's range (the lazy elbow below). Returns the way from the wrist
+	// to the elbow.
+	private static Vector3 ForearmCue(Arm arm, Transform ctl, Vector3 sa, Vector3 p, Vector3 line, float foreLen)
+	{
+		Vector3 axL = arm.Left ? body.AxisL : body.AxisR;
+		Vector3 c = (ctl.rotation * axL).normalized;
+		// the thumb line: measured in the calibration (bending the wrists), else the controller's handle (its grip z)
+		// square to your forearm's line - off by 20-30 deg for you (trace: wrist bends of 100-112 deg needed)
+		Vector3 tLocal = body.HasFlex ? (arm.Left ? body.FlexL : body.FlexR) : Vector3.forward - Vector3.Dot(Vector3.forward, axL) * axL;
+		if (tLocal.sqrMagnitude < 1e-4f)
+		{
+			arm.CueTrust = 0f;
+			return -line;
+		}
+		Vector3 tl = (ctl.rotation * tLocal).normalized;
+		float u1 = (arm.Lower.position - sa).magnitude;
+		float dd = Mathf.Clamp((p - sa).magnitude, Mathf.Abs(u1 - foreLen) + 1e-4f, u1 + foreLen - 1e-4f);
+		float g = Mathf.Acos(Mathf.Clamp((foreLen * foreLen + dd * dd - u1 * u1) / (2f * foreLen * dd), -1f, 1f));
+		float sg = Mathf.Sin(g), cg = Mathf.Cos(g);
+		Vector3 e1 = Vector3.Cross(line, Mathf.Abs(line.y) < 0.9f ? Vector3.up : Vector3.forward).normalized;
+		Vector3 e2 = Vector3.Cross(line, e1);
+		// The arm (nearly) straight: where the elbow points tells nothing about the hand, and the controller's line
+		// swings with a bent wrist - it spun the straight arm round its length (trace: right arm at bend 2, the line
+		// 76-96 deg off and back). No pull at all then (the elbow rests down and out, the hand's turn is the
+		// forearm's).
+		if (sg < 0.05f)
+		{
+			arm.HasFore = false;
+			arm.CueTrust = 0f;
+			return -line;
+		}
+		// The lazy elbow: every place on the cone (5 deg apart) gets the wrist strain it needs - bend back/forward
+		// (out of 70 deg) and sideways (out of 25) together. The elbow stays where it was while that strain is within
+		// the wrist's range, else moves to the nearest place that is; with none, the least strained. Tested on made-up
+		// wrist circles (.decomp/avatar/lazyelbow.py): the elbow wanders 0.01 m (0.35 m picking the least strain each
+		// frame), forearm >30 deg off in 4.0% of frames (11.1%).
+		bool keep = arm.HasFore && Time.unscaledTime - arm.ForeAt < 0.5f;
+		Vector3 f = Vector3.zero, nearOk = Vector3.zero, least = Vector3.zero;
+		float bestLeast = float.MaxValue, bestNear = -2f, bestNearOk = -2f;
+		for (int i = 0; i < 72; i++)
+		{
+			float q = i * 5f * Mathf.Deg2Rad;
+			Vector3 fi = cg * line + sg * (Mathf.Cos(q) * e1 + Mathf.Sin(q) * e2);
+			float st = WristStrain(fi, c, tl);
+			if (st < bestLeast)
+			{
+				bestLeast = st;
+				least = fi;
+			}
+			if (!keep)
+			{
+				continue;
+			}
+			float near = Vector3.Dot(fi, arm.ForeDir);
+			if (near > bestNear)
+			{
+				bestNear = near;
+				f = st <= LazyOk ? fi : Vector3.zero;
+			}
+			if (st <= LazyOk && near > bestNearOk)
+			{
+				bestNearOk = near;
+				nearOk = fi;
+			}
+		}
+		if (f == Vector3.zero)
+		{
+			f = bestNearOk > -2f ? nearOk : least;
+		}
+		arm.ForeDir = f;
+		arm.ForeAt = Time.unscaledTime;
+		arm.HasFore = true;
+		arm.CueTrust = Vector3.Angle(f, c);
+		return -f;
+	}
+
+	// how much wrist strain the lazy elbow lets pass before moving (1 = the wrist's whole range)
+	private const float LazyOk = 1f;
+
+	private static float WristStrain(Vector3 f, Vector3 c, Vector3 tl)
+	{
+		float dot = Vector3.Dot(f, tl);
+		float dev = Mathf.Asin(Mathf.Clamp(Mathf.Abs(dot), 0f, 1f)) * Mathf.Rad2Deg;
+		float flex = Vector3.Angle(f - dot * tl, c);
+		float x = flex / 70f, y = dev / 25f;
+		return Mathf.Sqrt(x * x + y * y);
+	}
+
+	// The drawn hand bends at most MaxWrist from its forearm (a real wrist: ~70-85 back or forward): where the
+	// controller says more (the forearm guessed wrong, or a pose the wrist can't make) the hand stops there instead
+	// of folding the wrist over. Only the drawn hand - the game's hand and tool keep the controller.
+	private const float MaxWrist = 85f;
+
+	private static Quaternion LimitWrist(Arm arm, Quaternion r)
+	{
+		Vector3 axis = arm.Lower.TransformVector(arm.EndLocal);
+		if (axis.sqrMagnitude < 1e-8f)
+		{
+			return r;
+		}
+		axis.Normalize();
+		Vector3 k = r * arm.Knuckles;
+		float a = Vector3.Angle(axis, k);
+		if (a <= MaxWrist)
+		{
+			return r;
+		}
+		Quaternion back = Quaternion.FromToRotation(k, axis);
+		back.ToAngleAxis(out float ang, out Vector3 ax);
+		return Quaternion.AngleAxis(a - MaxWrist, ax) * r;
+	}
+
+	// how far the elbow may swing toward the body from its resting place (down, out, a little back), round the
+	// shoulder-hand line
+	private const float ElbowIn = 20f;
+
+	// test: a line each time the wrist has turned 8 deg more (at most 10 a second, 300 in all): the elbow's place
+	// from the shoulder in the body's frame (out, up, forward), and how far your measured forearm line is from the
+	// character's forearm
+	private static int traces;
+
+	private static void Trace(Arm arm, float bend, Vector3 up, Vector3 fwd, Vector3 side)
+	{
+		if (traces >= 300 || !arm.HasRoll || Mathf.Abs(arm.Roll - arm.TraceRoll) < 8f || Time.unscaledTime < arm.TraceAt)
+		{
+			return;
+		}
+		arm.TraceRoll = arm.Roll;
+		arm.TraceAt = Time.unscaledTime + 0.1f;
+		traces++;
+		float s = VRRig.S;
+		Vector3 e = (arm.Lower.position - arm.Upper.position) / s;
+		string axisOff = "";
+		VRRig rig = VRRig.I;
+		if (calibrated && body.HasAxes && rig != null)
+		{
+			Transform ctl = arm.Left ? rig.LeftHand : rig.RightHand;
+			Vector3 fore = arm.Lower.TransformVector(arm.EndLocal);
+			axisOff = ", your forearm line " + Vector3.Angle(ctl.rotation * (arm.Left ? body.AxisL : body.AxisR), fore).ToString("0") + " deg off the character's";
+		}
+		Plugin.L.LogInfo("Full body trace " + (arm.Left ? "L" : "R") + ": wrist " + arm.Roll.ToString("0") + ", bend " + bend.ToString("0") + ", elbow from shoulder out " + Vector3.Dot(e, side).ToString("0.00")
+			+ " up " + Vector3.Dot(e, up).ToString("0.00") + " fwd " + Vector3.Dot(e, fwd).ToString("0.00") + ", cue x" + arm.CueW.ToString("0.00") + ", wrist bent " + arm.CueTrust.ToString("0") + " deg" + ", hinge side " + arm.ZSign + axisOff + ", chest twist " + chestTwist.ToString("0") + ", torso " + TorsoOffHead().ToString("0") + " deg off your head");
+	}
+
+	// With the body calibration: the arm takes your length (upper arm and forearm lengthened or shortened by the
+	// same share: your shoulder-to-fist length - half the span less the shoulders' half width - over the
+	// character's, from its shoulder joint to the middle of its fist), so the elbow bends where yours does; and
+	// the collarbone turns (at most 20 deg) to put the shoulder joint where yours is.
+	private static void Calibrate(Arm arm, Vector3 side)
+	{
+		float sc = VRRig.S;
+		float l1 = (arm.Lower.position - arm.Upper.position).magnitude;
+		float l2 = arm.Lower.TransformVector(arm.EndLocal).magnitude;
+		HeldItem.GripFrame g = HeldItem.Grip(arm.GameHand);
+		float grip = g != null && g.Ok ? g.G.magnitude : 0f;
+		float mine = 0.5f * body.Span * sc - halfShoulders - grip;
+		float f = l1 + l2 > 1e-4f ? Mathf.Clamp(mine / (l1 + l2), 0.8f, 1.4f) : 1f;
+		if (Mathf.Abs(f - 1f) > 0.005f)
+		{
+			arm.Lower.localPosition *= f;
+			arm.EndLocal *= f;
+		}
+		float err = 0f;
+		if (anchorOn)
+		{
+			Vector3 target = arm.Left ? shoulderL : shoulderR;
+			Vector3 from = arm.Upper.position - arm.Clavicle.position;
+			Vector3 to = target - arm.Clavicle.position;
+			err = (target - arm.Upper.position).magnitude / sc;
+			Quaternion q = Quaternion.FromToRotation(from, to);
+			q.ToAngleAxis(out float ang, out Vector3 ax);
+			if (ang > 180f)
+			{
+				ang -= 360f;
+			}
+			ang = Mathf.Clamp(ang, -20f, 20f);
+			if (Mathf.Abs(ang) > 0.1f && ax.sqrMagnitude > 1e-6f)
+			{
+				arm.Clavicle.rotation = Quaternion.AngleAxis(ang, ax) * arm.Clavicle.rotation;
+			}
+		}
+		if (calLogs < 6 && Time.unscaledTime >= nextCalLog)
+		{
+			nextCalLog = Time.unscaledTime + 3f;
+			calLogs++;
+			Plugin.L.LogInfo("Full body: calibrated " + (arm.Left ? "left" : "right") + " arm x" + f.ToString("0.00") + " (yours " + ((mine + grip) / sc).ToString("0.00")
+				+ " m to the fist, the character's " + ((l1 + l2 + grip) / sc).ToString("0.00") + " m)" + (anchorOn ? ", shoulder " + err.ToString("0.000") + " m off yours before the collarbone turn" : ""));
+		}
+	}
+
+	private static float nextCalLog;
+
+	// The hand's turn round the forearm from thumb-up in all 851 clips (left arm, 23,402 samples; the right is its
+	// mirror image): 1% below -82 deg, 1% above 98 (.decomp/avatar/roll.py). The forearm keeps to that.
+	private const float RollMin = -82f;
+	private const float RollMax = 98f;
+
+	// Turning your wrist: the rig carries the forearm's skin on two bones - Bip001 Forearm (the elbow half) and
+	// bn_foreArm_twist_L/R_01 (at the elbow, on the forearm's axis, its share of the skin 0.1 at 30% of the forearm,
+	// 0.4 at 70%, 0.87 at 90%, 0.36 at the wrist with the hand's 0.6; the same in the body, gloves, wrist pieces and
+	// sleeves). The game's clips turn the twist bone half the hand's roll (ratio.py: 0.50 in all clips) and the skin
+	// is weighted for that; the twist bone keeps that share of what your hand adds. (All of it - tried - turned the
+	// skin near the elbow too far: a candy wrap with the palm up.)
+	private const float TwistShare = 0.5f;
+
+	// The roll is measured from a real arm's neutral - the thumb toward the upper arm's side of the forearm (thumb
+	// up with the elbow down), fixed to the forearm by the elbow's hinge so it can't flip when the elbow folds
+	// far (from the elbow's direction, it turned over past ~150 deg of bend) - for the hand you hold and for the hand as the animation holds it on the
+	// forearm; the twist bone turns by the difference. Palm up and palm down are then about +-90 deg from neutral
+	// and never meet at 180 (measured from the animation's own hand instead, a palm-down animation put palm up at
+	// 180 deg, where the turn flips to the other way round and the forearm turned over).
+	private static void TwistForearm(Arm arm, Quaternion handRot, Vector3 bendDir, float bend, float animBend)
+	{
+		Vector3 axis = arm.Lower.TransformVector(arm.EndLocal);
+		if (axis.sqrMagnitude < 1e-8f || !arm.HasThumb)
+		{
+			return;
+		}
+		axis.Normalize();
+		if (!Neutral(arm, axis, out Vector3 neutral))
+		{
+			return;
+		}
+		float lo = arm.Left ? RollMin : -RollMax, hi = arm.Left ? RollMax : -RollMin;
+		// your wrist's turn, followed from frame to frame: past half a turn it reads as the other way round (+181 =
+		// -179), which flipped the forearm 220 deg backwards (armsim.py); it takes the value nearest the last one
+		float raw = RollFrom(neutral, Unbent(arm, handRot, axis), axis);
+		if (!arm.HasRoll || Time.unscaledTime - arm.RollAt > 0.5f)
+		{
+			arm.Roll = raw;
+			arm.HasRoll = true;
+		}
+		else
+		{
+			// no forearm turns further than its range: the turn stops there (a bent wrist read as more turn went on
+			// to -245 and then wrapped round to +100, flipping the forearm). It is compared with the hand anew each
+			// frame, so it follows again as soon as the hand comes back - no offset is left.
+			arm.Roll = Mathf.Clamp(arm.Roll + Wrap(raw - Wrap(arm.Roll)), lo - 30f, hi + 30f);
+		}
+		arm.RollAt = Time.unscaledTime;
+		float want = Mathf.Clamp(arm.Roll, lo - 20f, hi + 20f);
+		float anim = Mathf.Clamp(RollFrom(neutral, Unbent(arm, arm.Lower.rotation * arm.EndLocalRot, axis), axis), lo - 20f, hi + 20f);
+		float angle = want - anim;
+		if (Time.unscaledTime >= arm.NextLog && arm.Logs < 20)
+		{
+			// test: the elbow and the wrist's roll
+			arm.NextLog = Time.unscaledTime + 2f;
+			arm.Logs++;
+			Plugin.L.LogInfo("Full body: " + (arm.Left ? "left" : "right") + " arm: elbow bend " + bend.ToString("0") + " (animation " + animBend.ToString("0") + "), elbow toward up "
+				+ Vector3.Dot(bendDir, Vector3.up).ToString("0.00") + ", wrist roll from thumb-up " + arm.Roll.ToString("0") + (want != arm.Roll ? " (forearm stops at " + want.ToString("0") + ")" : "") + " (animation " + anim.ToString("0") + "), twist bone turned "
+				+ (angle * TwistShare).ToString("0") + " deg, torso " + TorsoOffHead().ToString("0") + " deg off your head, elbow side from " + (arm.CueFromForearm ? "your forearm" : "the pointing ray") + " x" + arm.CueW.ToString("0.00"));
+		}
+		if (Mathf.Abs(angle) < 0.5f)
+		{
+			return;
+		}
+		// the twist bone sits on the forearm's axis: turned round it, it stays in place
+		foreach (Transform t in arm.Twist)
+		{
+			t.rotation = Quaternion.AngleAxis(angle * TwistShare, axis) * t.rotation;
+		}
+	}
+
+	// Thumb-up: toward the upper arm's side of the forearm, square to it - in the forearm's own space a fixed way (it
+	// only bends round its z, and always the same way round: in the clips the bend is above +5 deg in 99% of 20,846
+	// samples): the upper arm's direction as a 90 deg bend would see it, off the forearm's axis.
+	private static bool Neutral(Arm arm, Vector3 axis, out Vector3 neutral)
+	{
+		neutral = Vector3.zero;
+		Vector3 e = arm.EndLocal.normalized;
+		Vector3 u = Quaternion.AngleAxis(-90f, Vector3.forward) * (-arm.Lower.localPosition.normalized);
+		u -= Vector3.Dot(u, e) * e;
+		if (u.sqrMagnitude < 1e-6f)
+		{
+			return false;
+		}
+		neutral = arm.Lower.rotation * u.normalized;
+		neutral -= Vector3.Dot(neutral, axis) * axis;
+		if (neutral.sqrMagnitude < 1e-6f)
+		{
+			return false;
+		}
+		neutral.Normalize();
+		return true;
+	}
+
+	// Which way the forearm is turned, read from the hand with the wrist's bend left out. Bending the wrist (back for
+	// the web-shooter, sideways, round in circles) moves the thumb too and was read as the forearm turning (trace: -8
+	// to +96 with the forearm still). A wrist bends back/forward round a line fixed in the forearm and sideways round
+	// one fixed in the hand, so the palm's normal stays square to the forearm's bend line - that line (square to the
+	// forearm and to the palm's normal) is the forearm's turn. As the wrist bends towards 90 deg the palm faces along
+	// the forearm and that gets unsure; from there on the hand is turned back by the smallest turn that puts its
+	// knuckles on the forearm's line (swing-twist), right for a bend one way. Checked with the rig's hand
+	// (.decomp/avatar/unbend2.py): exact for bends back, sideways, both, and wrist circles; 11 deg off at 75 + 25.
+	private static Vector3 Unbent(Arm arm, Quaternion handRot, Vector3 axis)
+	{
+		Vector3 k = handRot * arm.Knuckles, t = handRot * arm.Thumb;
+		Vector3 sw = Quaternion.FromToRotation(k, axis) * t;
+		sw -= Vector3.Dot(sw, axis) * axis;
+		Vector3 palm = Vector3.Cross(k, t).normalized;
+		Vector3 bendLine = Vector3.Cross(axis, palm);
+		if (bendLine.sqrMagnitude < 1e-6f || sw.sqrMagnitude < 1e-8f)
+		{
+			return sw;
+		}
+		bendLine.Normalize();
+		sw.Normalize();
+		if (Vector3.Dot(bendLine, sw) < 0f)
+		{
+			bendLine = -bendLine;
+		}
+		float wA = Mathf.Clamp01((0.985f - Mathf.Abs(Vector3.Dot(palm, axis))) / 0.045f);
+		return Vector3.Slerp(sw, bendLine, wA);
+	}
+
+	private static float RollFrom(Vector3 neutral, Vector3 thumb, Vector3 axis)
+	{
+		thumb -= Vector3.Dot(thumb, axis) * axis;
+		return thumb.sqrMagnitude < 1e-8f ? 0f : Vector3.SignedAngle(neutral, thumb, axis);
+	}
+
+	// The arm's two-bone IK with the elbow as the hinge it is: in all 851 clips (about 21,000 samples an arm) the
+	// forearm turns in the upper arm only round its local z (.decomp/avatar/hinge.py). So the upper arm is turned
+	// so its z is square to the plane of shoulder, elbow and hand, and the forearm only bends round z, the same way
+	// as the animation bends it (never backwards). The upper arm's roll follows from where the elbow points, as a
+	// real one does; the wrist's roll goes to the twist bone (TwistForearm).
+	private static Vector3 ElbowIK(Transform upper, Transform lower, Vector3 endLocal, Vector3 p, Vector3 pole, float maxStretch, ref int zSign, out float bendOut, out float animOut)
+	{
+		bendOut = animOut = 0f;
+		Vector3 a = upper.position;
+		float l1 = (lower.position - a).magnitude;
+		float l2 = lower.TransformVector(endLocal).magnitude;
+		Vector3 toP = p - a;
+		float dist = toP.magnitude;
+		if (l1 < 1e-4f || l2 < 1e-4f || dist < 1e-4f)
+		{
+			return Vector3.down;
+		}
+		float s = Mathf.Clamp(dist / (l1 + l2), 1f, maxStretch);
+		if (s > 1.0005f)
+		{
+			lower.localPosition *= s;
+			l1 *= s;
+			l2 *= s;
+		}
+		float d = Mathf.Clamp(dist, Mathf.Abs(l1 - l2) + 1e-4f, l1 + l2 - 1e-4f);
+		Vector3 dir = toP / dist;
+		float cosA = Mathf.Clamp((l1 * l1 + d * d - l2 * l2) / (2f * l1 * d), -1f, 1f);
+		float sinA = Mathf.Sqrt(1f - cosA * cosA);
+		Vector3 bendDir = pole - a;
+		bendDir -= Vector3.Dot(bendDir, dir) * dir;
+		if (bendDir.sqrMagnitude < 1e-8f)
+		{
+			bendDir = Vector3.Cross(dir, Vector3.right);
+		}
+		bendDir.Normalize();
+		Vector3 joint = a + dir * (l1 * cosA) + bendDir * (l1 * sinA);
+		Vector3 dirJ = (joint - a).normalized;
+		Vector3 n = Vector3.Cross(dir, bendDir).normalized;
+		// the animation's bend (round z): the side the elbow bends to
+		Quaternion lq = lower.localRotation;
+		float animBend = Wrap(2f * Mathf.Atan2(lq.z, lq.w) * Mathf.Rad2Deg);
+		// the upper arm's frame: its child's direction and its z, in its own space and in the world
+		Vector3 cl = lower.localPosition.normalized;
+		Vector3 zl = (Vector3.forward - Vector3.Dot(Vector3.forward, cl) * cl).normalized;
+		Vector3 yl = Vector3.Cross(zl, cl);
+		Quaternion localFrame = Quaternion.LookRotation(zl, yl);
+		Quaternion best = upper.rotation;
+		float bestBend = 0f;
+		bool found = false;
+		// The upper arm's z goes one of two ways; the one that bends the elbow forward (positive) is right. That side
+		// is the rig's and never changes - but with the arm (nearly) straight both bend ~0 and the pick flipped from
+		// frame to frame, turning the whole arm round its length. So the side, once a clear bend (>10 deg) showed it,
+		// is kept; the other only for a clearly backward bend.
+		float first = zSign != 0 ? zSign : 1f;
+		foreach (float sign in new[] { first, -first })
+		{
+			Vector3 zw = sign * n;
+			zw = (zw - Vector3.Dot(zw, dirJ) * dirJ).normalized;
+			Quaternion u = Quaternion.LookRotation(zw, Vector3.Cross(zw, dirJ)) * Quaternion.Inverse(localFrame);
+			// the bend round z that points the forearm at p
+			Vector3 dl = Quaternion.Inverse(u) * (p - joint);
+			float bend = Wrap((Mathf.Atan2(dl.y, dl.x) - Mathf.Atan2(endLocal.y, endLocal.x)) * Mathf.Rad2Deg);
+			// the elbow bends one way only (positive round z: 99% of the clips' samples above +5 deg)
+			if (zSign != 0 && !found && bend >= -10f)
+			{
+				best = u;
+				bestBend = bend;
+				found = true;
+				break;
+			}
+			if (!found || bend >= 0f)
+			{
+				best = u;
+				bestBend = bend;
+				found = true;
+				if (bend >= 0f)
+				{
+					break;
+				}
+			}
+		}
+		if (bestBend > 10f)
+		{
+			zSign = Vector3.Dot(best * Vector3.forward, n) > 0f ? 1 : -1;
+		}
+		upper.rotation = best;
+		lower.localRotation = Quaternion.AngleAxis(bestBend, Vector3.forward);
+		bendOut = bestBend;
+		animOut = animBend;
+		return bendDir;
+	}
+
+	private static float Wrap(float a)
+	{
+		a %= 360f;
+		return a > 180f ? a - 360f : (a < -180f ? a + 360f : a);
+	}
+
+	// Two-bone IK: upper and lower turn so the end (endLocal in lower's space: where the game's animation has it)
+	// reaches p, the middle joint toward pole. Both bones may stretch up to maxStretch when p is out of reach. The
+	// caller puts the end bone itself on p.
+	private static void TwoBone(Transform upper, Transform lower, Vector3 endLocal, Vector3 p, Vector3 pole, float maxStretch)
+	{
+		Vector3 a = upper.position;
+		float l1 = (lower.position - a).magnitude;
+		float l2 = lower.TransformVector(endLocal).magnitude;
+		if (l1 < 1e-4f || l2 < 1e-4f)
+		{
+			return;
+		}
+		Vector3 toP = p - a;
+		float dist = toP.magnitude;
+		if (dist < 1e-4f)
+		{
+			return;
+		}
+		// out of reach: stretch both bones by the same share (the joints' local offsets)
+		float s = Mathf.Clamp(dist / (l1 + l2), 1f, maxStretch);
+		if (s > 1.0005f)
+		{
+			lower.localPosition *= s;
+			l1 *= s;
+			l2 *= s;
+		}
+		float d = Mathf.Clamp(dist, Mathf.Abs(l1 - l2) + 1e-4f, l1 + l2 - 1e-4f);
+		Vector3 dir = toP / dist;
+		float cosA = Mathf.Clamp((l1 * l1 + d * d - l2 * l2) / (2f * l1 * d), -1f, 1f);
+		float sinA = Mathf.Sqrt(1f - cosA * cosA);
+		Vector3 bendDir = pole - a;
+		bendDir -= Vector3.Dot(bendDir, dir) * dir;
+		if (bendDir.sqrMagnitude < 1e-8f)
+		{
+			bendDir = Vector3.Cross(dir, Vector3.right);
+		}
+		bendDir.Normalize();
+		Vector3 joint = a + dir * (l1 * cosA) + bendDir * (l1 * sinA);
+		upper.rotation = Quaternion.FromToRotation(lower.position - a, joint - a) * upper.rotation;
+		lower.rotation = Quaternion.FromToRotation(lower.TransformVector(endLocal), p - lower.position) * lower.rotation;
+	}
+
+	private static void Log(string msg)
+	{
+		if (logs++ < 10)
+		{
+			Plugin.L.LogWarning("Full body: " + msg);
+		}
+	}
+}

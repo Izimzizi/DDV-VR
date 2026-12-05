@@ -168,6 +168,19 @@ internal class VRRig
 
 	public void EndOfFrame() => FrameSubmit.EndOfFrame(this);
 
+	/// <summary>The character was moved by worldDelta to follow you (RoomScale): the recentred spot of your room moves
+	/// with it, so your view stays where it is and only the character comes under you.</summary>
+	public void ShiftCentre(Vector3 worldDelta)
+	{
+		if (Holder == null)
+		{
+			return;
+		}
+		Vector3 d = Holder.InverseTransformVector(worldDelta);
+		centre.x += d.x;
+		centre.z += d.z;
+	}
+
 	/// <summary>Recentre the view on where you face now. full: also takes your floor / seated height again and puts
 	/// the diorama back on the character at its starting size (what the player asks for).</summary>
 	public void RequestRecenter(bool full = false)
@@ -269,6 +282,7 @@ internal class VRRig
 			PerfDiag.Named("pose: UpdatePoses (incl. xrWaitFrame)", t);
 			Game.ReadAim(this);
 			HeadAudio.Follow(this);
+			FullBody.CopyPose();
 			RaisePoseUpdated();
 		}
 		catch (System.Exception ex)
@@ -329,6 +343,33 @@ internal class VRRig
 		LeftHand.SetLocalPositionAndRotation(OpenXRPosition(pos), OpenXRRotation(rot));
 		XR.GetHandPose(1, pos, rot, when);
 		RightHand.SetLocalPositionAndRotation(OpenXRPosition(pos), OpenXRRotation(rot));
+		for (int h = 0; h < 2; h++)
+		{
+			if (XR.GetAimInGrip(h, pos, rot))
+			{
+				gripToAim[h] = OpenXRRotation(rot);
+				hasAim[h] = true;
+				if (!aimLogged[h])
+				{
+					aimLogged[h] = true;
+					Vector3 e = gripToAim[h].eulerAngles;
+					Plugin.L.LogInfo("Controllers: the runtime's aim pose on the " + (h == 0 ? "left" : "right") + " grip pose: turned (" + e.x.ToString("0.0") + ", " + e.y.ToString("0.0")
+						+ ", " + e.z.ToString("0.0") + ") deg, offset " + OpenXRPosition(pos).ToString("F3") + " m");
+				}
+			}
+		}
+	}
+
+	private readonly Quaternion[] gripToAim = new Quaternion[2] { Quaternion.identity, Quaternion.identity };
+	private readonly bool[] hasAim = new bool[2];
+	private readonly bool[] aimLogged = new bool[2];
+
+	/// <summary>How the runtime's aim pose (its pointing ray: forward along the controller, up on its top) is turned
+	/// on the grip pose of a controller; false until the runtime has given one.</summary>
+	public bool GripToAim(bool left, out Quaternion q)
+	{
+		q = gripToAim[left ? 0 : 1];
+		return hasAim[left ? 0 : 1];
 	}
 
 	// OpenXR is right-handed (-z forward), Unity left-handed (+z forward): flip z.
