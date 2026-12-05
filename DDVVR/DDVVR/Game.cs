@@ -256,10 +256,10 @@ internal static class Game
 		{
 			return ViewKind.BuildDiorama;
 		}
-		// Menus the game shows without its world camera, or with a UI camera, keep the view; when it keeps its
-		// camera on and takes the controls with no menu (wardrobe) it is showing something with it. Conversations
-		// stay in your view too: the speaker is in front of you anyway.
-		bool keep = !MenuContext || (Plugin.MenusInFirstPerson.Value && InWorld && (!cameraOn || menuCam || ScreenPlace.Talking));
+		// Menus and conversations keep your view; only menus that show something with the game's own camera
+		// (wardrobe, photo mode, house expansion...) switch to it.
+		ScreenPlace.ReadTop();
+		bool keep = !MenuContext || (Plugin.MenusInFirstPerson.Value && InWorld && !ScreenPlace.GameCameraMenu);
 		if (PlayerT != null && playerOn && keep)
 		{
 			if (Plugin.ViewMode.Value == "FirstPerson")

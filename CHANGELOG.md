@@ -16,7 +16,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   to press, drag to scroll. A dot shows where your finger is over. Stick and buttons still work. Menus opened at
   something in the world (crafting, cooking, chests, stalls, the mailbox) open towards that thing. `[UI]
   TouchMenus`, `PanelDistance`, `PanelWidth`, `PanelHeight`, `FingerTip`.
-- **Conversations in VR**: they stay in first person (or the diorama) instead of switching to the game's camera;
+- **Conversations in VR**: they stay in first person (or the diorama) instead of switching to the game's camera
+  (your view turns to face the speaker when they are off to the side); every other menu stays in your view too,
+  except those that show something with the game's camera (wardrobe, photo mode, house expansion, mounts);
   what the villager says floats in a bubble over their head, and your answers are on the panel in front of you
   (a long quest answer makes the panel bigger instead of being cut off). `[UI] BubbleHeight`, `BubbleScale`.
 - `[Audio] HearFromHead` (on by default; VR settings menu: Hear from your head): the game's sound is heard from

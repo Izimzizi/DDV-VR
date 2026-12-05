@@ -101,12 +101,10 @@ internal static class ScreenPlace
 		return top != null && top.isActiveAndEnabled ? top : null;
 	}
 
-	private static Spot Pick()
+	/// <summary>Read which game menu is on top (Game.Tick calls it before picking the view, so a menu that keeps
+	/// the view never shows a frame of the game's camera).</summary>
+	public static void ReadTop()
 	{
-		if (MenuTheater.Active)
-		{
-			return Spot.Theater;
-		}
 		Menu top = null;
 		try
 		{
@@ -116,17 +114,42 @@ internal static class ScreenPlace
 		{
 		}
 		IntPtr p = top != null ? top.Pointer : IntPtr.Zero;
-		if (p != topMenu)
+		if (p == topMenu)
 		{
-			topMenu = p;
-			topRef = top;
-			topName = top != null ? top.GetIl2CppType().Name : "";
-			placed = false;
-			if (top != null)
-			{
-				Plugin.Verbose("VR screen: menu " + topName);
-			}
+			return;
 		}
+		topMenu = p;
+		topRef = top;
+		topName = top != null ? top.GetIl2CppType().Name : "";
+		placed = false;
+		turnedToSpeaker = false;
+		if (top != null)
+		{
+			Plugin.L.LogInfo("VR screen: menu " + topName);
+		}
+	}
+
+	// menus that show something with the game's own camera (your character, your house, a mount): the view
+	// changes to the game's camera for them; every other menu stays in your view
+	private static readonly HashSet<string> GameCameraMenus = new HashSet<string>
+	{
+		"WardrobeMenu", "PhotoMenu", "HouseExpansionMenu", "MountsMenu", "CreateMountPresetMenu", "CompanionPlaygroundMenu",
+		"ImportAvatarCodeMenu"
+	};
+
+	/// <summary>The menu on top shows something with the game's camera.</summary>
+	public static bool GameCameraMenu => GameCameraMenus.Contains(topName);
+
+	private static bool turnedToSpeaker;
+
+	private static Spot Pick()
+	{
+		if (MenuTheater.Active)
+		{
+			return Spot.Theater;
+		}
+		ReadTop();
+		Menu top = topRef;
 		if (SettingsMenu.Open)
 		{
 			return Spot.Panel;
@@ -319,6 +342,16 @@ internal static class ScreenPlace
 			return;
 		}
 		Vector3? speaker = Speaker(dm);
+		if (!turnedToSpeaker && speaker != null)
+		{
+			turnedToSpeaker = true;
+			if (TurnTo(rig, speaker.Value))
+			{
+				// placed from the new direction next frame
+				placed = false;
+				return;
+			}
+		}
 		if (!placed)
 		{
 			Vector3 dir = Towards(holder, head, fwd, speaker);
@@ -358,6 +391,31 @@ internal static class ScreenPlace
 			bubbleOn = true;
 			PlaceBubble(rig, speaker, speech);
 		}
+	}
+
+	// First person: a conversation starts with the speaker well off to the side: turn the view to face them.
+	private static bool TurnTo(VRRig rig, Vector3 world)
+	{
+		if (!Game.FirstPerson)
+		{
+			return false;
+		}
+		Vector3 to = world - rig.Head.position;
+		Vector3 f = rig.Head.forward;
+		to.y = f.y = 0f;
+		if (to.sqrMagnitude < 1e-4f || f.sqrMagnitude < 1e-6f)
+		{
+			return false;
+		}
+		float a = Vector3.SignedAngle(f, to, Vector3.up);
+		if (Mathf.Abs(a) < 30f)
+		{
+			return false;
+		}
+		rig.RootYaw += a;
+		TurnVignette.Snap();
+		Plugin.L.LogInfo("Conversation: view turned " + a.ToString("F0") + " deg to face the speaker");
+		return true;
 	}
 
 	// The bubble: over the speaker (or further out in front of the panel when unknown), facing you.

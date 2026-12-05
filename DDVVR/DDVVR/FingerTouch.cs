@@ -1,6 +1,8 @@
 using System;
 using UnityEngine;
+using Mdl.Ui;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 namespace DDVVR;
 
@@ -31,8 +33,8 @@ internal static class FingerTouch
 
 	// how near the screen the dot shows, where a press starts and ends (real metres in front of the surface)
 	private const float Near = 0.12f;
-	private const float PressDepth = 0.01f;
-	private const float LetGoAt = 0.025f;
+	private const float PressDepth = 0.008f;
+	private const float LetGoAt = 0.013f;
 	// a finger pushing in at an angle slides along the surface: only this much sliding (real metres) is a drag
 	private const float DragAfter = 0.03f;
 
@@ -210,6 +212,16 @@ internal static class FingerTouch
 		d.clickCount = 1;
 		GameObject pressed = null;
 		GameObject drag = null;
+		GameObject hitGo = target;
+		if (target == null || ExecuteEvents.GetEventHandler<IPointerClickHandler>(target) == null)
+		{
+			// some of the game's bars (menu tabs) take no raycasts while it is in gamepad mode: find the button
+			GameObject b = ButtonAt(d.position);
+			if (b != null)
+			{
+				target = b;
+			}
+		}
 		if (target != null)
 		{
 			pressed = ExecuteEvents.ExecuteHierarchy(target, d, ExecuteEvents.pointerDownHandler) ?? ExecuteEvents.GetEventHandler<IPointerClickHandler>(target);
@@ -222,10 +234,85 @@ internal static class FingerTouch
 		d.pointerPress = pressed;
 		d.rawPointerPress = target;
 		d.pointerDrag = drag;
-		Plugin.Verbose("Finger press on " + (target != null ? Util.Path(target.transform) : "nothing") + " -> " + (pressed != null ? pressed.name : "no button"));
+		if (pressLogs++ < 60)
+		{
+			Plugin.L.LogInfo("Finger press at " + d.position.ToString("F0") + ": hit " + (hitGo != null ? Util.Path(hitGo.transform) : "nothing") + (Same(hitGo, target) ? "" : ", button found under it: " + Util.Path(target.transform)) + " -> " + (pressed != null ? pressed.name : "no button"));
+		}
 		if (Plugin.Haptics.Value)
 		{
 			Controls.Haptic(f.Hand, 0.35f, 0.02f);
+		}
+	}
+
+	private static int pressLogs;
+
+	// The game's visible button under a screen point (the topmost canvas, the deepest in it), found without the
+	// raycasters. Only on a press, so the search over all buttons is fine.
+	private static GameObject ButtonAt(Vector2 px)
+	{
+		GameObject best = null;
+		int bestOrder = int.MinValue, bestDepth = -1;
+		try
+		{
+			foreach (BaseButton b in UnityEngine.Object.FindObjectsByType<BaseButton>(FindObjectsSortMode.None))
+			{
+				Consider(b, px, ref best, ref bestOrder, ref bestDepth);
+			}
+			foreach (Selectable b in UnityEngine.Object.FindObjectsByType<Selectable>(FindObjectsSortMode.None))
+			{
+				if (b != null && b.isActiveAndEnabled && b.interactable)
+				{
+					Consider(b, px, ref best, ref bestOrder, ref bestDepth);
+				}
+			}
+		}
+		catch (Exception ex)
+		{
+			Plugin.Verbose("Finger touch button search: " + ex.Message);
+		}
+		return best;
+	}
+
+	private static void Consider(Component b, Vector2 px, ref GameObject best, ref int bestOrder, ref int bestDepth)
+	{
+		if (b == null || !b.gameObject.activeInHierarchy)
+		{
+			return;
+		}
+		RectTransform rt = b.GetComponent<RectTransform>();
+		Canvas c = b.GetComponentInParent<Canvas>();
+		if (rt == null || c == null)
+		{
+			return;
+		}
+		Canvas root = c.rootCanvas;
+		Camera cam = root.worldCamera;
+		if (cam == null || (cam.Pointer != VrScreen.Cam.Pointer && !VrScreen.IsMenuCam(cam)))
+		{
+			return;
+		}
+		if (!RectTransformUtility.RectangleContainsScreenPoint(rt, px, cam))
+		{
+			return;
+		}
+		foreach (CanvasGroup g in b.GetComponentsInParent<CanvasGroup>())
+		{
+			if (g != null && g.alpha < 0.05f)
+			{
+				return;
+			}
+		}
+		int order = root.sortingOrder;
+		int depth = 0;
+		for (Transform t = b.transform; t != null; t = t.parent)
+		{
+			depth++;
+		}
+		if (order > bestOrder || (order == bestOrder && depth > bestDepth))
+		{
+			best = b.gameObject;
+			bestOrder = order;
+			bestDepth = depth;
 		}
 	}
 
