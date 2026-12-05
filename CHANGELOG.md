@@ -11,6 +11,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Added
 
+- `[Audio] HearFromHead` (on by default; VR settings menu: Hear from your head): the game's sound is heard from
+  your head, so it comes from around you as you turn (diorama and build mode: as if you stood at the table's
+  middle). Before, it came from the game's camera whichever way you looked.
 - Anti-aliasing in the headset: `[Camera] AntiAliasing` (also in the VR settings menu under Picture). MSAA2 /
   MSAA4 / MSAA8 draw the eyes with hardware multisampling (steady edges; MSAA4 by default), FXAA / SMAA use an
   edge-smoothing pass (needs post-processing), TAA is URP's temporal anti-aliasing (also smooths the game's
@@ -119,6 +122,12 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Changed
 
+- Build mode shows the house / valley on the diorama table, centred where the game's build camera looks and
+  turned with it (the right stick still turns and zooms the game's camera). Both grips zoom, one grip drags; its
+  size is kept apart from the valley's. This replaces the life-size view from the game's camera.
+- The rig, eye cameras, frame submit, game state and camera anchor are rewritten (no King-EJ code left in
+  them); the game's player, camera, menu cameras and cutscenes are now followed through the game's own events
+  instead of being looked up every second.
 - **Menus stay in first person:** with the first person view, the map, quest log, settings and other menus open
   on the screen in front of you instead of switching to the game's camera. Build mode, the wardrobe and
   conversations, where the game moves its camera to show something, still use it. `[UI] MenusInFirstPerson` (on
@@ -140,6 +149,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Removed
 
+- `[View] BuildModeTilt` (build mode is on the diorama table now) and `[Camera] MoveAudioListenerToHead` (it moved
+  a Unity audio listener the game doesn't use; replaced by `[Audio] HearFromHead`).
 - The Normal view and its `[View] NormalViewZoom`, `NormalViewHeightOffset`, `NormalViewPitch` (the diorama view
   replaces it; a `ViewMode` of `Normal` becomes `Diorama`).
 - The first-person eye settings `[View] EyeFromHeadBone`, `EyeHeight`, `[Camera] FirstPersonEyeOffset` and

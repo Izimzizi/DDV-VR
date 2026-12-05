@@ -503,7 +503,7 @@ internal static class UIPanel
 		}
 		try
 		{
-			if ((c.clearFlags == CameraClearFlags.Depth || c.clearFlags == CameraClearFlags.Nothing) && c.targetTexture == null && c.cameraType == CameraType.Game && !c.name.StartsWith("VR_") && !Game.IsFlatCamera(c) && (Game.MainCam == null || (c.Pointer != Game.MainCam.Pointer && !c.transform.IsChildOf(Game.MainCam.transform))))
+			if ((c.clearFlags == CameraClearFlags.Depth || c.clearFlags == CameraClearFlags.Nothing) && c.targetTexture == null && c.cameraType == CameraType.Game && !c.name.StartsWith("VR_") && !FlatCamera.IsFlat(c) && (Game.MainCam == null || (c.Pointer != Game.MainCam.Pointer && !c.transform.IsChildOf(Game.MainCam.transform))))
 			{
 				screenCams[c.Pointer] = c;
 				overlayCams.Add(c.Pointer);
@@ -743,9 +743,9 @@ internal static class UIPanel
 				bool flag = false;
 				try
 				{
-					Camera baseCam = Game.BaseCam;
+					Camera baseCam = Game.MainCam;
 					Transform transform = ((Game.Ply != null) ? Game.Ply.transform : null);
-					Transform body = Game.Body;
+					Transform body = Game.PlayerT;
 					flag = ((baseCam != null && item.transform.IsChildOf(baseCam.transform)) || (body != null && item.transform.IsChildOf(body)) || (transform != null && item.transform.IsChildOf(transform))) && item.gameObject.layer == 5;
 					if (!flag)
 					{
