@@ -166,7 +166,53 @@ internal static class GameControls
 		if (!built || builtForFrame != Controls.Frame)
 		{
 			Build(Controls.Frame);
+			VrGlyphs.RefreshAll();
 		}
+	}
+
+	/// <summary>The VR control that triggers a game action now: one in a context the game has on, else any;
+	/// a real button before a physical tool use or a finger press. None if the action has no VR control.</summary>
+	public static Layouts.El ControlFor(int actionId)
+	{
+		if (!Ready)
+		{
+			return Layouts.El.None;
+		}
+		string name = null;
+		foreach (var kv in actionIds)
+		{
+			if (kv.Value == actionId)
+			{
+				name = kv.Key;
+				break;
+			}
+		}
+		if (name == null)
+		{
+			return Layouts.El.None;
+		}
+		bool frame = builtForFrame;
+		Layouts.El best = Layouts.El.None;
+		int bestScore = -1;
+		foreach (Layouts.Entry e in Layouts.All)
+		{
+			if (e.Action != name)
+			{
+				continue;
+			}
+			Layouts.El el = frame ? e.Frame : e.Touch;
+			if (el == Layouts.El.None)
+			{
+				continue;
+			}
+			int score = (ContextOn(e.Context) == true ? 2 : 0) + (el is Layouts.El.ToolUse or Layouts.El.PointerUse ? 0 : 1);
+			if (score > bestScore)
+			{
+				best = el;
+				bestScore = score;
+			}
+		}
+		return best;
 	}
 
 	private static bool Create()

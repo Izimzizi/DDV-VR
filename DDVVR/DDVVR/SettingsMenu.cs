@@ -221,9 +221,10 @@ internal static class SettingsMenu
 		Num("  big screen distance (m)", Plugin.TheaterScreenDistance, 0.25f, 1f, 10f);
 		Num("  big screen width (m)", Plugin.TheaterScreenWidth, 0.25f, 1f, 12f);
 		Head("Prompts");
-		Bool("Prompts float in the world", Plugin.WorldPrompts, "Interact buttons, progress circles, speech bubbles hang at what they belong to.");
-		Num("Prompt size", Plugin.WorldPromptSize, 0.0001f, 0.0001f, 0.005f, "0.####");
-		Bool("Xbox button pictures", Plugin.XboxButtonIcons);
+		Bool("Prompts float in the world", Plugin.WorldPrompts, "Interact buttons, progress circles, speech hang over what they belong to, when it is near you or you look at it.");
+		Num("  prompt size", Plugin.WorldPromptSize, 0.0001f, 0.0001f, 0.005f, "0.####");
+		Num("  show within (game units)", Plugin.PromptNear, 0.5f, 0f, 30f, "0.0");
+		Bool("VR button pictures", Plugin.VRButtonPictures, "Button prompts show your VR controller's buttons. Off: Xbox pictures.");
 
 		Page(SecPicture);
 		Bool("Post processing", Plugin.PostProcessing, "The game's colour grading, bloom...");

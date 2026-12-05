@@ -22,6 +22,16 @@ becomes that version's section, and the release notes on GitHub are taken from i
   except those that show something with the game's camera (wardrobe, photo mode, house expansion, mounts);
   what the villager says floats in a bubble over their head, and your answers are on the panel in front of you
   (a long quest answer makes the panel bigger instead of being cut off). `[UI] BubbleHeight`, `BubbleScale`.
+- **VR button pictures**: the game's button prompts (by "Talk", "Use tool", menu tabs...) show the button on your
+  VR controller that does that action now (Steam Frame layout or Quest / Index layout), drawn by the mod: a letter
+  on a disc, a stick with its arrows, a d-pad arrow, LT / RT / LB / RB, Menu's bars; on Quest / Index a held Y / X
+  (Menu / View) has a ring. `[UI] VRButtonPictures` (off: the game's Xbox pictures).
+- **Prompts where they belong**: the game's floating prompts (interact button, progress circle, quest marks) hang
+  over what they belong to only when it is near your character or you look right at it, and fade in and out;
+  item pickers stay on the screen, which comes within reach so they can be pressed. `[UI] PromptNear`,
+  `PromptLookAngle`.
+- In first person your character's body, clothes and hair are drawn as shadow only: you don't see them, but the
+  shadow on the ground stays. Hands, held items and tools stay visible.
 - `[Audio] HearFromHead` (on by default; VR settings menu: Hear from your head): the game's sound is heard from
   your head, so it comes from around you as you turn (diorama and build mode: as if you stood at the table's
   middle). Before, it came from the game's camera whichever way you looked.
@@ -163,6 +173,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - The pointer (right grip + A, `[Controls] PointerInteract`) and the VR screen's follow modes (`[UI] FollowMode`,
   `HandWidth`, `HandOffset`, `ResolutionX`, `ResolutionY`, `MatchGameResolution`, `UIPlainRender`): menus are
   pressed with a finger now; the screen always matches the game window and never takes the game's picture effects.
+- `[UI] XboxButtonIcons` (replaced by `VRButtonPictures`), `PickerDistance`, `PickerHeight`, `PickerSize` and
+  `WorldPromptItemHeight` (pickers are on the reachable screen; prompts sit on top of what they belong to).
 - `[View] BuildModeTilt` (build mode is on the diorama table now) and `[Camera] MoveAudioListenerToHead` (it moved
   a Unity audio listener the game doesn't use; replaced by `[Audio] HearFromHead`).
 - The Normal view and its `[View] NormalViewZoom`, `NormalViewHeightOffset`, `NormalViewPitch` (the diorama view

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace DDVVR;
 
 // First person with the character's own hands on the controllers (always on).
-// The body is hidden in first person (Body3P). The game's combined body mesh is locked (no skin weights to
+// The body is hidden in first person (FirstPersonBody). The game's combined body mesh is locked (no skin weights to
 // read), so they are measured: a snapshot of the body is baked, then each hand / finger / forearm bone in turn
 // is moved 1 m (its children kept in place) and baked again - how far a vertex moved is its weight on that
 // bone. Vertices on a hand, plus a short piece of the forearm, become two hand meshes, skinned here on the

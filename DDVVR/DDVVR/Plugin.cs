@@ -181,7 +181,7 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> WorldPrompts;
 
-	internal static ConfigEntry<bool> XboxButtonIcons;
+	internal static ConfigEntry<bool> VRButtonPictures;
 
 	internal static ConfigEntry<bool> AimWithHand;
 
@@ -266,14 +266,6 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<float> HandHudRightScale;
 
-	internal static ConfigEntry<float> PickerDistance;
-
-	internal static ConfigEntry<float> PickerHeight;
-
-	internal static ConfigEntry<float> PickerSize;
-
-	internal static ConfigEntry<float> WorldPromptItemHeight;
-
 	internal static ConfigEntry<float> RewardHeight;
 
 	internal static ConfigEntry<float> RewardScale;
@@ -293,6 +285,10 @@ public class Plugin : BasePlugin
 	internal static ConfigEntry<float> WorldPromptSize;
 
 	internal static ConfigEntry<float> WorldPromptHeight;
+
+	internal static ConfigEntry<float> PromptNear;
+
+	internal static ConfigEntry<float> PromptLookAngle;
 
 
 
@@ -321,6 +317,7 @@ public class Plugin : BasePlugin
 		}
 		Harmony = new Harmony("ddv.vr");
 		GameControls.Install(Harmony);
+		VrGlyphs.Install(Harmony);
 		HapticCues.Install(Harmony);
 		global::DDVVR.ToolDiag.Install(Harmony);
 		global::DDVVR.ToolSwing.Install(Harmony);
@@ -452,15 +449,13 @@ public class Plugin : BasePlugin
 		HandHudRightScale = Config.Bind("UI", "HandHudRightScale", 1f, "Size of the right-hand icons (x the left-hand HUD size).");
 		HandHudScale = Config.Bind("UI", "HandHudScale", 0.0003f, "Size of the hand HUD (metres per HUD pixel).");
 		HandHudLeftOffset = Config.Bind("UI", "HandHudLeftOffset", "0,0.07,0", "Where the left-hand HUD sits from the left controller (metres: x right, y up, z forward).");
-		WorldPrompts = Config.Bind("UI", "WorldPrompts", defaultValue: true, "The game's floating prompts (interact button, progress circle, locked, speech bubbles) hang in the world at what they belong to, instead of on the flat screen.");
+		WorldPrompts = Config.Bind("UI", "WorldPrompts", defaultValue: true, "The game's floating prompts (interact button, progress circle, locked, speech) hang in the world over what they belong to, shown when it is near you or you look at it.");
 		ScreenOnlyPrompts = Config.Bind("UI", "ScreenOnlyPrompts", "ItemSelector,GardeningTaskInfo,ItemAmount,HudLimit,AddressablesHud,FishingReel,StallShelf,HourglassMaterialization", "Game pop-ups (by type name, comma separated) that stay on the VR screen instead of floating in the world: item pickers (seeds...), item gained / given pop-ups.");
-		PickerDistance = Config.Bind("UI", "PickerDistance", 0.7f, "Seed / item picker screen: distance in front of you (metres).");
-		PickerHeight = Config.Bind("UI", "PickerHeight", -0.25f, "Seed / item picker screen: height from your eyes (metres).");
-		PickerSize = Config.Bind("UI", "PickerWidth", 1f, "Seed / item picker screen: width (metres).");
-		WorldPromptItemHeight = Config.Bind("UI", "WorldPromptItemHeight", 0.6f, "Prompts over objects (not people) float this much higher (metres).");
-		WorldPromptSize = Config.Bind("UI", "WorldPromptSize", 0.0008f, "Size of those prompts (grows with distance, so they always look the same size).");
-		WorldPromptHeight = Config.Bind("UI", "WorldPromptHeight", 0.3f, "Raise the prompts above the top of their target (metres).");
-		XboxButtonIcons = Config.Bind("UI", "XboxButtonIcons", defaultValue: true, "The game's button prompts show Xbox pictures (with no real gamepad plugged in it shows keyboard keys).");
+		WorldPromptSize = Config.Bind("UI", "WorldPromptSize", 0.0006f, "Size of the prompts in the world (they grow with distance, so they always look the same size).");
+		WorldPromptHeight = Config.Bind("UI", "WorldPromptHeight", 0.3f, "Prompts float this far above the top of what they belong to (game units).");
+		PromptNear = Config.Bind("UI", "PromptNear", 4f, "Prompts show for things this near your character (game units)...");
+		PromptLookAngle = Config.Bind("UI", "PromptLookAngle", 10f, "...or when you look this close to them (degrees).");
+		VRButtonPictures = Config.Bind("UI", "VRButtonPictures", defaultValue: true, "The game's button prompts show the VR controller's own buttons (Steam Frame, or Quest / Index), the ones that do that action now. Off: the game's Xbox pictures.");
 		UIDistance = Config.Bind("UI", "Distance", 1.6f, "HUD screen (no menu open) distance (metres).");
 		UIWidth = Config.Bind("UI", "Width", 1.6f, "HUD screen width (metres).");
 		UIHeightOffset = Config.Bind("UI", "HeightOffset", -0.1f, "HUD screen height from your eyes (metres).");

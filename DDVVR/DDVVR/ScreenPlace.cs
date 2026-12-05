@@ -166,7 +166,8 @@ internal static class ScreenPlace
 		}
 		if (top == null)
 		{
-			return Game.MenuContext && !Game.InWorld ? Spot.Panel : Spot.Hud;
+			// an item picker (seeds...) of the game is up: within reach, so it can be pressed
+			return (Game.MenuContext && !Game.InWorld) || WorldPrompts.PickerUp ? Spot.Panel : Spot.Hud;
 		}
 		if (topName == "DialogueMenu")
 		{
