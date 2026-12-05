@@ -11,6 +11,12 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Added
 
+- **Menus at arm's length, pressed with a finger**: a game menu (inventory, map, quest log...) opens on a panel
+  within reach in front of you, a little low and tilted towards your eyes; push a fingertip (either hand) into it
+  to press, drag to scroll. A dot shows where your finger is over. Stick and buttons still work. Menus opened at
+  something in the world (crafting, cooking, chests, stalls, the mailbox) open towards that thing; in a
+  conversation only the text box shows, below the speaker's face. `[UI] TouchMenus`, `PanelDistance`,
+  `PanelWidth`, `PanelHeight`, `DialoguePart`, `FingerTip`.
 - `[Audio] HearFromHead` (on by default; VR settings menu: Hear from your head): the game's sound is heard from
   your head, so it comes from around you as you turn (diorama and build mode: as if you stood at the table's
   middle). Before, it came from the game's camera whichever way you looked.
@@ -149,6 +155,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Removed
 
+- The pointer (right grip + A, `[Controls] PointerInteract`) and the VR screen's follow modes (`[UI] FollowMode`,
+  `HandWidth`, `HandOffset`, `ResolutionX`, `ResolutionY`, `MatchGameResolution`, `UIPlainRender`): menus are
+  pressed with a finger now; the screen always matches the game window and never takes the game's picture effects.
 - `[View] BuildModeTilt` (build mode is on the diorama table now) and `[Camera] MoveAudioListenerToHead` (it moved
   a Unity audio listener the game doesn't use; replaced by `[Audio] HearFromHead`).
 - The Normal view and its `[View] NormalViewZoom`, `NormalViewHeightOffset`, `NormalViewPitch` (the diorama view

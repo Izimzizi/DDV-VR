@@ -192,10 +192,6 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<string> WeaponRotationOffset;
 
-	internal static ConfigEntry<string> UIFollowMode;
-
-	internal static ConfigEntry<string> UIHandOffset;
-
 	internal static ConfigEntry<float> UIDistance;
 
 	internal static ConfigEntry<float> UIWidth;
@@ -204,13 +200,17 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<float> UIFollowAngle;
 
-	internal static ConfigEntry<float> UIHandWidth;
+	internal static ConfigEntry<float> PanelDistance;
 
-	internal static ConfigEntry<int> UIResolutionX;
+	internal static ConfigEntry<float> PanelHeight;
 
-	internal static ConfigEntry<int> UIResolutionY;
+	internal static ConfigEntry<float> PanelWidth;
 
-	internal static ConfigEntry<bool> UIMatchGameResolution;
+	internal static ConfigEntry<float> DialoguePart;
+
+	internal static ConfigEntry<bool> TouchMenus;
+
+	internal static ConfigEntry<string> FingerTip;
 
 	internal static ConfigEntry<bool> MenuTheater;
 
@@ -226,11 +226,7 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> ItemAnimDetach;
 
-	internal static ConfigEntry<bool> PointerInteract;
-
 	internal static ConfigEntry<bool> RewardsInHand;
-
-	internal static ConfigEntry<bool> UIPlainRender;
 
 	internal static ConfigEntry<bool> NoDepthOfField;
 
@@ -428,7 +424,6 @@ public class Plugin : BasePlugin
 		AimRotationOffset = Config.Bind("Aiming", "AimRotationOffset", "70,0,0", "Euler offset from the raw controller pose to the pointing direction (x = tilt up/down).");
 		WeaponPositionOffset = Config.Bind("Hands", "HeldItemPosition", "0,-0.1,0.02", "Where the character's hand sits on your controller (metres: x right, y up, z forward).");
 		WeaponRotationOffset = Config.Bind("Hands", "HeldItemRotation", "-15,150,-15", "How the character's hand is turned on your controller (degrees x,y,z). Change in the VR settings menu.");
-		PointerInteract = Config.Bind("Controls", "PointerInteract", defaultValue: true, "Right grip + A switches the pointer on / off. While on, a beam comes from the right controller and A interacts with what it points at (the character walks there and does it); pointing at the ground walks there.");
 		RewardsInHand = Config.Bind("Hands", "RewardsInHand", defaultValue: true, "First person: what the character holds up to show (a caught fish, rewards, recipe books, food) floats above your free controller (the one not holding a tool, e.g. the fishing rod).");
 		RewardHeight = Config.Bind("Hands", "RewardHeight", 0.15f, "How high above the right controller those float (metres).");
 		RewardFollowHand = Config.Bind("Hands", "RewardFollowHand", defaultValue: true, "The caught fish / reward turns with your right controller (twist your hand to look at it from every side).");
@@ -464,16 +459,16 @@ public class Plugin : BasePlugin
 		WorldPromptSize = Config.Bind("UI", "WorldPromptSize", 0.0008f, "Size of those prompts (grows with distance, so they always look the same size).");
 		WorldPromptHeight = Config.Bind("UI", "WorldPromptHeight", 0.3f, "Raise the prompts above the top of their target (metres).");
 		XboxButtonIcons = Config.Bind("UI", "XboxButtonIcons", defaultValue: true, "The game's button prompts show Xbox pictures (with no real gamepad plugged in it shows keyboard keys).");
-		UIFollowMode = Config.Bind("UI", "FollowMode", "Lazy", new ConfigDescription("Where the HUD / menu screen lives.", new AcceptableValueList<string>("Lazy", "Head", "GunHand", "OffHand")));
-		UIDistance = Config.Bind("UI", "Distance", 1.6f, "Screen distance (metres).");
-		UIWidth = Config.Bind("UI", "Width", 1.6f, "Screen width (metres).");
-		UIHeightOffset = Config.Bind("UI", "HeightOffset", -0.1f, "Screen height relative to your eyes.");
-		UIFollowAngle = Config.Bind("UI", "FollowAngle", 40f, "Lazy mode: re-centre after looking this far away (degrees).");
-		UIHandWidth = Config.Bind("UI", "HandWidth", 0.45f, "Screen width when held on a controller.");
-		UIHandOffset = Config.Bind("UI", "HandOffset", "0,0.15,0.05", "Screen position relative to the controller when held.");
-		UIResolutionX = Config.Bind("UI", "ResolutionX", 1920, "UI render width (restart).");
-		UIResolutionY = Config.Bind("UI", "ResolutionY", 1080, "UI render height (restart). Used only when MatchGameResolution is off.");
-		UIMatchGameResolution = Config.Bind("UI", "MatchGameResolution", defaultValue: true, "Draw the VR screen at the game window's resolution. The game places parts of its menus by the window size, so a different size cuts menus off or moves them off centre. For sharper text, set the game's own resolution higher (e.g. 1920x1080). false = use ResolutionX / ResolutionY.");
+		UIDistance = Config.Bind("UI", "Distance", 1.6f, "HUD screen (no menu open) distance (metres).");
+		UIWidth = Config.Bind("UI", "Width", 1.6f, "HUD screen width (metres).");
+		UIHeightOffset = Config.Bind("UI", "HeightOffset", -0.1f, "HUD screen height from your eyes (metres).");
+		UIFollowAngle = Config.Bind("UI", "FollowAngle", 40f, "The HUD screen (no menu open) turns after you once you look this far away (degrees).");
+		PanelDistance = Config.Bind("UI", "PanelDistance", 0.5f, "Menus open on a panel this far in front of you (metres), within reach of your fingers.");
+		PanelHeight = Config.Bind("UI", "PanelHeight", -0.25f, "Menu panel height from your eyes (metres).");
+		PanelWidth = Config.Bind("UI", "PanelWidth", 0.7f, "Menu panel width (metres).");
+		DialoguePart = Config.Bind("UI", "DialoguePart", 0.4f, "Conversations: how much of the game's screen (from the bottom) the panel below the speaker shows.");
+		TouchMenus = Config.Bind("UI", "TouchMenus", defaultValue: true, "Press the menu panel with a fingertip (either hand). Stick and buttons work as well.");
+		FingerTip = Config.Bind("UI", "FingerTip", "0,-0.01,0.06", "Where your fingertip is from the controller (metres: x right, y up, z forward).");
 		MenuTheater = Config.Bind("UI", "MenuTheater", defaultValue: true, "Title screen, intros and loading before the game world: you stand in a quiet room in front of a big fixed screen.");
 		TheaterScreenDistance = Config.Bind("UI", "TheaterScreenDistance", 3f, "Title screen room: distance to the big screen (metres).");
 		TheaterScreenWidth = Config.Bind("UI", "TheaterScreenWidth", 3.6f, "Title screen room: width of the big screen (metres).");
@@ -481,7 +476,6 @@ public class Plugin : BasePlugin
 		HudOnScreen = Config.Bind("UI", "HudOnScreen", defaultValue: true, "Show the game's HUD and menus on the floating VR screen.");
 		NoDepthOfField = Config.Bind("Camera", "NoDepthOfField", defaultValue: true, "Switch off the game's depth-of-field blur (and motion blur) - blurry backgrounds feel wrong in VR.");
 		NoFog = Config.Bind("Camera", "NoFog", defaultValue: true, "Switch off the scene fog / distance haze.");
-		UIPlainRender = Config.Bind("UI", "UIPlainRender", defaultValue: true, "Skip the game's picture effects (painterly / film look, weather) when drawing the VR screen, so it stays see-through.");
 		StickDeadzone = Config.Bind("Input", "StickDeadzone", 0.15f, "Thumbstick dead zone.");
 	}
 

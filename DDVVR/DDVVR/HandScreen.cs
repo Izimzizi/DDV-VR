@@ -72,7 +72,7 @@ internal class HandScreen
 		catch
 		{
 		}
-		UIPanel.PlainCams.Add(Cam.Pointer);
+		VrScreen.Plain(Cam);
 		GameObject gameObject2 = new GameObject(name + "_Canvas");
 		Object.DontDestroyOnLoad(gameObject2);
 		gameObject2.layer = 5;

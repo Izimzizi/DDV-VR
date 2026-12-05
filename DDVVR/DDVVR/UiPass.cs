@@ -23,7 +23,7 @@ internal static class UiPass
 {
 	private const int UiLayer = 5;
 
-	// The layer of the mod's screen quads (UIPanel, HandScreen): a free (unnamed) one, so the UI cameras can draw
+	// The layer of the mod's screen quads (VrScreen, HandScreen): a free (unnamed) one, so the UI cameras can draw
 	// them without drawing the world. 0 (the default layer, as before) if none is free.
 	public static int Layer
 	{
@@ -147,7 +147,7 @@ internal static class UiPass
 		{
 			if (c != null)
 			{
-				UIPanel.PlainCams.Remove(c.Pointer);
+				VrScreen.Plain(c, false);
 				UnityEngine.Object.Destroy(c.gameObject);
 			}
 		}
@@ -205,7 +205,7 @@ internal static class UiPass
 		d.requiresDepthOption = CameraOverrideOption.Off;
 		d.allowXRRendering = false;
 		// the game's render effects (fog, painterly look...) are skipped for it, as for the VR screen's camera
-		UIPanel.PlainCams.Add(c.Pointer);
+		VrScreen.Plain(c);
 		return c;
 	}
 

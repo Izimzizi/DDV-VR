@@ -156,7 +156,6 @@ internal static class SettingsMenu
 		Choice("Turn vignette", Plugin.TurnVignette, "First person: the edges of the view darken while you turn with the stick.");
 		Choice("Walk direction", Plugin.MovementDirection, "Head = where you look, OffHand = where the left controller points, Aim = where the right controller points.");
 		Head("Buttons");
-		Bool("Pointer", Plugin.PointerInteract, "Right grip + A = pointer on / off. While on, A interacts with what it points at, or walks there.");
 		Bool("Gestures", Plugin.GesturesOn, "Over the shoulder + grip = inventory, wave / clap = emote, look at your left wrist = hand HUD.");
 		Bool("Hand HUD only on a wrist look", Plugin.WristHud);
 
@@ -207,12 +206,16 @@ internal static class SettingsMenu
 		Num("  purple cloud size", Plugin.ToolCloudScale, 0.1f, 0.1f, 3f);
 
 		Page(SecScreen);
-		Choice("Screen position", Plugin.UIFollowMode, "Where the HUD / menu screen lives.");
-		Num("Screen distance (m)", Plugin.UIDistance, 0.1f, 0.5f, 4f);
-		Num("Screen width (m)", Plugin.UIWidth, 0.1f, 0.4f, 4f);
-		Num("Screen height", Plugin.UIHeightOffset, 0.05f, -1f, 1f);
+		Head("Menu panel");
+		Bool("Press menus with a finger", Plugin.TouchMenus, "Push a fingertip into the panel to press; drag to scroll. Stick and buttons work as well.");
+		Num("  panel distance (m)", Plugin.PanelDistance, 0.05f, 0.25f, 1.5f);
+		Num("  panel width (m)", Plugin.PanelWidth, 0.05f, 0.3f, 2f);
+		Num("  panel height", Plugin.PanelHeight, 0.05f, -1f, 0.5f);
+		Head("HUD screen (no menu open)");
+		Num("  distance (m)", Plugin.UIDistance, 0.1f, 0.5f, 4f);
+		Num("  width (m)", Plugin.UIWidth, 0.1f, 0.4f, 4f);
+		Num("  height", Plugin.UIHeightOffset, 0.05f, -1f, 1f);
 		Bool("Menus stay in first person", Plugin.MenusInFirstPerson, "Map, quest log, settings... open in front of you without leaving first person.");
-		Bool("Screen at the game's resolution", Plugin.UIMatchGameResolution, "Keeps the game's menus whole and centred. Set the game's own resolution higher for sharper text.");
 		Head("Title screen");
 		Bool("Title screen room", Plugin.MenuTheater, "Before the game world: a quiet room with a big fixed screen.");
 		Num("  big screen distance (m)", Plugin.TheaterScreenDistance, 0.25f, 1f, 10f);
@@ -841,7 +844,7 @@ internal static class SettingsMenu
 				Build();
 				Open = true;
 				canvasGo.SetActive(value: true);
-				UIPanel.RecenterForMenu();
+				ScreenPlace.Again();
 				Render();
 				Controls.Haptic(Hand.Off, 0.6f, 0.1f);
 				Plugin.L.LogInfo("Settings menu opened");
@@ -901,7 +904,7 @@ internal static class SettingsMenu
 
 	private static void CreateCanvas()
 	{
-		if (UIPanel.UICamera == null)
+		if (VrScreen.Cam == null)
 		{
 			return;
 		}
@@ -910,7 +913,7 @@ internal static class SettingsMenu
 		canvasGo.layer = 5;
 		Canvas canvas = canvasGo.AddComponent<Canvas>();
 		canvas.renderMode = RenderMode.ScreenSpaceCamera;
-		canvas.worldCamera = UIPanel.UICamera;
+		canvas.worldCamera = VrScreen.Cam;
 		canvas.planeDistance = 0.5f;
 		canvas.sortingOrder = 32000;
 		Font font = UIFont();

@@ -106,7 +106,7 @@ internal class VRRig
 		HeadAudio.Create();
 		try
 		{
-			UIPanel.Create();
+			VrScreen.Create();
 		}
 		catch (System.Exception ex)
 		{
@@ -270,9 +270,6 @@ internal class VRRig
 			Game.ReadAim(this);
 			HeadAudio.Follow(this);
 			RaisePoseUpdated();
-			t = PerfDiag.Now;
-			Pointer.Update();
-			PerfDiag.Named("pose: Pointer", t);
 		}
 		catch (System.Exception ex)
 		{

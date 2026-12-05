@@ -467,9 +467,8 @@ internal static class GameControls
 			return;
 		}
 
-		// face buttons; while the pointer is up, A belongs to the pointer
-		bool pointing = !menu && Plugin.PointerInteract.Value && Game.Driving && (Pointer.On || Controls.Held(Hand.Main, Btn.Grip));
-		Set(Layouts.El.A, Controls.Held(Hand.Main, Btn.Primary) && !pointing);
+		// face buttons
+		Set(Layouts.El.A, Controls.Held(Hand.Main, Btn.Primary));
 		Set(Layouts.El.B, Controls.Held(Hand.Main, Btn.Secondary));
 		if (frame)
 		{
@@ -527,7 +526,7 @@ internal static class GameControls
 
 		// the mod's own ways to act
 		Set(Layouts.El.ToolUse, !menu && (ToolSwing.InjectX || ToolCast.HoldX));
-		Set(Layouts.El.PointerUse, Pointer.InjectA || Gestures.TalkPulse);
+		Set(Layouts.El.PointerUse, Gestures.TalkPulse);
 	}
 
 	// Quest / Index X and Y: a short press is the button itself (sent when let go), a long press is View / Menu

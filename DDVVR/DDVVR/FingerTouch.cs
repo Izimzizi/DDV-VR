@@ -1,0 +1,332 @@
+using System;
+using UnityEngine;
+using UnityEngine.EventSystems;
+
+namespace DDVVR;
+
+// Pressing the VR screen with a fingertip, either hand.
+//
+// The fingertip is a point a little in front of each controller ([UI] FingerTip). Near the screen a dot shows
+// where it is over; pushing it through the screen's surface presses there, pulling it back lets go. The game's
+// menus get the same pointer events a mouse or a touch screen gives them (the game also runs on phones, so its
+// menus take touches): enter / exit for the highlight, down / up / click, and drag (lists scroll by dragging).
+// The point on the screen is the texture pixel, which is a pixel of the game's own layout (VrScreen draws it at
+// the window's size), so the game's raycasters find what is under it.
+internal static class FingerTouch
+{
+	private sealed class Finger
+	{
+		public Hand Hand;
+		public int Id;
+		public PointerEventData Data;
+		public GameObject Over;
+		public bool Down;
+		public bool Behind;
+		public Transform Dot;
+		public Material DotMat;
+	}
+
+	// how near the screen the dot shows, where a press starts and ends (real metres in front of the surface)
+	private const float Near = 0.12f;
+	private const float PressAt = 0.004f;
+	private const float LetGoAt = 0.015f;
+
+	private static readonly Finger[] fingers = { new Finger { Hand = Hand.Main, Id = 11 }, new Finger { Hand = Hand.Off, Id = 12 } };
+	private static bool hooked;
+
+	private static readonly Color DotIdle = new Color(1f, 1f, 1f, 0.85f);
+	private static readonly Color DotPress = new Color(0.35f, 0.85f, 1f, 1f);
+
+	/// <summary>A finger is pressing the screen (the mod's own buttons wait for it to let go).</summary>
+	public static bool Pressing => fingers[0].Down || fingers[1].Down;
+
+	public static void Tick()
+	{
+		if (!hooked && VRRig.I != null)
+		{
+			hooked = true;
+			VRRig.OnPoseUpdated += Update;
+		}
+	}
+
+	private static bool On => VRRig.Ready && Plugin.TouchMenus.Value && ScreenPlace.Current != ScreenPlace.Spot.Off;
+
+	private static void Update()
+	{
+		VRRig rig = VRRig.I;
+		EventSystem es = null;
+		try
+		{
+			es = EventSystem.current;
+		}
+		catch
+		{
+		}
+		foreach (Finger f in fingers)
+		{
+			try
+			{
+				Step(f, rig, es);
+			}
+			catch (Exception ex)
+			{
+				Plugin.Verbose("Finger touch: " + ex.Message);
+				Lift(f, es);
+			}
+		}
+	}
+
+	private static void Step(Finger f, VRRig rig, EventSystem es)
+	{
+		if (!On || rig == null || !rig.TrackingValid || es == null || ScreenPlace.Current == ScreenPlace.Spot.Hud)
+		{
+			Lift(f, es);
+			ShowDot(f, false, Vector3.zero, false);
+			return;
+		}
+		Transform aim = f.Hand == Hand.Main ? rig.MainAim : rig.OffAim;
+		// the aim's scale is the view's scale: the offset stays real metres
+		Vector3 tip = aim.TransformPoint(Plugin.Vec(Plugin.FingerTip.Value));
+		bool over = VrScreen.Over(tip, out float front, out Vector2 uv);
+		front /= Mathf.Max(1e-4f, VRRig.S);
+		if (!over || front > Near || front < -0.08f)
+		{
+			// off the screen, too far, or well through it: no touch
+			if (!over || front > Near)
+			{
+				f.Behind = false;
+			}
+			Lift(f, es);
+			ShowDot(f, false, Vector3.zero, false);
+			return;
+		}
+		if (front < 0f && !f.Down && !f.Behind && f.Data == null)
+		{
+			// came in from behind or the side: not a press until it has been in front again
+			f.Behind = true;
+		}
+		if (f.Behind)
+		{
+			if (front > LetGoAt)
+			{
+				f.Behind = false;
+			}
+			ShowDot(f, false, Vector3.zero, false);
+			return;
+		}
+
+		Vector2 px = new Vector2(uv.x * VrScreen.Width, uv.y * VrScreen.Height);
+		if (f.Data == null)
+		{
+			f.Data = new PointerEventData(es);
+			f.Data.pointerId = f.Id;
+			f.Data.button = PointerEventData.InputButton.Left;
+		}
+		PointerEventData d = f.Data;
+		d.delta = px - d.position;
+		d.position = px;
+		RaycastResult hit = Hit(es, d);
+		d.pointerCurrentRaycast = hit;
+		GameObject target = hit.gameObject;
+		Hover(f, target);
+
+		if (!f.Down && front <= PressAt)
+		{
+			Press(f, target, hit);
+		}
+		else if (f.Down && front >= LetGoAt)
+		{
+			Release(f, target);
+		}
+		else if (f.Down)
+		{
+			Drag(f);
+		}
+		ShowDot(f, true, VrScreen.OnQuad(uv), f.Down);
+	}
+
+	private static RaycastResult Hit(EventSystem es, PointerEventData d)
+	{
+		var results = new Il2CppSystem.Collections.Generic.List<RaycastResult>();
+		es.RaycastAll(d, results);
+		for (int i = 0; i < results.Count; i++)
+		{
+			if (results[i].gameObject != null)
+			{
+				return results[i];
+			}
+		}
+		return default;
+	}
+
+	private static void Hover(Finger f, GameObject target)
+	{
+		PointerEventData d = f.Data;
+		if (Same(f.Over, target))
+		{
+			return;
+		}
+		if (f.Over != null && !f.Over.WasCollected)
+		{
+			ExecuteEvents.ExecuteHierarchy(f.Over, d, ExecuteEvents.pointerExitHandler);
+		}
+		f.Over = target;
+		d.pointerEnter = target;
+		if (target != null)
+		{
+			GameObject h = ExecuteEvents.ExecuteHierarchy(target, d, ExecuteEvents.pointerEnterHandler);
+			if (h != null && Plugin.Haptics.Value)
+			{
+				Controls.Haptic(f.Hand, 0.08f, 0.01f);
+			}
+		}
+	}
+
+	private static void Press(Finger f, GameObject target, RaycastResult hit)
+	{
+		PointerEventData d = f.Data;
+		f.Down = true;
+		d.eligibleForClick = true;
+		d.delta = Vector2.zero;
+		d.dragging = false;
+		d.useDragThreshold = true;
+		d.pressPosition = d.position;
+		d.pointerPressRaycast = hit;
+		d.clickTime = Time.unscaledTime;
+		d.clickCount = 1;
+		GameObject pressed = null;
+		GameObject drag = null;
+		if (target != null)
+		{
+			pressed = ExecuteEvents.ExecuteHierarchy(target, d, ExecuteEvents.pointerDownHandler) ?? ExecuteEvents.GetEventHandler<IPointerClickHandler>(target);
+			drag = ExecuteEvents.GetEventHandler<IDragHandler>(target);
+			if (drag != null)
+			{
+				ExecuteEvents.Execute(drag, d, ExecuteEvents.initializePotentialDrag);
+			}
+		}
+		d.pointerPress = pressed;
+		d.rawPointerPress = target;
+		d.pointerDrag = drag;
+		if (Plugin.Haptics.Value)
+		{
+			Controls.Haptic(f.Hand, 0.35f, 0.02f);
+		}
+	}
+
+	private static void Drag(Finger f)
+	{
+		PointerEventData d = f.Data;
+		GameObject drag = d.pointerDrag;
+		if (drag == null || drag.WasCollected)
+		{
+			return;
+		}
+		if (!d.dragging)
+		{
+			EventSystem es = EventSystem.current;
+			float threshold = es != null ? es.pixelDragThreshold : 10f;
+			// a finger shakes more than a mouse: a bit more room before a press becomes a drag
+			if ((d.position - d.pressPosition).sqrMagnitude < threshold * threshold * 4f)
+			{
+				return;
+			}
+			ExecuteEvents.Execute(drag, d, ExecuteEvents.beginDragHandler);
+			d.dragging = true;
+			d.eligibleForClick = false;
+			if (d.pointerPress != null && !Same(d.pointerPress, drag))
+			{
+				ExecuteEvents.Execute(d.pointerPress, d, ExecuteEvents.pointerUpHandler);
+				d.pointerPress = null;
+				d.rawPointerPress = null;
+			}
+		}
+		ExecuteEvents.Execute(drag, d, ExecuteEvents.dragHandler);
+	}
+
+	private static void Release(Finger f, GameObject target)
+	{
+		PointerEventData d = f.Data;
+		f.Down = false;
+		GameObject pressed = d.pointerPress;
+		if (pressed != null && !pressed.WasCollected)
+		{
+			ExecuteEvents.Execute(pressed, d, ExecuteEvents.pointerUpHandler);
+			GameObject click = target != null ? ExecuteEvents.GetEventHandler<IPointerClickHandler>(target) : null;
+			if (d.eligibleForClick && Same(click, pressed))
+			{
+				ExecuteEvents.Execute(pressed, d, ExecuteEvents.pointerClickHandler);
+			}
+		}
+		if (d.dragging && d.pointerDrag != null && !d.pointerDrag.WasCollected)
+		{
+			ExecuteEvents.Execute(d.pointerDrag, d, ExecuteEvents.endDragHandler);
+		}
+		d.dragging = false;
+		d.pointerPress = null;
+		d.rawPointerPress = null;
+		d.pointerDrag = null;
+		d.eligibleForClick = false;
+	}
+
+	// The finger left: finish a press without a click, leave the highlight.
+	private static void Lift(Finger f, EventSystem es)
+	{
+		if (f.Data == null)
+		{
+			f.Down = false;
+			return;
+		}
+		PointerEventData d = f.Data;
+		if (f.Down)
+		{
+			d.eligibleForClick = false;
+			Release(f, null);
+		}
+		if (f.Over != null && !f.Over.WasCollected)
+		{
+			ExecuteEvents.ExecuteHierarchy(f.Over, d, ExecuteEvents.pointerExitHandler);
+		}
+		f.Over = null;
+		f.Data = null;
+	}
+
+	private static bool Same(GameObject a, GameObject b)
+	{
+		if (a == null || b == null)
+		{
+			return a == null && b == null;
+		}
+		return a.Pointer == b.Pointer;
+	}
+
+	private static void ShowDot(Finger f, bool on, Vector3 at, bool down)
+	{
+		if (!on)
+		{
+			if (f.Dot != null && f.Dot.gameObject.activeSelf)
+			{
+				f.Dot.gameObject.SetActive(false);
+			}
+			return;
+		}
+		if (f.Dot == null)
+		{
+			GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+			UnityEngine.Object.Destroy(go.GetComponent<Collider>());
+			go.name = "VR_FingerDot";
+			go.layer = UiPass.Layer;
+			UnityEngine.Object.DontDestroyOnLoad(go);
+			f.DotMat = Util.MakeUnlitMaterial(DotIdle, 4001);
+			go.GetComponent<MeshRenderer>().sharedMaterial = f.DotMat;
+			f.Dot = go.transform;
+		}
+		if (!f.Dot.gameObject.activeSelf)
+		{
+			f.Dot.gameObject.SetActive(true);
+		}
+		f.Dot.position = at;
+		f.Dot.localScale = Vector3.one * ((down ? 0.009f : 0.012f) * VRRig.S);
+		f.DotMat.color = down ? DotPress : DotIdle;
+	}
+}

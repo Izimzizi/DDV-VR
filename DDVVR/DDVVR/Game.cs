@@ -224,7 +224,7 @@ internal static class Game
 			wasMenu = MenuContext;
 			if (MenuContext)
 			{
-				UIPanel.RecenterForMenu();
+				ScreenPlace.Again();
 			}
 		}
 		SetView(PickView(playerOn, cameraOn));
