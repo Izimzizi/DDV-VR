@@ -103,6 +103,8 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<string> ToolsHand;
 
+	internal static ConfigEntry<bool> FingerTouch;
+
 	internal static ConfigEntry<bool> GrabTools;
 
 	internal static ConfigEntry<bool> PhysicalSwing;
@@ -135,6 +137,12 @@ public class Plugin : BasePlugin
 
 
 	internal static ConfigEntry<bool> HideBodyInFirstPerson;
+
+	internal static ConfigEntry<bool> FullBody;
+
+	internal static ConfigEntry<string> BodyCalibration;
+
+	internal static ConfigEntry<bool> RoomScale;
 
 	internal static ConfigEntry<string> DisabledRenderFeatures;
 
@@ -177,11 +185,10 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> MenuStickSteps;
 
-	internal static ConfigEntry<bool> HandHud;
 
 	internal static ConfigEntry<bool> WorldPrompts;
 
-	internal static ConfigEntry<bool> XboxButtonIcons;
+	internal static ConfigEntry<bool> VRButtonPictures;
 
 	internal static ConfigEntry<bool> AimWithHand;
 
@@ -192,10 +199,6 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<string> WeaponRotationOffset;
 
-	internal static ConfigEntry<string> UIFollowMode;
-
-	internal static ConfigEntry<string> UIHandOffset;
-
 	internal static ConfigEntry<float> UIDistance;
 
 	internal static ConfigEntry<float> UIWidth;
@@ -204,13 +207,19 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<float> UIFollowAngle;
 
-	internal static ConfigEntry<float> UIHandWidth;
+	internal static ConfigEntry<float> PanelDistance;
 
-	internal static ConfigEntry<int> UIResolutionX;
+	internal static ConfigEntry<float> PanelHeight;
 
-	internal static ConfigEntry<int> UIResolutionY;
+	internal static ConfigEntry<float> PanelWidth;
 
-	internal static ConfigEntry<bool> UIMatchGameResolution;
+	internal static ConfigEntry<float> BubbleHeight;
+
+	internal static ConfigEntry<float> BubbleScale;
+
+	internal static ConfigEntry<bool> TouchMenus;
+
+	internal static ConfigEntry<string> FingerTip;
 
 	internal static ConfigEntry<bool> MenuTheater;
 
@@ -226,11 +235,7 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<bool> ItemAnimDetach;
 
-	internal static ConfigEntry<bool> PointerInteract;
-
 	internal static ConfigEntry<bool> RewardsInHand;
-
-	internal static ConfigEntry<bool> UIPlainRender;
 
 	internal static ConfigEntry<bool> NoDepthOfField;
 
@@ -251,50 +256,54 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<float> DetailDistance;
 
-	internal static ConfigEntry<bool> HandWheels;
 
-	internal static ConfigEntry<float> HandWheelScale;
 
-	internal static ConfigEntry<float> HandWheelSize;
 
 	internal static ConfigEntry<float> ToolCloudScale;
 
+	internal static ConfigEntry<bool> Watch;
+
+	internal static ConfigEntry<string> WatchOffset;
+
+	internal static ConfigEntry<float> WatchSize;
+
+	internal static ConfigEntry<bool> ToolRing;
+
+	internal static ConfigEntry<bool> HandMenus;
+
+	internal static ConfigEntry<float> HandMenuWidth;
+
+	internal static ConfigEntry<float> ToolRingRadius;
+
+	internal static ConfigEntry<float> ToolRingModelSize;
+
 	internal static ConfigEntry<string> HeldItemOffsets;
 
-	internal static ConfigEntry<string> HandHudRightOffset;
 
 
 	internal static ConfigEntry<string> ScreenOnlyPrompts;
 
-	internal static ConfigEntry<float> HandHudRightScale;
-
-	internal static ConfigEntry<float> PickerDistance;
-
-	internal static ConfigEntry<float> PickerHeight;
-
-	internal static ConfigEntry<float> PickerSize;
-
-	internal static ConfigEntry<float> WorldPromptItemHeight;
 
 	internal static ConfigEntry<float> RewardHeight;
 
 	internal static ConfigEntry<float> RewardScale;
 
-	internal static ConfigEntry<string> HandWheelOffset;
 
 	internal static ConfigEntry<string> RewardRotation;
 
-	internal static ConfigEntry<string> HandHudLeftOffset;
 
 	internal static ConfigEntry<float> MenuRepeatDelay;
 
 	internal static ConfigEntry<float> MenuRepeatRate;
 
-	internal static ConfigEntry<float> HandHudScale;
 
 	internal static ConfigEntry<float> WorldPromptSize;
 
 	internal static ConfigEntry<float> WorldPromptHeight;
+
+	internal static ConfigEntry<float> PromptNear;
+
+	internal static ConfigEntry<float> PromptLookAngle;
 
 
 
@@ -323,6 +332,7 @@ public class Plugin : BasePlugin
 		}
 		Harmony = new Harmony("ddv.vr");
 		GameControls.Install(Harmony);
+		VrGlyphs.Install(Harmony);
 		HapticCues.Install(Harmony);
 		global::DDVVR.ToolDiag.Install(Harmony);
 		global::DDVVR.ToolSwing.Install(Harmony);
@@ -383,7 +393,7 @@ public class Plugin : BasePlugin
 		ToolDiag = Config.Bind("Diagnostics", "ToolDiag", defaultValue: false, "Logs tool use, fishing steps and where the fishing rod sits, and records controller motion around them to BepInEx\\ddvvr_tooldiag.csv (for developing physical tool use).");
 		Haptics = Config.Bind("General", "Haptics", defaultValue: true, "Controller vibration.");
 		GesturesOn = Config.Bind("Gestures", "Enabled", defaultValue: true, "Body gestures: reach over a shoulder and grip = inventory, wave a raised hand at a villager = talk to them (like A), look at your left wrist = hand HUD.");
-		WristHud = Config.Bind("Gestures", "WristHud", defaultValue: true, "The hand HUD by the left hand (energy, quest) shows only while you look at your left wrist.");
+		WristHud = Config.Bind("Gestures", "WristHud", defaultValue: true, "What is on the watch (time, energy, quest) shows only while you look at your wrist.");
 		ViewMode = Config.Bind("View", "ViewMode", "Diorama", new ConfigDescription("Diorama = the valley as a model on a table in front of you, your character in the middle (grips drag / zoom / turn it). FirstPerson = you are the character (view at its head, aim with your hand). Switch in the mod's settings menu.", new AcceptableValueList<string>("Diorama", "FirstPerson")));
 		DioramaScale = Config.Bind("Diorama", "Scale", 20f, "Diorama view: game metres per real metre at the start (bigger = a smaller model). Both grips or the right stick zoom it while playing.");
 		DioramaTableTop = Config.Bind("Diorama", "TableTop", 0.8f, "Diorama view: how high above your real floor the ground under the character is (metres).");
@@ -394,6 +404,7 @@ public class Plugin : BasePlugin
 		SteamPadButtons = Config.Bind("SteamPad", "ExtraButtons", "DpadUp,DpadDown,DpadLeft,DpadRight,LB,RB,Menu,View,X,Y", "Buttons taken from the Steam pad when the runtime does not give the mod the Steam Frame profile: DpadUp, DpadDown, DpadLeft, DpadRight, LB, RB, Menu, View, A, B, X, Y.");
 		LooseToolReach = Config.Bind("Hands", "LooseToolReach", 1.2f, "Tools that are not on the hand bone (the fishing rod is on its own bone) follow your hand when the game's animation has them within this distance of the hand (metres, measured at the tool's grip). 0 = off.");
 		ToolsHand = Config.Bind("Hands", "ToolsHand", "Right", new ConfigDescription("CharacterHands: which of your hands holds tools. The game holds them in the character's left hand: Left = each hand on its own controller; Right = the hands swap controllers and are drawn mirrored.", new AcceptableValueList<string>("Left", "Right")));
+		FingerTouch = Config.Bind("Hands", "FingerTouch", defaultValue: true, "The character's fingers follow yours on the controller: the grip closes the middle, ring and little fingers, the index closes on the trigger as you touch it (more as you pull), the thumb closes when it touches the stick, the thumb rest or a face button. A hand holding a tool keeps the game's grip.");
 		GrabTools = Config.Bind("Hands", "GrabTools", defaultValue: true, "CharacterHands: a tool you pick floats in front of you; grip near it to take it, exactly where and how you grab it (grab it again with either hand any time). Off = it sits in the character's hand.");
 		PhysicalSwing = Config.Bind("Hands", "PhysicalSwing", defaultValue: true, "First person: swing the pickaxe or shovel (a fast downward swing) to use it, like pressing the use-tool button.");
 		SwingSpeed = Config.Bind("Hands", "SwingSpeed", 2.5f, "PhysicalSwing: how fast the tool head must move (metres per second, relative to your head).");
@@ -412,6 +423,9 @@ public class Plugin : BasePlugin
 		MatchCharacterSize = Config.Bind("View", "MatchCharacterSize", defaultValue: true, "First person: the world is scaled so your eyes are at the character's eyes, with your real floor on its feet. false = life size (1 real metre = 1 game metre).");
 		BodyFacesHead = Config.Bind("View", "BodyFacesHead", defaultValue: true, "First person: the character faces where your headset faces, also when walking sideways or backwards. Off = it turns to the walking direction, as in the game.");
 		HideBodyInFirstPerson = Config.Bind("View", "HideBodyInFirstPerson", defaultValue: true, "First person: hide the character's body (so you don't look out of its head).");
+		FullBody = Config.Bind("View", "FullBody", defaultValue: false, "First person: show the whole body (all but the head) and pose it to you: its arms reach your controllers, it leans, bends and crouches with your head. Tools stay in the hand set by [Hands] ToolsHand. Takes the place of HideBodyInFirstPerson.");
+		BodyCalibration = Config.Bind("View", "BodyCalibration", "", "FullBody: your body's measurements in real metres (span = fist to fist with arms out in a T, drop = shoulders below the eyes, front = eyes in front of the shoulders), set by \"Calibrate body (T-pose)\" in the VR settings menu. The character's arms take your length and its shoulders sit where yours are. Empty = the character's own proportions.");
+		RoomScale = Config.Bind("View", "RoomScale", defaultValue: true, "First person: when you walk around your room the character walks with you (along the ground it can walk on), so you stay in its body.");
 		DisabledRenderFeatures = Config.Bind("Camera", "DisabledRenderFeatures", "DepthOfField,MotionBlur,AmbientOcclusion", "Game render effects switched off in VR (post-processing effect names like DepthOfField, MotionBlur, Bloom, Vignette, Grain, ChromaticAberration, AmbientOcclusion, ColorGrading, and Fog; comma separated). The log lists the effects the game uses.");
 		AnchorSmoothing = Config.Bind("Camera", "AnchorSmoothing", 0f, "Smooths out bumps of the view position (e.g. 15). 0 = off.");
 		NearClip = Config.Bind("Camera", "NearClip", 0.03f, "Near clip plane of the VR eyes (metres).");
@@ -428,7 +442,6 @@ public class Plugin : BasePlugin
 		AimRotationOffset = Config.Bind("Aiming", "AimRotationOffset", "70,0,0", "Euler offset from the raw controller pose to the pointing direction (x = tilt up/down).");
 		WeaponPositionOffset = Config.Bind("Hands", "HeldItemPosition", "0,-0.1,0.02", "Where the character's hand sits on your controller (metres: x right, y up, z forward).");
 		WeaponRotationOffset = Config.Bind("Hands", "HeldItemRotation", "-15,150,-15", "How the character's hand is turned on your controller (degrees x,y,z). Change in the VR settings menu.");
-		PointerInteract = Config.Bind("Controls", "PointerInteract", defaultValue: true, "Right grip + A switches the pointer on / off. While on, a beam comes from the right controller and A interacts with what it points at (the character walks there and does it); pointing at the ground walks there.");
 		RewardsInHand = Config.Bind("Hands", "RewardsInHand", defaultValue: true, "First person: what the character holds up to show (a caught fish, rewards, recipe books, food) floats above your free controller (the one not holding a tool, e.g. the fishing rod).");
 		RewardHeight = Config.Bind("Hands", "RewardHeight", 0.15f, "How high above the right controller those float (metres).");
 		RewardFollowHand = Config.Bind("Hands", "RewardFollowHand", defaultValue: true, "The caught fish / reward turns with your right controller (twist your hand to look at it from every side).");
@@ -436,7 +449,15 @@ public class Plugin : BasePlugin
 		RewardScale = Config.Bind("Hands", "RewardScale", 0.5f, "Size of a caught fish / reward shown above the right controller (1 = the game's size).");
 		ItemAnimDetach = Config.Bind("Hands", "ItemAnimDetach", defaultValue: true, "While the character uses the item (watering, digging, mining...) it leaves your controller and plays the game's animation, then comes back to your hand.");
 		HeldItemOffsets = Config.Bind("Hands", "HeldItemOffsets", "acc_wateringcan=0,0.08,0.04,-30,180,120;acc_gardeningShovel=-0.02,-0.36,-0.1,-90,120,-15;acc_pickaxe=-0.14,-0.08,-0.1,30,-165,15;acc_phone=-0.04,-0.1,0.04,0,165,-60", "Each held item's own placement (set in the VR settings menu while holding it): name=px,py,pz,rx,ry,rz;...");
-		ToolCloudScale = Config.Bind("UI", "ToolCloudScale2", 0.6f, "Size of the purple tool cloud inside the tool wheel.");
+		ToolCloudScale = Config.Bind("UI", "ToolCloudScale2", 0.6f, "Size of the purple tool cloud in the middle of the tool ring.");
+		Watch = Config.Bind("UI", "Watch", defaultValue: true, "A watch on the back of your off-hand wrist: the time, your energy and currencies; the quest tracker and the game's pop-ups over it.");
+		WatchOffset = Config.Bind("UI", "WatchOffset", "0.035,0,-0.07", "Where the watch sits from the off-hand controller (metres: x out of the back of the wrist, y up, z forward).");
+		WatchSize = Config.Bind("UI", "WatchSize", 0.055f, "Width of the watch face (metres).");
+		HandMenus = Config.Bind("UI", "HandMenus", defaultValue: true, "The inventory, the map and the journal are held in your off hand: the inventory rises out of a backpack, the map is a paper map, the journal an open book.");
+		HandMenuWidth = Config.Bind("UI", "HandMenuWidth", 0.45f, "Width of a menu held in your hand (metres).");
+		ToolRing = Config.Bind("UI", "ToolRing", defaultValue: true, "The tool wheel shows your real tools in a ring around your hand; reach into one to pick it.");
+		ToolRingRadius = Config.Bind("UI", "ToolRingRadius", 0.12f, "Radius of the tool ring (metres).");
+		ToolRingModelSize = Config.Bind("UI", "ToolRingModelSize", 0.07f, "Size of each tool in the ring (metres).");
 		MatchEyeShadows = Config.Bind("Camera", "MatchEyeShadows", defaultValue: true, "Shadows the same in both eyes: the right eye uses the left eye's shadow maps each frame (also a sharper shadow map and steadier fitting).");
 		MatchEyeEffects = Config.Bind("Camera", "MatchEyeEffects", defaultValue: true, "The game's grass, sky, fog and water light patterns look the same in both eyes: both eyes cull with one view and share one grass mask, and the sky / fog / caustics shaders get each eye's off-centre view right.");
 		GrassDistance = Config.Bind("Camera", "GrassDistance", 1.5f, "How far the game's grass is drawn, times the game's own distance: further pushes the grass popping in / out at its edge away from you.");
@@ -446,42 +467,31 @@ public class Plugin : BasePlugin
 		MenuStickSteps = Config.Bind("Input", "MenuStickSteps", defaultValue: true, "Menus: the left stick moves one item at a time (then repeats slowly while held) instead of racing through lists.");
 		MenuRepeatDelay = Config.Bind("Input", "MenuRepeatDelay", 0.45f, "Menus: seconds before a held stick starts repeating.");
 		MenuRepeatRate = Config.Bind("Input", "MenuRepeatRate", 0.18f, "Menus: seconds between repeats while the stick is held.");
-		HandHud = Config.Bind("UI", "HandHud", defaultValue: true, "Health, stamina and objective float by your left hand, the weapon / ammo / quick slot icons to the right of your weapon (instead of on the VR screen).");
-		HandWheels = Config.Bind("UI", "HandWheels", defaultValue: true, "The tool wheel (and the equipped-tool cloud) float by the right hand, the emote wheel by the left hand.");
-		HandWheelScale = Config.Bind("UI", "HandWheelScale", 0.00015f, "Size of the tool / emote wheels (metres per HUD pixel).");
-		HandWheelSize = Config.Bind("UI", "HandWheelSize", 0.35f, "Width of the tool / emote wheel by the hand (metres).");
-		HandWheelOffset = Config.Bind("UI", "HandWheelOffset", "0,0.15,0.05", "Where the wheels sit from the controller (metres: y up, z towards you).");
-		HandHudRightOffset = Config.Bind("UI", "HandHudRightOffset", "0,0.07,0", "Where the right-hand icons (emote / tool / backpack, tool action) sit from the right controller (metres: x right, y up, z forward).");
-		HandHudRightScale = Config.Bind("UI", "HandHudRightScale", 1f, "Size of the right-hand icons (x the left-hand HUD size).");
-		HandHudScale = Config.Bind("UI", "HandHudScale", 0.0003f, "Size of the hand HUD (metres per HUD pixel).");
-		HandHudLeftOffset = Config.Bind("UI", "HandHudLeftOffset", "0,0.07,0", "Where the left-hand HUD sits from the left controller (metres: x right, y up, z forward).");
-		WorldPrompts = Config.Bind("UI", "WorldPrompts", defaultValue: true, "The game's floating prompts (interact button, progress circle, locked, speech bubbles) hang in the world at what they belong to, instead of on the flat screen.");
+		WorldPrompts = Config.Bind("UI", "WorldPrompts", defaultValue: true, "The game's floating prompts (interact button, progress circle, locked, speech) hang in the world over what they belong to, shown when it is near you or you look at it.");
 		ScreenOnlyPrompts = Config.Bind("UI", "ScreenOnlyPrompts", "ItemSelector,GardeningTaskInfo,ItemAmount,HudLimit,AddressablesHud,FishingReel,StallShelf,HourglassMaterialization", "Game pop-ups (by type name, comma separated) that stay on the VR screen instead of floating in the world: item pickers (seeds...), item gained / given pop-ups.");
-		PickerDistance = Config.Bind("UI", "PickerDistance", 0.7f, "Seed / item picker screen: distance in front of you (metres).");
-		PickerHeight = Config.Bind("UI", "PickerHeight", -0.25f, "Seed / item picker screen: height from your eyes (metres).");
-		PickerSize = Config.Bind("UI", "PickerWidth", 1f, "Seed / item picker screen: width (metres).");
-		WorldPromptItemHeight = Config.Bind("UI", "WorldPromptItemHeight", 0.6f, "Prompts over objects (not people) float this much higher (metres).");
-		WorldPromptSize = Config.Bind("UI", "WorldPromptSize", 0.0008f, "Size of those prompts (grows with distance, so they always look the same size).");
-		WorldPromptHeight = Config.Bind("UI", "WorldPromptHeight", 0.3f, "Raise the prompts above the top of their target (metres).");
-		XboxButtonIcons = Config.Bind("UI", "XboxButtonIcons", defaultValue: true, "The game's button prompts show Xbox pictures (with no real gamepad plugged in it shows keyboard keys).");
-		UIFollowMode = Config.Bind("UI", "FollowMode", "Lazy", new ConfigDescription("Where the HUD / menu screen lives.", new AcceptableValueList<string>("Lazy", "Head", "GunHand", "OffHand")));
-		UIDistance = Config.Bind("UI", "Distance", 1.6f, "Screen distance (metres).");
-		UIWidth = Config.Bind("UI", "Width", 1.6f, "Screen width (metres).");
-		UIHeightOffset = Config.Bind("UI", "HeightOffset", -0.1f, "Screen height relative to your eyes.");
-		UIFollowAngle = Config.Bind("UI", "FollowAngle", 40f, "Lazy mode: re-centre after looking this far away (degrees).");
-		UIHandWidth = Config.Bind("UI", "HandWidth", 0.45f, "Screen width when held on a controller.");
-		UIHandOffset = Config.Bind("UI", "HandOffset", "0,0.15,0.05", "Screen position relative to the controller when held.");
-		UIResolutionX = Config.Bind("UI", "ResolutionX", 1920, "UI render width (restart).");
-		UIResolutionY = Config.Bind("UI", "ResolutionY", 1080, "UI render height (restart). Used only when MatchGameResolution is off.");
-		UIMatchGameResolution = Config.Bind("UI", "MatchGameResolution", defaultValue: true, "Draw the VR screen at the game window's resolution. The game places parts of its menus by the window size, so a different size cuts menus off or moves them off centre. For sharper text, set the game's own resolution higher (e.g. 1920x1080). false = use ResolutionX / ResolutionY.");
+		WorldPromptSize = Config.Bind("UI", "WorldPromptSize", 0.0006f, "Size of the prompts in the world (they grow with distance, so they always look the same size).");
+		WorldPromptHeight = Config.Bind("UI", "WorldPromptHeight", 0.3f, "Prompts float this far above the top of what they belong to (game units).");
+		PromptNear = Config.Bind("UI", "PromptNear", 4f, "Prompts show for things this near your character (game units)...");
+		PromptLookAngle = Config.Bind("UI", "PromptLookAngle", 10f, "...or when you look this close to them (degrees).");
+		VRButtonPictures = Config.Bind("UI", "VRButtonPictures", defaultValue: true, "The game's button prompts show the VR controller's own buttons (Steam Frame, or Quest / Index), the ones that do that action now. Off: the game's Xbox pictures.");
+		UIDistance = Config.Bind("UI", "Distance", 1.6f, "HUD screen (no menu open) distance (metres).");
+		UIWidth = Config.Bind("UI", "Width", 1.6f, "HUD screen width (metres).");
+		UIHeightOffset = Config.Bind("UI", "HeightOffset", -0.1f, "HUD screen height from your eyes (metres).");
+		UIFollowAngle = Config.Bind("UI", "FollowAngle", 40f, "The HUD screen (no menu open) turns after you once you look this far away (degrees).");
+		PanelDistance = Config.Bind("UI", "PanelDistance", 0.5f, "Menus open on a panel this far in front of you (metres), within reach of your fingers.");
+		PanelHeight = Config.Bind("UI", "PanelHeight", -0.25f, "Menu panel height from your eyes (metres).");
+		PanelWidth = Config.Bind("UI", "PanelWidth", 0.7f, "Menu panel width (metres).");
+		BubbleHeight = Config.Bind("UI", "BubbleHeight", 0.1f, "Conversations: gap between the speaker's head and the bottom of their text bubble (metres).");
+		BubbleScale = Config.Bind("UI", "BubbleScale", 1f, "Conversations: size of the speaker's text bubble (1 = the menu panel's text size).");
+		TouchMenus = Config.Bind("UI", "TouchMenus", defaultValue: true, "Press the menu panel with a fingertip (either hand). Stick and buttons work as well.");
+		FingerTip = Config.Bind("UI", "FingerTip", "0,-0.01,0.06", "Where your fingertip is from the controller (metres: x right, y up, z forward).");
 		MenuTheater = Config.Bind("UI", "MenuTheater", defaultValue: true, "Title screen, intros and loading before the game world: you stand in a quiet room in front of a big fixed screen.");
 		TheaterScreenDistance = Config.Bind("UI", "TheaterScreenDistance", 3f, "Title screen room: distance to the big screen (metres).");
 		TheaterScreenWidth = Config.Bind("UI", "TheaterScreenWidth", 3.6f, "Title screen room: width of the big screen (metres).");
-		MenusInFirstPerson = Config.Bind("UI", "MenusInFirstPerson", defaultValue: true, "First person view: stay in first person while a menu (map, quest log, settings, inventory...) is open. Scenes where the game moves its own camera to show something (build mode, wardrobe, conversations) still use the game's camera.");
+		MenusInFirstPerson = Config.Bind("UI", "MenusInFirstPerson", defaultValue: true, "First person view: stay in first person while a menu (map, quest log, settings, inventory...) or a conversation is open. Scenes where the game moves its own camera to show something (build mode, wardrobe) still use the game's camera.");
 		HudOnScreen = Config.Bind("UI", "HudOnScreen", defaultValue: true, "Show the game's HUD and menus on the floating VR screen.");
 		NoDepthOfField = Config.Bind("Camera", "NoDepthOfField", defaultValue: true, "Switch off the game's depth-of-field blur (and motion blur) - blurry backgrounds feel wrong in VR.");
 		NoFog = Config.Bind("Camera", "NoFog", defaultValue: true, "Switch off the scene fog / distance haze.");
-		UIPlainRender = Config.Bind("UI", "UIPlainRender", defaultValue: true, "Skip the game's picture effects (painterly / film look, weather) when drawing the VR screen, so it stays see-through.");
 		StickDeadzone = Config.Bind("Input", "StickDeadzone", 0.15f, "Thumbstick dead zone.");
 	}
 

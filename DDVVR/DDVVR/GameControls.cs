@@ -166,7 +166,53 @@ internal static class GameControls
 		if (!built || builtForFrame != Controls.Frame)
 		{
 			Build(Controls.Frame);
+			VrGlyphs.RefreshAll();
 		}
+	}
+
+	/// <summary>The VR control that triggers a game action now: one in a context the game has on, else any;
+	/// a real button before a physical tool use or a finger press. None if the action has no VR control.</summary>
+	public static Layouts.El ControlFor(int actionId)
+	{
+		if (!Ready)
+		{
+			return Layouts.El.None;
+		}
+		string name = null;
+		foreach (var kv in actionIds)
+		{
+			if (kv.Value == actionId)
+			{
+				name = kv.Key;
+				break;
+			}
+		}
+		if (name == null)
+		{
+			return Layouts.El.None;
+		}
+		bool frame = builtForFrame;
+		Layouts.El best = Layouts.El.None;
+		int bestScore = -1;
+		foreach (Layouts.Entry e in Layouts.All)
+		{
+			if (e.Action != name)
+			{
+				continue;
+			}
+			Layouts.El el = frame ? e.Frame : e.Touch;
+			if (el == Layouts.El.None)
+			{
+				continue;
+			}
+			int score = (ContextOn(e.Context) == true ? 2 : 0) + (el is Layouts.El.ToolUse or Layouts.El.PointerUse ? 0 : 1);
+			if (score > bestScore)
+			{
+				best = el;
+				bestScore = score;
+			}
+		}
+		return best;
 	}
 
 	private static bool Create()
@@ -426,8 +472,8 @@ internal static class GameControls
 			return;
 		}
 		float now = Time.unscaledTime;
-		bool calibrating = ItemCalibration.Active || ItemCalibration.WaitRelease;
-		if (SettingsMenu.Open || SettingsMenu.WaitRelease || ItemCalibration.Active)
+		bool calibrating = ItemCalibration.Active || ItemCalibration.WaitRelease || FingerEditor.WaitRelease;
+		if (SettingsMenu.Open || SettingsMenu.WaitRelease || ItemCalibration.Active || BodyCalibration.Active || FingerEditor.Active)
 		{
 			return;
 		}
@@ -441,7 +487,7 @@ internal static class GameControls
 		{
 			move = new Vector2(Step(move.x, ref stepX, ref stepNextX, now), Step(move.y, ref stepY, ref stepNextY, now));
 		}
-		else if (!menu && (Game.FirstPerson || Game.DioramaView) && !HandHud.WheelOpen)
+		else if (!menu && (Game.FirstPerson || Game.DioramaView) && !ToolRing.WheelOpen)
 		{
 			move = TowardsView(move);
 		}
@@ -467,9 +513,8 @@ internal static class GameControls
 			return;
 		}
 
-		// face buttons; while the pointer is up, A belongs to the pointer
-		bool pointing = !menu && Plugin.PointerInteract.Value && Game.Driving && (Pointer.On || Controls.Held(Hand.Main, Btn.Grip));
-		Set(Layouts.El.A, Controls.Held(Hand.Main, Btn.Primary) && !pointing);
+		// face buttons
+		Set(Layouts.El.A, Controls.Held(Hand.Main, Btn.Primary));
 		Set(Layouts.El.B, Controls.Held(Hand.Main, Btn.Secondary));
 		if (frame)
 		{
@@ -527,7 +572,7 @@ internal static class GameControls
 
 		// the mod's own ways to act
 		Set(Layouts.El.ToolUse, !menu && (ToolSwing.InjectX || ToolCast.HoldX));
-		Set(Layouts.El.PointerUse, Pointer.InjectA || Gestures.TalkPulse);
+		Set(Layouts.El.PointerUse, Gestures.TalkPulse);
 	}
 
 	// Quest / Index X and Y: a short press is the button itself (sent when let go), a long press is View / Menu

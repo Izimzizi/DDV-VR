@@ -137,6 +137,13 @@ internal static class BodyFacing
 		turned = false;
 	}
 
+	/// <summary>The drawn body's own rotation (as the game set it, before any turn) if t is that body.</summary>
+	internal static bool Rest(Transform t, out Quaternion rest)
+	{
+		rest = bodyRest;
+		return t != null && body != null && !body.WasCollected && body.Pointer == t.Pointer;
+	}
+
 	// The drawn body: "avatarFull" above the character's hand bone (it need not be under the character's own
 	// object), else under the character.
 	private static Transform FindBody(Transform root)

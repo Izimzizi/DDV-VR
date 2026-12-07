@@ -25,6 +25,7 @@ internal static class ViewAnchor
 	public static float CharacterEyeHeight { get; private set; } = 1.8f;
 
 	private static bool eyeKnown;
+	private static bool fromEyes;
 	private static Transform gameAnchor;
 	private static Transform headBone;
 
@@ -110,7 +111,23 @@ internal static class ViewAnchor
 			return;
 		}
 		float h;
-		if (gameAnchor != null && !gameAnchor.WasCollected)
+		bool full = FullBody.EyeHeight(out float eyes);
+		if (full != fromEyes)
+		{
+			// Full body on / off: take the new height at once
+			fromEyes = full;
+			eyeKnown = false;
+			if (gameAnchor != null && !gameAnchor.WasCollected)
+			{
+				Plugin.L.LogInfo("First person: eye height from " + (full ? "the eye bones " + eyes.ToString("F2") : "the first-person spot") + " (the spot gives "
+					+ (gameAnchor.position.y - player.position.y - 0.1f).ToString("F2") + ") m above the feet");
+			}
+		}
+		if (full)
+		{
+			h = eyes;
+		}
+		else if (gameAnchor != null && !gameAnchor.WasCollected)
 		{
 			h = gameAnchor.position.y - player.position.y - 0.1f;
 		}

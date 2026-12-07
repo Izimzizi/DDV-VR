@@ -22,6 +22,29 @@ internal static class HeldItem
 	// the character's hand bone that holds the item (moved to the VR controller)
 	internal static Transform HandBone => hand;
 
+	// the character's two hand bones (null until found)
+	internal static Transform LeftHandBone => lHand != null && !lHand.WasCollected ? lHand : null;
+
+	internal static Transform RightHandBone => rHand != null && !rHand.WasCollected ? rHand : null;
+
+	/// <summary>The bone holds a tool or item the game put in it (something drawn under it besides the fingers).</summary>
+	internal static bool HoldsItem(Transform bone)
+	{
+		if (hand == null || hand.WasCollected || bone == null || bone.Pointer != hand.Pointer)
+		{
+			return false;
+		}
+		for (int c = 0; c < hand.childCount; c++)
+		{
+			Transform ch = hand.GetChild(c);
+			if (ch != null && !ch.name.ToLowerInvariant().Contains("finger") && !CharacterHands.IsOurs(ch) && Shows(ch))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private static Transform rHand;
 
 	private static Transform lHand;
@@ -324,6 +347,7 @@ internal static class HeldItem
 	public static void Tick()
 	{
 		ItemCalibration.Tick();
+		FingerEditor.Tick();
 		if (!hooked && VRRig.I != null)
 		{
 			hooked = true;
@@ -524,7 +548,7 @@ internal static class HeldItem
 			return;
 		}
 		Vector3 position = VRRig.I.Head.position;
-		if (!HandHud.ToolWheelCentre(out var pos))
+		if (!ToolRing.Centre(out var pos))
 		{
 			return;
 		}
@@ -1006,8 +1030,22 @@ internal static class HeldItem
 
 	private static readonly Dictionary<string, float[]> handOffs = new Dictionary<string, float[]>();
 
-	// the grip frame on the controller: a little below its origin, tilted forward like a held handle
-	private static readonly float[] defGrip = new float[6] { 0f, -0.05f, 0f, 25f, 0f, 0f };
+	// The hand's frame on a controller, turned from its grip pose: the runtime's aim pose (SteamVR: the controller's
+	// pointing ray - forward along the controller, up on its top), so the knuckles point where it points and the
+	// thumb side is up, at the grip pose's point (the middle of the fist). Until the runtime gives an aim pose, the
+	// grip pose tilted 25 deg forward (the old default).
+	internal static Quaternion HandFrame(bool left)
+	{
+		VRRig rig = VRRig.I;
+		if (rig != null && rig.GripToAim(left, out Quaternion q))
+		{
+			return q;
+		}
+		return Quaternion.Euler(25f, 0f, 0f);
+	}
+
+	// the grip frame on the hand's frame (HandFrame): no offset or tilt of our own
+	private static readonly float[] defGrip = new float[6] { 0f, 0f, 0f, 0f, 0f, 0f };
 
 	internal static Transform OtherHandBone
 	{
@@ -1243,8 +1281,14 @@ internal static class HeldItem
 	// The thumb-side axis in world space (the mirror plane's normal for CharacterHands).
 	internal static Vector3 HandleAxis(Transform bone)
 	{
+		return HandleAxisAt(bone, bone.rotation);
+	}
+
+	// The same for the bone turned to rot.
+	internal static Vector3 HandleAxisAt(Transform bone, Quaternion rot)
+	{
 		GripFrame g = Grip(bone);
-		return (g != null && g.Ok) ? (bone.rotation * g.T) : (bone.rotation * Vector3.forward);
+		return (g != null && g.Ok) ? (rot * g.T) : (rot * Vector3.forward);
 	}
 
 	// Where a hand bone goes so that its grip - as drawn, mirrored or not - sits on its controller's grip frame.
@@ -1257,7 +1301,7 @@ internal static class HeldItem
 		{
 			return false;
 		}
-		return HandTargetAt(bone, c.position, c.rotation, Mirrored(bone), out pos, out rot);
+		return HandTargetAt(bone, c.position, c.rotation * HandFrame(c == VRRig.I.LeftHand), Mirrored(bone), out pos, out rot);
 	}
 
 	// The same for a controller at cPos / cRot.

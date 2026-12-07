@@ -87,6 +87,12 @@
     <Reference Include="Imported">
       <HintPath>$(GameDir)\BepInEx\interop\Imported.dll</HintPath>
     </Reference>
+    <Reference Include="Unity.TextMeshPro">
+      <HintPath>$(GameDir)\BepInEx\interop\Unity.TextMeshPro.dll</HintPath>
+    </Reference>
+    <Reference Include="NodeCanvas">
+      <HintPath>$(GameDir)\BepInEx\interop\NodeCanvas.dll</HintPath>
+    </Reference>
     <Reference Include="UnityEngine.ImageConversionModule">
       <HintPath>$(GameDir)\BepInEx\interop\UnityEngine.ImageConversionModule.dll</HintPath>
     </Reference>

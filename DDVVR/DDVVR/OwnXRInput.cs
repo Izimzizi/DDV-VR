@@ -30,10 +30,20 @@ internal static unsafe partial class OwnXR
 	private static bool extraAttached;
 	private static volatile bool profileDirty;
 
-	private static ulong aTrigger, aGrip, aPrimary, aSecondary, aStickClick, aStick, aHaptic, aPose;
+	private static ulong aTrigger, aGrip, aPrimary, aSecondary, aStickClick, aStick, aHaptic, aPose, aAim;
+	// finger touch (capacitive): the index on the trigger, the thumb anywhere on the top (stick, thumb rest, face buttons)
+	// the thumb's touch sensors as three actions (stick; face buttons; thumb rest / trackpad), so the log tells which
+	// one reports a touch (test: the thumb stayed closed with the stick let go)
+	private static ulong aTriggerTouch, aThumbTouch, aThumbButtons, aThumbRest;
+	private static readonly bool[,] thumbSrc = new bool[2, 3];
+	private static int thumbLogs;
 	private static readonly ulong[] extraActions = new ulong[FrameControls.Extras.Length];
 	private static readonly ulong[] handPath = new ulong[2];
 	private static readonly ulong[] handSpace = new ulong[2];
+	// the runtime's aim pose (input/aim/pose), only to know how it sits on the grip pose
+	private static readonly ulong[] aimSpace = new ulong[2];
+	private static readonly XrPosef[] aimInGrip = new XrPosef[2];
+	private static readonly bool[] hasAim = new bool[2];
 	private static readonly XrPosef[] lastHand = new XrPosef[2] { XrPosef.Identity, XrPosef.Identity };
 	private static readonly string[] lastProfile = new string[2];
 
@@ -45,6 +55,11 @@ internal static unsafe partial class OwnXR
 	private static readonly bool[] secondary = new bool[2];
 	private static readonly bool[] stickClick = new bool[2];
 	private static readonly Vector2[] stick = new Vector2[2];
+	private static readonly bool[] triggerTouch = new bool[2];
+	private static readonly bool[] thumbTouch = new bool[2];
+	// whether the controller has that touch sensor bound at all (else the fingers go by the trigger's pull / the stick)
+	private static readonly bool[] hasTriggerTouch = new bool[2];
+	private static readonly bool[] hasThumbTouch = new bool[2];
 	private static int syncErrors;
 	private static int pressLogs;
 	private static int prevExtra;
@@ -69,6 +84,8 @@ internal static unsafe partial class OwnXR
 		extraAttached = false;
 		mainSet = extraSet = 0;
 		handSpace[0] = handSpace[1] = 0;
+		aimSpace[0] = aimSpace[1] = 0;
+		hasAim[0] = hasAim[1] = false;
 		lastProfile[0] = lastProfile[1] = null;
 		FrameControls.Active = false;
 		FrameControls.FrameActive = false;
@@ -151,6 +168,11 @@ internal static unsafe partial class OwnXR
 		aStick = CreateAction(mainSet, "stick", "Thumbstick", XrT.ActionVector2f, true);
 		aHaptic = CreateAction(mainSet, "haptic", "Vibration", XrT.ActionVibration, true);
 		aPose = CreateAction(mainSet, "hand_pose", "Hand pose", XrT.ActionPose, true);
+		aAim = CreateAction(mainSet, "aim_pose", "Aim pose", XrT.ActionPose, true);
+		aTriggerTouch = CreateAction(mainSet, "trigger_touch", "Index finger on the trigger", XrT.ActionBoolean, true);
+		aThumbTouch = CreateAction(mainSet, "thumb_touch", "Thumb on the stick", XrT.ActionBoolean, true);
+		aThumbButtons = CreateAction(mainSet, "thumb_touch_buttons", "Thumb on a face button", XrT.ActionBoolean, true);
+		aThumbRest = CreateAction(mainSet, "thumb_touch_rest", "Thumb on the thumb rest", XrT.ActionBoolean, true);
 		bool extras = Plugin.FrameBindings.Value;
 		if (extras)
 		{
@@ -191,6 +213,14 @@ internal static unsafe partial class OwnXR
 				Warn("hand space " + h + " failed (" + Result(r) + ")");
 			}
 			handSpace[h] = sp;
+			sci.Action = aAim;
+			sp = 0;
+			r = xrCreateActionSpace(session, &sci, &sp);
+			if (r < 0)
+			{
+				Warn("aim space " + h + " failed (" + Result(r) + ")");
+			}
+			aimSpace[h] = sp;
 		}
 		inputReady = true;
 		profileDirty = true;
@@ -228,6 +258,7 @@ internal static unsafe partial class OwnXR
 		Both(l, aStick, "input/thumbstick");
 		Both(l, aHaptic, "output/haptic");
 		Both(l, aPose, "input/grip/pose");
+		Both(l, aAim, "input/aim/pose");
 		// the Quest's own Menu button (left controller) -> the extra "menu" action, so Menu works without holding Y
 		int menu = Array.FindIndex(FrameControls.Extras, e => e.id == "menu");
 		if (menu >= 0 && extraActions[menu] != 0)
@@ -254,7 +285,70 @@ internal static unsafe partial class OwnXR
 		Both(l, aStick, "input/thumbstick");
 		Both(l, aHaptic, "output/haptic");
 		Both(l, aPose, "input/grip/pose");
+		Both(l, aAim, "input/aim/pose");
 		return l;
+	}
+
+	// The touch sensors per controller, suggested one by one where the runtime refuses them together (unknown paths
+	// on a profile): what it takes is used, the rest goes by the trigger's pull and the stick.
+	private static List<Bind> TouchSensors(string kind)
+	{
+		List<Bind> l = new List<Bind>();
+		Both(l, aTriggerTouch, "input/trigger/touch");
+		Both(l, aThumbTouch, "input/thumbstick/touch");
+		if (kind == "touch")
+		{
+			Both(l, aThumbRest, "input/thumbrest/touch");
+			l.Add(new Bind(aThumbButtons, "/user/hand/left/input/x/touch"));
+			l.Add(new Bind(aThumbButtons, "/user/hand/left/input/y/touch"));
+			l.Add(new Bind(aThumbButtons, "/user/hand/right/input/a/touch"));
+			l.Add(new Bind(aThumbButtons, "/user/hand/right/input/b/touch"));
+		}
+		else
+		{
+			if (kind == "index")
+			{
+				Both(l, aThumbRest, "input/trackpad/touch");
+				Both(l, aThumbButtons, "input/a/touch");
+				Both(l, aThumbButtons, "input/b/touch");
+			}
+			else
+			{
+				// the Frame: its thumb rest and face buttons, if the runtime has those paths
+				Both(l, aThumbRest, "input/thumbrest/touch");
+				l.Add(new Bind(aThumbButtons, "/user/hand/right/input/a/touch"));
+				l.Add(new Bind(aThumbButtons, "/user/hand/right/input/b/touch"));
+				l.Add(new Bind(aThumbButtons, "/user/hand/left/input/x/touch"));
+				l.Add(new Bind(aThumbButtons, "/user/hand/left/input/y/touch"));
+				Both(l, aThumbRest, "input/trackpad/touch");
+			}
+		}
+		return l;
+	}
+
+	// base + as many of the optional bindings as the runtime takes; returns the refused paths
+	private static List<string> SuggestOptional(string profile, List<Bind> ok, List<Bind> optional)
+	{
+		List<string> refused = new List<string>();
+		List<Bind> all = new List<Bind>(ok);
+		all.AddRange(optional);
+		if (Suggest(profile, all) >= 0)
+		{
+			ok.Clear();
+			ok.AddRange(all);
+			return refused;
+		}
+		foreach (Bind b in optional)
+		{
+			ok.Add(b);
+			if (Suggest(profile, ok) < 0)
+			{
+				ok.RemoveAt(ok.Count - 1);
+				refused.Add(b.Path);
+			}
+		}
+		Suggest(profile, ok);
+		return refused;
 	}
 
 	private static List<Bind> SimpleBindings()
@@ -264,6 +358,7 @@ internal static unsafe partial class OwnXR
 		Both(l, aSecondary, "input/menu/click");
 		Both(l, aHaptic, "output/haptic");
 		Both(l, aPose, "input/grip/pose");
+		Both(l, aAim, "input/aim/pose");
 		return l;
 	}
 
@@ -305,7 +400,14 @@ internal static unsafe partial class OwnXR
 		foreach (var (profile, binds) in all)
 		{
 			int r = Suggest(profile, binds);
-			Log("bindings for " + profile + (r >= 0 ? " accepted" : (" refused (" + Result(r) + ")")));
+			string touch = "";
+			if (r >= 0 && !profile.EndsWith("simple_controller"))
+			{
+				List<Bind> opt = TouchSensors(profile.Contains("oculus") ? "touch" : "index");
+				List<string> refused = SuggestOptional(profile, binds, opt);
+				touch = ", finger touch " + (opt.Count - refused.Count) + " of " + opt.Count + (refused.Count > 0 ? " (refused: " + string.Join(" ", refused) + ")" : "");
+			}
+			Log("bindings for " + profile + (r >= 0 ? " accepted" : (" refused (" + Result(r) + ")")) + touch);
 		}
 	}
 
@@ -323,10 +425,13 @@ internal static unsafe partial class OwnXR
 				all.Add(new Bind(extraActions[i], p));
 			}
 		}
+		List<Bind> touchOpt = TouchSensors("frame");
 		int r = Suggest(Profile, all);
 		if (r >= 0)
 		{
-			Log("Steam Frame bindings accepted (" + app.Count + " of the mod's own + " + (all.Count - app.Count) + " extra)");
+			List<string> tRefused = SuggestOptional(Profile, all, touchOpt);
+			Log("Steam Frame bindings accepted (" + app.Count + " of the mod's own + " + (all.Count - app.Count - (touchOpt.Count - tRefused.Count)) + " extra), finger touch "
+				+ (touchOpt.Count - tRefused.Count) + " of " + touchOpt.Count + (tRefused.Count > 0 ? " (refused: " + string.Join(" ", tRefused) + ")" : ""));
 			return;
 		}
 		r = Suggest(Profile, app);
@@ -349,7 +454,8 @@ internal static unsafe partial class OwnXR
 				}
 			}
 		}
-		Suggest(Profile, ok);
+		List<string> touchRefused = SuggestOptional(Profile, ok, touchOpt);
+		refused.AddRange(touchRefused);
 		Log("Steam Frame bindings: " + app.Count + " of the mod's own + " + (ok.Count - app.Count) + " extra" + (refused.Count > 0 ? (", refused: " + string.Join(" ", refused)) : ""));
 	}
 
@@ -391,6 +497,25 @@ internal static unsafe partial class OwnXR
 			secondary[h] = GetBool(aSecondary, handPath[h]);
 			stickClick[h] = GetBool(aStickClick, handPath[h]);
 			stick[h] = GetVec(aStick, handPath[h]);
+			triggerTouch[h] = GetBool(aTriggerTouch, handPath[h], out hasTriggerTouch[h]);
+			bool s0 = GetBool(aThumbTouch, handPath[h], out bool h0);
+			bool s1 = GetBool(aThumbButtons, handPath[h], out bool h1);
+			bool s2 = GetBool(aThumbRest, handPath[h], out bool h2);
+			thumbTouch[h] = s0 || s1 || s2;
+			hasThumbTouch[h] = h0 || h1 || h2;
+			bool[] now = { s0, s1, s2 };
+			for (int k = 0; k < 3; k++)
+			{
+				if (now[k] != thumbSrc[h, k])
+				{
+					thumbSrc[h, k] = now[k];
+					if (thumbLogs++ < 60)
+					{
+						Log("thumb touch " + (h == 0 ? "left " : "right ") + (k == 0 ? "stick" : (k == 1 ? "face button" : "thumb rest")) + (now[k] ? " on" : " off")
+							+ " (stick " + stick[h].x.ToString("0.00") + ", " + stick[h].y.ToString("0.00") + ")");
+					}
+				}
+			}
 		}
 		if (extraAttached)
 		{
@@ -431,6 +556,7 @@ internal static unsafe partial class OwnXR
 		for (int h = 0; h < 2; h++)
 		{
 			trigger[h] = grip[h] = 0f;
+			triggerTouch[h] = thumbTouch[h] = hasTriggerTouch[h] = hasThumbTouch[h] = false;
 			primary[h] = secondary[h] = stickClick[h] = false;
 			stick[h] = Vector2.zero;
 		}
@@ -481,6 +607,23 @@ internal static unsafe partial class OwnXR
 		return xrGetActionStateBoolean(session, &gi, &st) >= 0 && st.IsActive != 0 && st.CurrentState != 0;
 	}
 
+	private static bool GetBool(ulong action, ulong sub, out bool active)
+	{
+		active = false;
+		if (action == 0)
+		{
+			return false;
+		}
+		XrActionStateGetInfo gi = new XrActionStateGetInfo { Type = XrT.TypeActionStateGetInfo, Action = action, SubactionPath = sub };
+		XrActionStateBoolean st = new XrActionStateBoolean { Type = XrT.TypeActionStateBoolean };
+		if (xrGetActionStateBoolean(session, &gi, &st) < 0)
+		{
+			return false;
+		}
+		active = st.IsActive != 0;
+		return active && st.CurrentState != 0;
+	}
+
 	private static Vector2 GetVec(ulong action, ulong sub)
 	{
 		if (action == 0)
@@ -496,6 +639,22 @@ internal static unsafe partial class OwnXR
 	{
 		EnsureSynced();
 		return trigger[hand & 1];
+	}
+
+	/// <summary>The index finger on the trigger (has = the controller reports it).</summary>
+	public static bool TriggerTouch(int hand, out bool has)
+	{
+		EnsureSynced();
+		has = hasTriggerTouch[hand & 1];
+		return triggerTouch[hand & 1];
+	}
+
+	/// <summary>The thumb on the stick, thumb rest or a face button (has = the controller reports it).</summary>
+	public static bool ThumbTouch(int hand, out bool has)
+	{
+		EnsureSynced();
+		has = hasThumbTouch[hand & 1];
+		return thumbTouch[hand & 1];
 	}
 
 	public static float Grip(int hand)
@@ -571,7 +730,29 @@ internal static unsafe partial class OwnXR
 				}
 			}
 			PerfDiag.Named("xr own: xrLocateSpace (hand)", t0);
+			if (aimSpace[hand] != 0)
+			{
+				// the aim pose in the grip pose's space: fixed for a controller model
+				XrSpaceLocation al = new XrSpaceLocation { Type = XrT.TypeSpaceLocation };
+				if (xrLocateSpace(aimSpace[hand], handSpace[hand], time, &al) >= 0 && (al.LocationFlags & XrT.LocOrientationValid) != 0 && (al.LocationFlags & XrT.LocPositionValid) != 0)
+				{
+					aimInGrip[hand] = al.Pose;
+					hasAim[hand] = true;
+				}
+			}
 		}
 		Write(lastHand[hand], pos, ori);
+	}
+
+	/// <summary>The runtime's aim pose in its grip pose's space (OpenXR axes), once it has been seen.</summary>
+	public static bool GetAimInGrip(int hand, float[] pos, float[] ori)
+	{
+		hand &= 1;
+		if (!hasAim[hand])
+		{
+			return false;
+		}
+		Write(aimInGrip[hand], pos, ori);
+		return true;
 	}
 }

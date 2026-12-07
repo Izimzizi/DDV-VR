@@ -36,12 +36,18 @@ internal static class XR
 
 	public static void GetHandPose(int hand, float[] pos, float[] ori, long time) => OwnXR.GetHandPose(hand, pos, ori, time);
 
+	public static bool GetAimInGrip(int hand, float[] pos, float[] ori) => OwnXR.GetAimInGrip(hand, pos, ori);
+
 	/// <summary>Hands the drawn eye textures to the bridge, which submits them on the render thread.</summary>
 	public static void Submit(IntPtr left, IntPtr right) => OwnXR.Submit(left, right);
 
 	public static float Trigger(int hand) => OwnXR.Trigger(hand);
 
 	public static float Grip(int hand) => OwnXR.Grip(hand);
+
+	public static bool TriggerTouch(int hand, out bool has) => OwnXR.TriggerTouch(hand, out has);
+
+	public static bool ThumbTouch(int hand, out bool has) => OwnXR.ThumbTouch(hand, out has);
 
 	public static bool Primary(int hand) => OwnXR.Primary(hand);
 

@@ -11,6 +11,66 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Added
 
+- **Full body in first person** (test): see your whole body except the head. Its arms reach your controllers
+  (the elbows bend down and out, the shoulders follow long reaches, the forearms stretch a little if your arms are
+  longer than the character's), and it leans, bends and crouches with your head while the feet stay planted. Tools
+  stay in the hand `[Hands] ToolsHand` picks: in your right hand the body's own right hand holds the tool with the
+  game's grip. The body faces where your hands are and lets your head turn up to 45 deg on its own before following it (turning just your head no longer moves the shoulders), holds still while you stand (no idle sway), keeps its own upper body (the spine, shoulders and arms start from the character's rest pose - upright, shoulders level - instead of the game's animation, which turned the chest when holding a tool; the legs still walk with the game's animation and the fingers take the game's grip), and the elbow swings and the forearm turns with your wrist
+  (look at your watch). With it on, your eyes are at the character's eyes (its eye bones; the game's
+  first-person spot sits lower). It is drawn by a copy of the character, so the game's own animation is left untouched. `[View] FullBody` (off by default),
+  "Full body" in the settings menu.
+- **Fingers follow yours** on the controller: hold the grip for a fist (all but the index and thumb), the index
+  closes as you pull the trigger, the thumb closes on the stick or a face button when the other fingers close too.
+  Grip held with the index off the trigger points (the index straightens), with the thumb off gives a thumbs-up, and
+  the trigger pulled with the grip let go and the thumb on gives an OK sign. The poses start from the game's own (the
+  standing hand and a fist from its animations), tuned in game; the fingers bend only round their own hinge, so they
+  no longer lean toward the thumb, and the index rests along the other fingers and curls into the palm past the thumb.
+  **Adjust finger poses** (settings menu, Hands): make a pose with your other hand and tune each joint (bend, turn,
+  roll, move) with the tools-hand stick; saved to `BepInEx\config\ddvvr_finger_poses.txt`, which is read again when
+  you edit it by hand. The drawn body's
+  index moves apart from the other fingers (its own copy of the mesh, skin cut between them by where each vertex sits;
+  locked outfit meshes are measured first), so pointing doesn't stretch them. A hand holding a tool keeps the game's
+  grip round it. Gloves that join the index and middle finger past the knuckles (the Dreamlight armour) are
+  blended there, so the skin between them stretches far less when you point (it stretches in the game's own animation too). `[Hands] FingerTouch` (on).
+- Full body: in first person the torso stays under your head when the game counts a menu as open (also when its
+  camera goes off after loading in with no menu showing), so the arms no longer fold back over the body.
+- **Body calibration** for the full body: "Calibrate body (T-pose)" in the settings menu. Stand with your arms out
+  to the sides, hold both triggers for two seconds, let go to save (`[View] BodyCalibration`). The character's arms
+  then have your length, so its elbows bend where yours do, and its shoulders sit where yours are. It also measures the line each forearm turns round and the line each wrist bends round (turn your palms, then bend your wrists), so turning a palm turns only the forearm, the elbow stays put, and a bent wrist (web-shooter) keeps the forearm where it is; the drawn wrist never bends past 85 deg.
+- **Room scale in first person**: walk around your room and the character walks with you, along the ground it can
+  walk on (a wall or a drop stops it), smoothly from a few centimetres, so you stay in its body. `[View] RoomScale` (on), "Room scale" in the
+  settings menu.
+- **Menus at arm's length, pressed with a finger**: a game menu (inventory, map, quest log...) opens on a panel
+  within reach in front of you, a little low and tilted towards your eyes; touch it with a fingertip (either
+  hand) to press (it acts on touch, like a real button; menu tabs too), slide a held finger to scroll. The panel
+  stays where it opened while you go between tabs, pages and details, until the menus are closed. A dot shows where your finger is over. Stick and buttons still work. Menus opened at
+  something in the world (crafting, cooking, chests, stalls, the mailbox) open towards that thing. `[UI]
+  TouchMenus`, `PanelDistance`, `PanelWidth`, `PanelHeight`, `FingerTip`.
+- **Conversations in VR**: they stay in first person (or the diorama) instead of switching to the game's camera
+  (your view turns to face the speaker when they are off to the side); every other menu stays in your view too,
+  except those that show something with the game's camera (wardrobe, photo mode, house expansion, mounts);
+  what the villager says floats in a bubble over their head, and your answers are on the panel in front of you
+  (a long quest answer makes the panel bigger instead of being cut off). `[UI] BubbleHeight`, `BubbleScale`.
+- **Inventory, map and journal in your hand**: the inventory rises out of a backpack hanging from your off hand,
+  the map is a paper map and the quest log (and collection, Dreamlight duties) an open book, all held in your off
+  hand and facing you; press them with the other hand's finger. `[UI] HandMenus`, `HandMenuWidth`.
+- **A watch on your wrist**: the back of your off-hand wrist carries a watch with the time (the valley runs on your
+  real clock), your energy and your currencies; bring the wrist up and look to read it. The quest tracker shows
+  over it while you look, and the game's pop-ups (item gained, notifications, coins) rise out of it. `[UI] Watch`,
+  `WatchOffset`, `WatchSize`; `[Gestures] WristHud` (on: the watch shows its contents only on a wrist look).
+- **Tool ring**: holding the tool button shows your real tools in a ring around your hand instead of the flat
+  wheel; reach into one to pick it (it grows and turns), let go of the button to take it. The stick still works.
+  `[UI] ToolRing`, `ToolRingRadius`, `ToolRingModelSize`. The emote wheel stays the game's wheel, on the HUD screen.
+- **VR button pictures**: the game's button prompts (by "Talk", "Use tool", menu tabs...) show the button on your
+  VR controller that does that action now (Steam Frame layout or Quest / Index layout), drawn by the mod: a letter
+  on a disc, a stick with its arrows, a d-pad arrow, LT / RT / LB / RB, Menu's bars; on Quest / Index a held Y / X
+  (Menu / View) has a ring. `[UI] VRButtonPictures` (off: the game's Xbox pictures).
+- **Prompts where they belong**: the game's floating prompts (interact button, progress circle, quest marks) hang
+  over what they belong to only when it is near your character or you look right at it, and fade in and out;
+  item pickers stay on the screen, which comes within reach so they can be pressed. `[UI] PromptNear`,
+  `PromptLookAngle`.
+- In first person your character's body, clothes and hair are drawn as shadow only: you don't see them, but the
+  shadow on the ground stays. Hands, held items and tools stay visible.
 - `[Audio] HearFromHead` (on by default; VR settings menu: Hear from your head): the game's sound is heard from
   your head, so it comes from around you as you turn (diorama and build mode: as if you stood at the table's
   middle). Before, it came from the game's camera whichever way you looked. (#22)
@@ -122,6 +182,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Changed
 
+- The character's hands line up with the controller as SteamVR (the OpenXR runtime) defines it: the middle of
+  the fist on its grip pose, the knuckles along its aim pose (the controller's pointing ray), the thumb on top.
+  This replaces the mod's own 5 cm drop and 25° forward tilt. `[Hands] HandOffsets` and "Calibrate left / right
+  hand" still fine-tune it.
 - Build mode shows the house / valley on the diorama table, centred where the game's build camera looks and
   turned with it (the right stick still turns and zooms the game's camera). Both grips zoom, one grip drags; its
   size is kept apart from the valley's. This replaces the life-size view from the game's camera. (#22)
@@ -148,6 +212,14 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Removed
 
+- The pointer (right grip + A, `[Controls] PointerInteract`) and the VR screen's follow modes (`[UI] FollowMode`,
+  `HandWidth`, `HandOffset`, `ResolutionX`, `ResolutionY`, `MatchGameResolution`, `UIPlainRender`): menus are
+  pressed with a finger now; the screen always matches the game window and never takes the game's picture effects.
+- The hand HUD and hand wheels (`[UI] HandHud`, `HandHudScale`, `HandHudLeftOffset`, `HandHudRightOffset`,
+  `HandHudRightScale`, `HandWheels`, `HandWheelSize`, `HandWheelScale`, `HandWheelOffset`): replaced by the watch
+  and the tool ring.
+- `[UI] XboxButtonIcons` (replaced by `VRButtonPictures`), `PickerDistance`, `PickerHeight`, `PickerSize` and
+  `WorldPromptItemHeight` (pickers are on the reachable screen; prompts sit on top of what they belong to).
 - `[View] BuildModeTilt` (build mode is on the diorama table now) and `[Camera] MoveAudioListenerToHead` (it moved
   a Unity audio listener the game doesn't use; replaced by `[Audio] HearFromHead`). (#22)
 - The Normal view and its `[View] NormalViewZoom`, `NormalViewHeightOffset`, `NormalViewPitch` (the diorama view

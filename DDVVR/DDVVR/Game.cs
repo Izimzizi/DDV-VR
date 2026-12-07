@@ -200,7 +200,7 @@ internal static class Game
 		bool cameraOn = MainCam != null && MainCam.isActiveAndEnabled;
 		bool? walking = GameControls.ContextOn("PlayerMovement");
 		bool fishing = GameControls.ContextOn("FishingMinigame") == true;
-		MenuContext = Paused || !playerOn || !cameraOn || (walking == false && !HandHud.WheelOpen && !fishing) || menuCam;
+		MenuContext = Paused || !playerOn || !cameraOn || (walking == false && !ToolRing.WheelOpen && !fishing) || menuCam;
 		LogMenu(playerOn, cameraOn, walking);
 		BuildMode = GameControls.ContextOn("GridEditMovement") == true && !Paused && cameraOn;
 		Driving = VRRig.Ready && VRRig.I != null && VRRig.I.TrackingValid && playerOn && cameraOn && !MenuContext;
@@ -224,7 +224,7 @@ internal static class Game
 			wasMenu = MenuContext;
 			if (MenuContext)
 			{
-				UIPanel.RecenterForMenu();
+				ScreenPlace.Again();
 			}
 		}
 		SetView(PickView(playerOn, cameraOn));
@@ -256,9 +256,10 @@ internal static class Game
 		{
 			return ViewKind.BuildDiorama;
 		}
-		// Menus the game shows without its world camera, or with a UI camera, keep the view; when it keeps its
-		// camera on and takes the controls with no menu (wardrobe, conversations) it is showing something with it.
-		bool keep = !MenuContext || (Plugin.MenusInFirstPerson.Value && InWorld && (!cameraOn || menuCam));
+		// Menus and conversations keep your view; only menus that show something with the game's own camera
+		// (wardrobe, photo mode, house expansion...) switch to it.
+		ScreenPlace.ReadTop();
+		bool keep = !MenuContext || (Plugin.MenusInFirstPerson.Value && InWorld && !ScreenPlace.GameCameraMenu);
 		if (PlayerT != null && playerOn && keep)
 		{
 			if (Plugin.ViewMode.Value == "FirstPerson")
@@ -286,12 +287,42 @@ internal static class Game
 		VRRig.I?.RequestRecenter();
 	}
 
+	private static void LogCameras()
+	{
+		try
+		{
+			System.Text.StringBuilder sb = new System.Text.StringBuilder("Menu: the game's camera is off while walking is on; game camera ");
+			sb.Append(MainCam == null ? "none" : Util.Path(MainCam.transform) + " (enabled " + MainCam.enabled + ", object active " + MainCam.gameObject.activeInHierarchy + ")");
+			sb.Append(", Camera.main ").Append(Camera.main != null ? Util.Path(Camera.main.transform) : "none").Append(", cameras:");
+			foreach (Camera c in Resources.FindObjectsOfTypeAll<Camera>())
+			{
+				if (c == null || c.name.StartsWith("VR_"))
+				{
+					continue;
+				}
+				sb.Append("\n  ").Append(Util.Path(c.transform)).Append(" enabled ").Append(c.enabled).Append(" active ").Append(c.gameObject.activeInHierarchy)
+					.Append(" depth ").Append(c.depth).Append(" target ").Append(c.targetTexture != null);
+			}
+			Plugin.L.LogInfo(sb.ToString());
+		}
+		catch (System.Exception ex)
+		{
+			Plugin.L.LogWarning("Menu: camera list failed: " + ex.Message);
+		}
+	}
+
 	private static void LogMenu(bool playerOn, bool cameraOn, bool? walking)
 	{
 		int bits = (Paused ? 1 : 0) | (playerOn ? 2 : 0) | (cameraOn ? 4 : 0) | (walking == null ? 8 : walking.Value ? 16 : 0) | (menuCam ? 32 : 0);
 		if (bits != lastMenuBits && menuLogs++ < 60)
 		{
-			Plugin.L.LogInfo("Menu " + (MenuContext ? "on" : "off") + " (paused " + Paused + ", player " + playerOn + ", camera " + cameraOn + ", walking controls " + (walking?.ToString() ?? "unknown") + ", UI camera " + menuCam + ")");
+			Plugin.L.LogInfo("Menu " + (MenuContext ? "on" : "off") + " (paused " + Paused + ", player " + playerOn + ", camera " + cameraOn + ", walking controls " + (walking?.ToString() ?? "unknown") + ", UI camera " + menuCam + ", view " + View + ")");
+			if (MenuContext && playerOn && !cameraOn && walking == true)
+			{
+				// test: the game's camera goes off while you can still walk (seen after loading in, until a wardrobe
+				// visit): what is drawing then
+				LogCameras();
+			}
 		}
 		lastMenuBits = bits;
 	}

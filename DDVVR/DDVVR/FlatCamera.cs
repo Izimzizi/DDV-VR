@@ -8,7 +8,7 @@ namespace DDVVR;
 /// <summary>
 /// The game's flat camera (the one that draws to the window) must not draw the scene a third time: the VR eyes do.
 ///  - The game camera is made a URP Overlay camera, which draws nothing outside a camera stack.
-///  - Cameras the game stacks on it (except the VR screen's UI camera) get an empty culling mask.
+///  - Cameras the game stacks on it (except the VR screen's camera) get an empty culling mask.
 /// The layers they drew are remembered: together they are what the eyes draw (SceneMask).
 /// </summary>
 internal static class FlatCamera
@@ -51,7 +51,7 @@ internal static class FlatCamera
 			for (int i = 0; i < stack.Count; i++)
 			{
 				Camera c = stack[i];
-				if (c != null && (UIPanel.UICamera == null || c.Pointer != UIPanel.UICamera.Pointer))
+				if (c != null && (VrScreen.Cam == null || c.Pointer != VrScreen.Cam.Pointer))
 				{
 					Empty(c);
 				}
@@ -123,7 +123,7 @@ internal static class FlatCamera
 		{
 			mask |= Game.MainCam.cullingMask;
 		}
-		if (Plugin.HudOnScreen.Value && !WorldIcons.Active && !HandHud.Active)
+		if (Plugin.HudOnScreen.Value && !WorldPrompts.Active && !Watch.Active)
 		{
 			mask &= ~(1 << 5);
 		}

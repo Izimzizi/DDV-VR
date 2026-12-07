@@ -36,7 +36,7 @@ internal static class SettingsMenu
 
 	private static readonly string[] Sections = new string[10]
 	{
-		"General", "View", "First person", "Controls", "Hands", "Tools", "Hand HUD", "Screen", "Picture", "Eye matching"
+		"General", "View", "First person", "Controls", "Hands", "Tools", "Watch & wheel", "Screen", "Picture", "Eye matching"
 	};
 
 	private const int SecGeneral = 0;
@@ -51,7 +51,7 @@ internal static class SettingsMenu
 
 	private const int SecTools = 5;
 
-	private const int SecHandHud = 6;
+	private const int SecWatch = 6;
 
 	private const int SecScreen = 7;
 
@@ -147,6 +147,13 @@ internal static class SettingsMenu
 		Bool("Match the character's size", Plugin.MatchCharacterSize, "The world is scaled so your eyes are at the character's eyes (your floor on its feet). Off = life size.");
 		Bool("Body faces where you look", Plugin.BodyFacesHead, "Off = the character turns to the walking direction, as in the game.");
 		Bool("Hide body", Plugin.HideBodyInFirstPerson, "So you don't look out of the character's head.");
+		Bool("Full body", Plugin.FullBody, "See your whole body (not the head): its arms reach your controllers, it leans and crouches with you. Tools stay in your tools hand.");
+		Act("  Calibrate body (T-pose) ...", () =>
+		{
+			Close();
+			BodyCalibration.Start();
+		}, "Arms straight out to the sides, hold both triggers for 2 s, let go to save: your arm length and shoulders for the full body.");
+		Bool("Room scale", Plugin.RoomScale, "Walk around your room and the character comes with you (where it can walk).");
 
 		Page(SecControls);
 		Head("Turning / walking (first person)");
@@ -156,9 +163,8 @@ internal static class SettingsMenu
 		Choice("Turn vignette", Plugin.TurnVignette, "First person: the edges of the view darken while you turn with the stick.");
 		Choice("Walk direction", Plugin.MovementDirection, "Head = where you look, OffHand = where the left controller points, Aim = where the right controller points.");
 		Head("Buttons");
-		Bool("Pointer", Plugin.PointerInteract, "Right grip + A = pointer on / off. While on, A interacts with what it points at, or walks there.");
-		Bool("Gestures", Plugin.GesturesOn, "Over the shoulder + grip = inventory, wave / clap = emote, look at your left wrist = hand HUD.");
-		Bool("Hand HUD only on a wrist look", Plugin.WristHud);
+		Bool("Gestures", Plugin.GesturesOn, "Over the shoulder + grip = inventory, wave / clap = emote, look at your wrist = watch.");
+		Bool("Watch shows only on a wrist look", Plugin.WristHud);
 
 		Page(SecHands);
 		{
@@ -174,6 +180,11 @@ internal static class SettingsMenu
 				Close();
 				ItemCalibration.StartHand(leftController: false);
 			}, "Left grip = grab and move it, A = save, B = default, right stick click = cancel.");
+			Act("  Adjust finger poses ...", () =>
+			{
+				Close();
+				FingerEditor.Start();
+			}, "Make the pose with your other hand. Tools-hand stick = bend / sideways, grip + stick = roll, trigger + stick = move the joint (up / down along the finger, left / right toward the palm), A / B = next / previous joint, trigger + A = reset joint, stick click = save, trigger + B = cancel.");
 		}
 
 		Page(SecTools);
@@ -193,34 +204,40 @@ internal static class SettingsMenu
 			Num("  crank needed (degrees)", Plugin.ReelCrankDegrees, 30f, 30f, 720f, "0");
 		}
 
-		Page(SecHandHud);
-		Bool("Energy + objectives on left hand", Plugin.HandHud);
-		Num("  their size", Plugin.HandHudScale, 5E-05f, 0.0001f, 0.002f, "0.#####");
-		Head("Right hand icons");
-		Vec("  left / right", Plugin.HandHudRightOffset, 0, 0.02f);
-		Vec("  up / down", Plugin.HandHudRightOffset, 1, 0.02f);
-		Vec("  forward / back", Plugin.HandHudRightOffset, 2, 0.02f);
-		Num("  size", Plugin.HandHudRightScale, 0.1f, 0.3f, 3f);
-		Head("Wheels");
-		Bool("Tool wheel on right hand, emote wheel on left", Plugin.HandWheels);
-		Num("  wheel size (m)", Plugin.HandWheelSize, 0.05f, 0.1f, 1.5f);
+		Page(SecWatch);
+		Bool("Watch on your wrist", Plugin.Watch, "Time, energy and currencies on the back of your off-hand wrist; quest and pop-ups over it.");
+		Num("  watch size (m)", Plugin.WatchSize, 0.005f, 0.03f, 0.15f, "0.000");
+		Vec("  out of the wrist", Plugin.WatchOffset, 0, 0.005f);
+		Vec("  along the arm", Plugin.WatchOffset, 2, 0.01f);
+		Head("In your hand");
+		Bool("Inventory, map, journal in your hand", Plugin.HandMenus, "Held in your off hand: a backpack, a paper map, a book.");
+		Num("  their width (m)", Plugin.HandMenuWidth, 0.05f, 0.2f, 1f, "0.00");
+		Head("Tool wheel");
+		Bool("Real tools in a ring", Plugin.ToolRing, "Hold the tool button: your tools float around your hand; reach into one to pick it.");
+		Num("  ring size (m)", Plugin.ToolRingRadius, 0.01f, 0.06f, 0.3f, "0.00");
+		Num("  tool size (m)", Plugin.ToolRingModelSize, 0.005f, 0.03f, 0.15f, "0.000");
 		Num("  purple cloud size", Plugin.ToolCloudScale, 0.1f, 0.1f, 3f);
 
 		Page(SecScreen);
-		Choice("Screen position", Plugin.UIFollowMode, "Where the HUD / menu screen lives.");
-		Num("Screen distance (m)", Plugin.UIDistance, 0.1f, 0.5f, 4f);
-		Num("Screen width (m)", Plugin.UIWidth, 0.1f, 0.4f, 4f);
-		Num("Screen height", Plugin.UIHeightOffset, 0.05f, -1f, 1f);
+		Head("Menu panel");
+		Bool("Press menus with a finger", Plugin.TouchMenus, "Push a fingertip into the panel to press; drag to scroll. Stick and buttons work as well.");
+		Num("  panel distance (m)", Plugin.PanelDistance, 0.05f, 0.25f, 1.5f);
+		Num("  panel width (m)", Plugin.PanelWidth, 0.05f, 0.3f, 2f);
+		Num("  panel height", Plugin.PanelHeight, 0.05f, -1f, 0.5f);
+		Head("HUD screen (no menu open)");
+		Num("  distance (m)", Plugin.UIDistance, 0.1f, 0.5f, 4f);
+		Num("  width (m)", Plugin.UIWidth, 0.1f, 0.4f, 4f);
+		Num("  height", Plugin.UIHeightOffset, 0.05f, -1f, 1f);
 		Bool("Menus stay in first person", Plugin.MenusInFirstPerson, "Map, quest log, settings... open in front of you without leaving first person.");
-		Bool("Screen at the game's resolution", Plugin.UIMatchGameResolution, "Keeps the game's menus whole and centred. Set the game's own resolution higher for sharper text.");
 		Head("Title screen");
 		Bool("Title screen room", Plugin.MenuTheater, "Before the game world: a quiet room with a big fixed screen.");
 		Num("  big screen distance (m)", Plugin.TheaterScreenDistance, 0.25f, 1f, 10f);
 		Num("  big screen width (m)", Plugin.TheaterScreenWidth, 0.25f, 1f, 12f);
 		Head("Prompts");
-		Bool("Prompts float in the world", Plugin.WorldPrompts, "Interact buttons, progress circles, speech bubbles hang at what they belong to.");
-		Num("Prompt size", Plugin.WorldPromptSize, 0.0001f, 0.0001f, 0.005f, "0.####");
-		Bool("Xbox button pictures", Plugin.XboxButtonIcons);
+		Bool("Prompts float in the world", Plugin.WorldPrompts, "Interact buttons, progress circles, speech hang over what they belong to, when it is near you or you look at it.");
+		Num("  prompt size", Plugin.WorldPromptSize, 0.0001f, 0.0001f, 0.005f, "0.####");
+		Num("  show within (game units)", Plugin.PromptNear, 0.5f, 0f, 30f, "0.0");
+		Bool("VR button pictures", Plugin.VRButtonPictures, "Button prompts show your VR controller's buttons. Off: Xbox pictures.");
 
 		Page(SecPicture);
 		Bool("Post processing", Plugin.PostProcessing, "The game's colour grading, bloom...");
@@ -841,7 +858,7 @@ internal static class SettingsMenu
 				Build();
 				Open = true;
 				canvasGo.SetActive(value: true);
-				UIPanel.RecenterForMenu();
+				ScreenPlace.Again();
 				Render();
 				Controls.Haptic(Hand.Off, 0.6f, 0.1f);
 				Plugin.L.LogInfo("Settings menu opened");
@@ -901,7 +918,7 @@ internal static class SettingsMenu
 
 	private static void CreateCanvas()
 	{
-		if (UIPanel.UICamera == null)
+		if (VrScreen.Cam == null)
 		{
 			return;
 		}
@@ -910,7 +927,7 @@ internal static class SettingsMenu
 		canvasGo.layer = 5;
 		Canvas canvas = canvasGo.AddComponent<Canvas>();
 		canvas.renderMode = RenderMode.ScreenSpaceCamera;
-		canvas.worldCamera = UIPanel.UICamera;
+		canvas.worldCamera = VrScreen.Cam;
 		canvas.planeDistance = 0.5f;
 		canvas.sortingOrder = 32000;
 		Font font = UIFont();

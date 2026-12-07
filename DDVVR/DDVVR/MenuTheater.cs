@@ -6,11 +6,11 @@ namespace DDVVR;
 
 // Title screen room: before the game world is loaded (intros, title / start menu, loading) the player stands in
 // a quiet room far above the map, in front of a big fixed screen that shows the game's menus. The VR screen
-// quad (UIPanel) is placed on the frame here; the room is a night-sky dome with sharp stars (small quads, not
+// quad (VrScreen) is placed on the frame here; the room is a night-sky dome with sharp stars (small quads, not
 // texture pixels) and the game's own constellation pictures (ConstellationAtlas, loaded with the render pipeline
 // from the start), a floor and a glow behind the screen.
 // Everything uses the plain UI shader (unlit), and the game's render effects are skipped for the eyes here
-// (UIPanel.IsUICam), so no fog / sky / weather of the game's scene reaches the room.
+// (VrScreen), so no fog / sky / weather of the game's scene reaches the room.
 internal static class MenuTheater
 {
 	private static readonly Vector3 Origin = new Vector3(0f, 5000f, 0f);

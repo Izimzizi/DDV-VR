@@ -31,7 +31,7 @@ internal static class Gestures
 	public static void Update()
 	{
 		VRRig rig = VRRig.I;
-		if (!VRRig.Ready || rig == null || !rig.TrackingValid || !Plugin.GesturesOn.Value || SettingsMenu.Open)
+		if (!VRRig.Ready || rig == null || !rig.TrackingValid || !Plugin.GesturesOn.Value || SettingsMenu.Open || FingerEditor.Active)
 		{
 			WristLook = false;
 			wristSince = -1f;
