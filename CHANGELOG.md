@@ -252,6 +252,14 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Fixed
 
+- Full body: taking out or putting away the fishing rod twisted the arms and hands. The rod's mesh hangs under the
+  character, so the body was built again each time it came or went, in the middle of the take-out animation. Tools
+  no longer count as part of the body (they were already left out of what it draws). A log line now says why the
+  body is built again ("Full body: building again - added / gone").
+- Full body: the arms were sometimes broken right after loading in. You stand in the world before the game's
+  loading screen is gone, and the game's camera stays off until it is; the body was sometimes built then, from the
+  character's spawn pose (turned away from you). The body is now built only once the game's camera is back on. Log
+  lines say why the body is thrown away and whether it was built in a menu.
 - Menus (the title screen, the inventory and others) were cut off or off centre on the VR screen. The game places
   parts of its menus by the window size, and the VR screen was drawn at a different size; it now follows the game
   window (`[UI] MatchGameResolution`, on by default). (#15)

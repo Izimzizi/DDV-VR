@@ -46,6 +46,10 @@ internal static class Game
 	/// <summary>The game is paused (time scale 0).</summary>
 	public static bool Paused;
 
+	/// <summary>The game's own camera draws. It is off while the game loads the world (the loading screen, also
+	/// after you already stand in the world) and in some menus.</summary>
+	public static bool CameraOn;
+
 	/// <summary>A menu, pause, conversation or anything else that takes the walking controls away.</summary>
 	public static bool MenuContext;
 
@@ -198,6 +202,7 @@ internal static class Game
 		Paused = Time.timeScale < 0.01f;
 		bool playerOn = Alive(Ply);
 		bool cameraOn = MainCam != null && MainCam.isActiveAndEnabled;
+		CameraOn = cameraOn;
 		bool? walking = GameControls.ContextOn("PlayerMovement");
 		bool fishing = GameControls.ContextOn("FishingMinigame") == true;
 		MenuContext = Paused || !playerOn || !cameraOn || (walking == false && !ToolRing.WheelOpen && !fishing) || menuCam;

@@ -172,7 +172,7 @@ internal static class FullBody
 		if (Game.PlayerT != player)
 		{
 			player = Game.PlayerT;
-			Destroy();
+			Destroy("the player changed");
 		}
 		if (!On)
 		{
@@ -182,7 +182,20 @@ internal static class FullBody
 		if (built && (cloneGo == null || cloneGo.WasCollected || visualRoot == null || visualRoot.WasCollected))
 		{
 			// the scene went, or the character's visual
-			Destroy();
+			Destroy(cloneGo == null || cloneGo.WasCollected ? "the clone went" : "the character's visual went");
+		}
+		if (!Game.CameraOn)
+		{
+			// Not built (or built again) while the game's camera is off: at load-in the loading screen is still up while
+			// you already stand in the world, and the game holds the character turned away in its spawn pose. A body
+			// built then measured that pose and folded the arms (log: built during "Menu on ... camera False"). The
+			// camera coming back is the end of the loading screen; an existing body stays as it is meanwhile.
+			if (!built && !waitLogged)
+			{
+				waitLogged = true;
+				Plugin.L.LogInfo("Full body: waiting for the game's camera (loading screen) before building");
+			}
+			return;
 		}
 		if (Time.unscaledTime < nextCheck)
 		{
@@ -198,7 +211,8 @@ internal static class FullBody
 			}
 			if (!built || sig != signature)
 			{
-				Destroy();
+				LogRebuild();
+				Destroy(null);
 				signature = sig;
 				Build();
 			}
@@ -206,7 +220,7 @@ internal static class FullBody
 		catch (Exception ex)
 		{
 			Log("building the body failed: " + ex.Message);
-			Destroy();
+			Destroy(null);
 		}
 	}
 
@@ -260,15 +274,70 @@ internal static class FullBody
 			return null;
 		}
 		System.Text.StringBuilder sb = new System.Text.StringBuilder();
+		sigNamesNow.Clear();
 		sb.Append(root.Pointer.ToInt64()).Append(';');
 		foreach (SkinnedMeshRenderer r in root.GetComponentsInChildren<SkinnedMeshRenderer>(false))
 		{
-			if (r != null && r.enabled && r.sharedMesh != null)
+			if (IsBodyPiece(r))
 			{
 				sb.Append(r.Pointer.ToInt64()).Append(':').Append(r.sharedMesh.Pointer.ToInt64()).Append(';');
+				sigNamesNow.Add(r.name + " (" + r.sharedMesh.name + ")");
 			}
 		}
 		return sb.ToString();
+	}
+
+	// Why the clone is built again: the body pieces that came or went since the last build, and what the game is
+	// doing right then.
+	private static readonly List<string> sigNamesNow = new List<string>();
+	private static readonly List<string> sigNamesBuilt = new List<string>();
+	private static int rebuildLogs;
+	private static int destroyLogs;
+	private static bool waitLogged;
+
+	private static void LogRebuild()
+	{
+		if (built && rebuildLogs++ < 20)
+		{
+			List<string> added = sigNamesNow.FindAll(n => !sigNamesBuilt.Contains(n));
+			List<string> gone = sigNamesBuilt.FindAll(n => !sigNamesNow.Contains(n));
+			Tool eq = null;
+			try
+			{
+				eq = Game.Ply?.Toolbox?.EquippedTool;
+			}
+			catch
+			{
+			}
+			Plugin.L.LogInfo("Full body: building again - added: " + (added.Count > 0 ? string.Join(", ", added) : "none")
+				+ "; gone: " + (gone.Count > 0 ? string.Join(", ", gone) : "none")
+				+ "; held item " + HeldItem.CurrentItem + ", equipped " + (eq != null ? eq.GetIl2CppType().Name + (eq.IsEquippingTool ? " (equipping)" : "") + (eq.IsUsingTool ? " (in use)" : "") : "none")
+				+ ", busy " + HeldItem.PlayerBusy() + ", item hand " + (HeldItem.HandBone != null ? HeldItem.HandBone.name : "none"));
+		}
+		sigNamesBuilt.Clear();
+		sigNamesBuilt.AddRange(sigNamesNow);
+	}
+
+	// A skinned renderer that belongs to the body: drawn, not our own hands, not something held, not a tool (the
+	// fishing rod's mesh hangs under avatarFull/root_rod). Only these are drawn by the clone, and only a change in
+	// these builds it again: a tool coming out mid-animation would otherwise rebuild it from the take-out pose.
+	private static string EquippedName()
+	{
+		try
+		{
+			Tool eq = Game.Ply?.Toolbox?.EquippedTool;
+			return eq != null ? eq.GetIl2CppType().Name + (eq.IsEquippingTool ? " (equipping)" : "") : "none";
+		}
+		catch
+		{
+			return "?";
+		}
+	}
+
+	private static bool IsBodyPiece(SkinnedMeshRenderer r)
+	{
+		return r != null && r.enabled && r.sharedMesh != null && !CharacterHands.IsOurs(r.transform) && !HeldItem.InHands(r.transform)
+			&& r.GetComponentInParent<Tool>() == null;
 	}
 
 	// ---------- building the clone ----------
@@ -322,7 +391,7 @@ internal static class FullBody
 		List<string> taken = new List<string>(), left = new List<string>();
 		foreach (SkinnedMeshRenderer r in visualRoot.GetComponentsInChildren<SkinnedMeshRenderer>(false))
 		{
-			if (r == null || !r.enabled || r.sharedMesh == null || CharacterHands.IsOurs(r.transform) || HeldItem.InHands(r.transform) || r.GetComponentInParent<Tool>() != null)
+			if (!IsBodyPiece(r))
 			{
 				continue;
 			}
@@ -495,7 +564,8 @@ internal static class FullBody
 			+ "; left out: " + (left.Count == 0 ? "nothing" : string.Join(", ", left)) + "; spine " + string.Join(" > ", spine.ConvertAll(t => t.name))
 			+ ", legs " + (legL != null ? "L" : "-") + (legR != null ? "R" : "-") + ", forearm twist bones " + armL.Twist.Count + " / " + armR.Twist.Count
 			+ ", fingers " + armL.OtherFingers.Count + " / " + armR.OtherFingers.Count + ", thumb " + (armL.HasThumb ? "L" : "-") + (armR.HasThumb ? "R" : "-")
-			+ ", eyes " + (gameEyeL != null && gameEyeR != null ? "yes" : "no") + ", body turn " + (gameBody != null ? gameBody.name : "-"));
+			+ ", eyes " + (gameEyeL != null && gameEyeR != null ? "yes" : "no") + ", body turn " + (gameBody != null ? gameBody.name : "-")
+			+ "; built in a menu " + Game.MenuContext + ", cutscene " + Game.InCutscene + ", equipped " + EquippedName());
 	}
 
 	// The rig has one bone for the middle, ring and little fingers (Finger2) beside the index (Finger1); some skin
@@ -1238,8 +1308,14 @@ internal static class FullBody
 		}
 	}
 
-	private static void Destroy()
+	// why: logged when a built clone is thrown away for a reason other than a signature change (which LogRebuild
+	// logs), with the menu state, to tell a rebuild at load-in apart from the first build.
+	private static void Destroy(string why)
 	{
+		if (built && why != null && destroyLogs++ < 20)
+		{
+			Plugin.L.LogInfo("Full body: thrown away (" + why + "); menu " + Game.MenuContext + ", cutscene " + Game.InCutscene + ", first person " + Game.FirstPerson);
+		}
 		built = false;
 		signature = null;
 		pairs.Clear();
