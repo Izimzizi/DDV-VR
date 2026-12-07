@@ -202,6 +202,12 @@ becomes that version's section, and the release notes on GitHub are taken from i
   the same, so existing `ddv.vr.cfg` files keep working, and the menu has the same pages and rows. The settings
   are in `Settings.cs`, the menu in `SettingsMenu` (input), `.Pages` (rows) and `.Panel` (drawing). Edits to
   `ddv.vr.cfg` outside the game are now noticed by a file watcher instead of checking the file every second.
+- The render fixes are rewritten (no King-EJ code left): render passes in `RenderFix`, picture effects (depth of
+  field, fog, detail distance) in `RenderFix.Picture`, the URP asset (shadows, extra lights, MSAA) and the eyes' cull
+  distance in `RenderFix.Urp`. A change to one of their settings applies at once instead of within 2 to 5 s;
+  picture-effect profiles are searched again when a scene loads or unloads, and the eyes' shadow settings are put
+  back right after the game applies its own shadow settings. The slower checks stay only to catch the game
+  changing things on its own.
 - **Menus stay in first person:** with the first person view, the map, quest log, settings and other menus open
   on the screen in front of you instead of switching to the game's camera. Menus that show something
   with the game's camera (wardrobe, photo mode, house expansion, mounts) still use it. `[UI] MenusInFirstPerson` (on
