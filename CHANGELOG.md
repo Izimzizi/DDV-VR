@@ -24,7 +24,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   rest or a face button. The poses are the game's own (the standing hand and a fist from its animations). The drawn body's
   index moves apart from the other fingers (its own copy of the mesh, skin cut between them by where each vertex sits;
   locked outfit meshes are measured first), so pointing doesn't stretch them. A hand holding a tool keeps the game's
-  grip round it. `[Hands] FingerTouch` (on).
+  grip round it. Gloves that join the index and middle finger past the knuckles (the Dreamlight armour) are
+  blended there, so the skin between them stretches far less when you point (it stretches in the game's own animation too). `[Hands] FingerTouch` (on).
 - **Body calibration** for the full body: "Calibrate body (T-pose)" in the settings menu. Stand with your arms out
   to the sides, hold both triggers for two seconds, let go to save (`[View] BodyCalibration`). The character's arms
   then have your length, so its elbows bend where yours do, and its shoulders sit where yours are. It also measures the line each forearm turns round and the line each wrist bends round (turn your palms, then bend your wrists), so turning a palm turns only the forearm, the elbow stays put, and a bent wrist (web-shooter) keeps the forearm where it is; the drawn wrist never bends past 85 deg.

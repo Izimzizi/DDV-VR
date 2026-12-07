@@ -702,8 +702,13 @@ internal static class FullBody
 					w.weight3 = ww[3];
 					bw[v] = w;
 				}
-				DumpHands(p.Src.name, bones, before, bw, vpos, bpose, rt, cb);
-				if (mixed == 0)
+				int fused = BlendFused(bw, (measured ?? m).triangles, slot);
+				DumpHands(p.Src.name, bones, before, bw, vpos, bpose, rt, cb, measured ?? m);
+				if (fused > 0)
+				{
+					how += ", fingers fused past the knuckles: " + fused + " vertices blended";
+				}
+				if (mixed == 0 && fused == 0)
 				{
 					notes.Add(p.Src.name + ": no skin on both" + how);
 					if (measured != null)
@@ -732,13 +737,191 @@ internal static class FullBody
 		Log("fingers split from the index: " + (notes.Count == 0 ? "no mesh on the finger bones" : string.Join("; ", notes)));
 	}
 
+	// Some outfits (the Dreamlight armour) model the index and the middle finger joined along their length: triangles
+	// run straight from skin on one finger to skin on the other, also past the knuckles, so the web tears open when
+	// the index bends alone (up to 7x its length; in the game's own animation too). Recorded open / bent hands
+	// (.decomp/avatar, ddvvr_fingers_pose_*): blending the vertices on those triangles 40% toward the other finger's
+	// matching joint, and the next ring of vertices 20%, brings the worst stretch from 6.9x to 2.7x. Hands joined only at
+	// the base (a normal web, as most outfits) are left alone. Returns how many vertices were blended.
+	private static int BlendFused(Il2CppStructArray<BoneWeight> bw, Il2CppStructArray<int> tri, int[,,] slot)
+	{
+		if (tri == null)
+		{
+			return 0;
+		}
+		int nv = bw.Length;
+		// the matching joint of the other finger (index <-> middle group), per bone slot
+		Dictionary<int, int> pair = new Dictionary<int, int>();
+		// 0 index, 1 middle group; joint 0 = base
+		Dictionary<int, (int side, int ch, int joint)> fing = new Dictionary<int, (int, int, int)>();
+		for (int side = 0; side < 2; side++)
+		{
+			for (int c = 0; c < 3; c++)
+			{
+				int a = slot[side, 0, c], b = slot[side, 1, c];
+				if (a >= 0)
+				{
+					fing[a] = (side, 0, c);
+				}
+				if (b >= 0)
+				{
+					fing[b] = (side, 1, c);
+				}
+				if (a >= 0 && b >= 0)
+				{
+					pair[a] = b;
+					pair[b] = a;
+				}
+			}
+		}
+		// per vertex: the side and finger it is mostly on (more than half), and the joint it is mostly on
+		int[] onSide = new int[nv], onCh = new int[nv], onJoint = new int[nv];
+		bool[] anyFinger = new bool[nv];
+		for (int v = 0; v < nv; v++)
+		{
+			onSide[v] = -1;
+			BoneWeight w = bw[v];
+			int[] bi = { w.boneIndex0, w.boneIndex1, w.boneIndex2, w.boneIndex3 };
+			float[] ww = { w.weight0, w.weight1, w.weight2, w.weight3 };
+			float[,] sum = new float[2, 2];
+			float best = 0f;
+			int bestJoint = -1;
+			for (int j = 0; j < 4; j++)
+			{
+				if (ww[j] > 0f && fing.TryGetValue(bi[j], out var f))
+				{
+					anyFinger[v] |= pair.ContainsKey(bi[j]);
+					sum[f.side, f.ch] += ww[j];
+					if (ww[j] > best)
+					{
+						best = ww[j];
+						bestJoint = f.joint;
+					}
+				}
+			}
+			for (int side = 0; side < 2; side++)
+			{
+				for (int ch = 0; ch < 2; ch++)
+				{
+					if (sum[side, ch] > 0.5f)
+					{
+						onSide[v] = side;
+						onCh[v] = ch;
+						onJoint[v] = bestJoint;
+					}
+				}
+			}
+		}
+		// the triangles' edges from one finger to the other, and whether any of them is past the knuckles
+		HashSet<int> bridge = new HashSet<int>();
+		Dictionary<int, List<int>> next = new Dictionary<int, List<int>>();
+		bool pastKnuckle = false;
+		for (int i = 0; i + 2 < tri.Length; i += 3)
+		{
+			for (int e = 0; e < 3; e++)
+			{
+				int x = tri[i + e], y = tri[i + (e + 1) % 3];
+				if (x >= nv || y >= nv || (!anyFinger[x] && !anyFinger[y]))
+				{
+					continue;
+				}
+				if (!next.TryGetValue(x, out List<int> nx))
+				{
+					next[x] = nx = new List<int>();
+				}
+				nx.Add(y);
+				if (!next.TryGetValue(y, out List<int> ny))
+				{
+					next[y] = ny = new List<int>();
+				}
+				ny.Add(x);
+				if (onSide[x] >= 0 && onSide[x] == onSide[y] && onCh[x] != onCh[y])
+				{
+					bridge.Add(x);
+					bridge.Add(y);
+					pastKnuckle |= onJoint[x] > 0 || onJoint[y] > 0;
+				}
+			}
+		}
+		if (!pastKnuckle)
+		{
+			return 0;
+		}
+		HashSet<int> ring = new HashSet<int>();
+		foreach (int v in bridge)
+		{
+			if (next.TryGetValue(v, out List<int> n))
+			{
+				foreach (int u in n)
+				{
+					if (!bridge.Contains(u) && anyFinger[u])
+					{
+						ring.Add(u);
+					}
+				}
+			}
+		}
+		foreach (int v in bridge)
+		{
+			bw[v] = Toward(bw[v], pair, 0.4f);
+		}
+		foreach (int v in ring)
+		{
+			bw[v] = Toward(bw[v], pair, 0.2f);
+		}
+		return bridge.Count + ring.Count;
+	}
+
+	// a share of each finger weight moves to the other finger's matching joint; the 4 strongest are kept
+	private static BoneWeight Toward(BoneWeight w, Dictionary<int, int> pair, float share)
+	{
+		Dictionary<int, float> sum = new Dictionary<int, float>();
+		int[] bi = { w.boneIndex0, w.boneIndex1, w.boneIndex2, w.boneIndex3 };
+		float[] ww = { w.weight0, w.weight1, w.weight2, w.weight3 };
+		for (int j = 0; j < 4; j++)
+		{
+			if (ww[j] <= 0f)
+			{
+				continue;
+			}
+			float keep = ww[j];
+			if (pair.TryGetValue(bi[j], out int o))
+			{
+				keep *= 1f - share;
+				sum[o] = (sum.TryGetValue(o, out float a) ? a : 0f) + ww[j] * share;
+			}
+			sum[bi[j]] = (sum.TryGetValue(bi[j], out float b) ? b : 0f) + keep;
+		}
+		List<KeyValuePair<int, float>> list = new List<KeyValuePair<int, float>>(sum);
+		list.Sort((x, y) => y.Value.CompareTo(x.Value));
+		float total = 0f;
+		for (int j = 0; j < list.Count && j < 4; j++)
+		{
+			total += list[j].Value;
+		}
+		BoneWeight r = new BoneWeight();
+		for (int j = 0; j < list.Count && j < 4; j++)
+		{
+			int k = list[j].Key;
+			float x = list[j].Value / total;
+			switch (j)
+			{
+				case 0: r.boneIndex0 = k; r.weight0 = x; break;
+				case 1: r.boneIndex1 = k; r.weight1 = x; break;
+				case 2: r.boneIndex2 = k; r.weight2 = x; break;
+				default: r.boneIndex3 = k; r.weight3 = x; break;
+			}
+		}
+		return r;
+	}
+
 	// A mesh the game locked (the combined body: no vertices or skin weights to read) is rebuilt for the clone: baked
 	// as it is posed now (positions, normals, UVs, triangles - the shape keys as they are), and its skin weights
 	// measured - each bone in turn moved 1 m (its children kept in place) and baked again: how far a vertex followed
 	// is its weight on that bone (as CharacterHands does for the hands). The bones' bind poses are where they are now.
 	// Up to 4 bones per vertex (the strongest), as the GPU skins.
 	private static void DumpHands(string piece, Il2CppReferenceArray<Transform> bones, BoneWeight[] before, Il2CppStructArray<BoneWeight> after, Vector3[] vpos,
-		Il2CppStructArray<Matrix4x4> bpose, Transform rt, Il2CppReferenceArray<Transform> cb)
+		Il2CppStructArray<Matrix4x4> bpose, Transform rt, Il2CppReferenceArray<Transform> cb, Mesh tris)
 	{
 		try
 		{
@@ -776,13 +959,31 @@ internal static class FullBody
 				}
 				sb.Append('\n');
 			}
-			string path = System.IO.Path.Combine(BepInEx.Paths.BepInExRootPath, "ddvvr_fingers_" + piece + ".csv");
+			// the triangles touching the hands (which skin stretches between which vertices)
+			sb.Append("# t,a,b,c\n");
+			Il2CppStructArray<int> tri = tris != null ? tris.triangles : null;
+			int nv = vpos != null ? Math.Min(before.Length, vpos.Length) : 0;
+			for (int i = 0; tri != null && i + 2 < tri.Length; i += 3)
+			{
+				int a0 = tri[i], a1 = tri[i + 1], a2 = tri[i + 2];
+				if (a0 < nv && a1 < nv && a2 < nv && (OnHand(before[a0], hand) || OnHand(before[a1], hand) || OnHand(before[a2], hand)))
+				{
+					sb.Append("t,").Append(a0).Append(',').Append(a1).Append(',').Append(a2).Append('\n');
+				}
+			}
+			// one file per outfit (its vertex count), so trying another outfit doesn't overwrite the last
+			string path = System.IO.Path.Combine(BepInEx.Paths.BepInExRootPath, "ddvvr_fingers_" + piece + "_" + before.Length + ".csv");
 			System.IO.File.WriteAllText(path, sb.ToString());
 		}
 		catch (Exception ex)
 		{
 			Log("finger skin dump failed: " + ex.Message);
 		}
+	}
+
+	private static bool OnHand(BoneWeight w, bool[] hand)
+	{
+		return (hand[w.boneIndex0] && w.weight0 > 0f) || (hand[w.boneIndex1] && w.weight1 > 0f) || (hand[w.boneIndex2] && w.weight2 > 0f) || (hand[w.boneIndex3] && w.weight3 > 0f);
 	}
 
 	// distance from a point to a finger's line (joint to joint to tip)
@@ -1354,10 +1555,71 @@ internal static class FullBody
 			}
 			ReachArm(armL, lp, lr, up, fwd, -right);
 			ReachArm(armR, rp, rr, up, fwd, right);
+			RecordFingerPose();
 		}
 		catch (Exception ex)
 		{
 			Log("posing failed: " + ex.Message);
+		}
+	}
+
+	// test: the drawn body's skin as it is drawn, once with both index fingers open and once with both bent (triggers
+	// pulled, grips let go), for .decomp/avatar: which triangles stretch when the index bends
+	// (ddvvr_fingers_pose_<piece>_<vertices>_<open|bent>.csv; the triangles are in ddvvr_fingers_<piece>_<vertices>.csv)
+	private static readonly HashSet<string> poseRecorded = new HashSet<string>();
+	private static string poseState = "";
+	private static float poseSince;
+
+	private static void RecordFingerPose()
+	{
+		float t0 = XR.Trigger(0), t1 = XR.Trigger(1);
+		bool open = XR.Grip(0) < 0.1f && XR.Grip(1) < 0.1f;
+		string state = !open ? "" : (t0 > 0.9f && t1 > 0.9f ? "bent" : (t0 < 0.05f && t1 < 0.05f ? "open" : ""));
+		if (state != poseState)
+		{
+			poseState = state;
+			poseSince = Time.unscaledTime;
+			return;
+		}
+		// the fingers ease over to the new pose first
+		if (state == "" || Time.unscaledTime - poseSince < 0.5f)
+		{
+			return;
+		}
+		foreach (Piece p in pieces)
+		{
+			if (p.Dst == null || p.Dst.WasCollected || p.Dst.sharedMesh == null)
+			{
+				continue;
+			}
+			string key = p.Src.name + "_" + p.Dst.sharedMesh.vertexCount + "_" + state;
+			if (!poseRecorded.Add(key))
+			{
+				continue;
+			}
+			Mesh baked = new Mesh();
+			try
+			{
+				p.Dst.BakeMesh(baked, true);
+				Il2CppStructArray<Vector3> bv = baked.vertices;
+				System.Text.StringBuilder sb = new System.Text.StringBuilder("# v,index,x,y,z (the drawn body's mesh space)\n");
+				for (int v = 0; bv != null && v < bv.Length; v++)
+				{
+					Vector3 q = bv[v];
+					sb.Append("v,").Append(v).Append(',').Append(q.x.ToString("0.######")).Append(',').Append(q.y.ToString("0.######")).Append(',').Append(q.z.ToString("0.######")).Append('\n');
+				}
+				string path = System.IO.Path.Combine(BepInEx.Paths.BepInExRootPath, "ddvvr_fingers_pose_" + key + ".csv");
+				System.IO.File.WriteAllText(path, sb.ToString());
+				Plugin.L.LogInfo("Full body: finger pose recorded: " + key + " (" + (bv != null ? bv.Length : 0) + " vertices)");
+			}
+			catch (Exception ex)
+			{
+				Plugin.L.LogWarning("Full body: finger pose recording failed: " + ex.Message);
+			}
+			finally
+			{
+				UnityEngine.Object.Destroy(baked);
+			}
 		}
 	}
 
