@@ -2326,7 +2326,7 @@ internal static class HeldItem
 		if (hookString == null || hookString.WasCollected)
 		{
 			GameObject go = new GameObject("DDVVR_HookString");
-			UnityEngine.Object.DontDestroyOnLoad(go);
+			KeepOnReset.Keep(go);
 			hookString = go.AddComponent<LineRenderer>();
 			hookString.useWorldSpace = true;
 			hookString.positionCount = 2;

@@ -738,7 +738,7 @@ internal static class RodModel
 		copyMesh.bindposes = bp;
 		copyMesh.RecalculateBounds();
 		copyGo = new GameObject(ObjName);
-		UnityEngine.Object.DontDestroyOnLoad(copyGo);
+		KeepOnReset.Keep(copyGo);
 		copy = copyGo.AddComponent<SkinnedMeshRenderer>();
 		copy.sharedMesh = copyMesh;
 		copy.bones = bs;
@@ -777,7 +777,7 @@ internal static class RodModel
 		}
 		reelMesh.RecalculateBounds();
 		reelRoot = new GameObject(ObjName + "Reel");
-		UnityEngine.Object.DontDestroyOnLoad(reelRoot);
+		KeepOnReset.Keep(reelRoot);
 		GameObject sp = new GameObject(ObjName + "ReelSpin");
 		spinner = sp.transform;
 		spinner.SetParent(reelRoot.transform, false);

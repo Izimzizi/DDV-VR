@@ -439,7 +439,7 @@ internal static class FingerTouch
 			UnityEngine.Object.Destroy(go.GetComponent<Collider>());
 			go.name = "VR_FingerDot";
 			go.layer = UiPass.Layer;
-			UnityEngine.Object.DontDestroyOnLoad(go);
+			KeepOnReset.Keep(go);
 			f.DotMat = Util.MakeUnlitMaterial(DotIdle, 4001);
 			go.GetComponent<MeshRenderer>().sharedMaterial = f.DotMat;
 			f.Dot = go.transform;

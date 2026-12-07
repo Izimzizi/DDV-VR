@@ -123,7 +123,7 @@ internal static class VrScreen
 	private static void MakeCamera()
 	{
 		GameObject go = new GameObject("VR_ScreenCam");
-		UnityEngine.Object.DontDestroyOnLoad(go);
+		KeepOnReset.Keep(go);
 		go.transform.position = CamSpot;
 		Cam = go.AddComponent<Camera>();
 		Cam.clearFlags = CameraClearFlags.SolidColor;
@@ -470,7 +470,7 @@ internal sealed class ScreenView
 		UnityEngine.Object.Destroy(go.GetComponent<Collider>());
 		go.name = name;
 		go.layer = UiPass.Layer;
-		UnityEngine.Object.DontDestroyOnLoad(go);
+		KeepOnReset.Keep(go);
 		Quad = go.transform;
 		mat = new Material(Canvas.GetDefaultCanvasMaterial());
 		mat.mainTexture = VrScreen.Tex;

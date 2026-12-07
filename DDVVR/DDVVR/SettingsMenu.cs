@@ -923,7 +923,7 @@ internal static class SettingsMenu
 			return;
 		}
 		canvasGo = new GameObject("DDVVR_SettingsMenu");
-		UnityEngine.Object.DontDestroyOnLoad(canvasGo);
+		KeepOnReset.Keep(canvasGo);
 		canvasGo.layer = 5;
 		Canvas canvas = canvasGo.AddComponent<Canvas>();
 		canvas.renderMode = RenderMode.ScreenSpaceCamera;

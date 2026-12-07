@@ -136,7 +136,7 @@ internal static class MenuTheater
 		try
 		{
 			root = new GameObject("VR_TitleRoom");
-			Object.DontDestroyOnLoad(root);
+			KeepOnReset.Keep(root);
 			root.transform.position = Origin;
 			Part(PrimitiveType.Sphere, "Dome", SkyTexture(), 2600, Origin, Quaternion.identity, new Vector3(80f, 80f, 80f));
 			MeshPart("Stars", StarMesh(), StarTexture(), 2601);

@@ -513,7 +513,7 @@ internal static class BodyCalibration
 		if (canvas == null || canvas.WasCollected)
 		{
 			GameObject go = new GameObject("VR_BodyCalibration");
-			UnityEngine.Object.DontDestroyOnLoad(go);
+			KeepOnReset.Keep(go);
 			go.layer = 5;
 			canvas = go.AddComponent<Canvas>();
 			canvas.renderMode = RenderMode.WorldSpace;
