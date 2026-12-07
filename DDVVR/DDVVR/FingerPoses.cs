@@ -16,7 +16,7 @@ internal static class FingerPoses
 
 	private static bool loaded;
 
-	// The defaults: Janos's poses from the in-game editor (2026-12-07), in the file's own format.
+	// The defaults: the maintainer's poses from the in-game editor (2026-12-07), in the file's own format.
 	private static readonly string[] Defaults =
 	{
 		"open Finger0 0 7.3 -1.8",
