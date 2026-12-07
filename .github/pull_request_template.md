@@ -14,7 +14,7 @@
 
 - [ ] `pwsh -File tools/check.ps1` passes
 - [ ] Builds with `dotnet build -c Release` in `DDVVR/`
-- [ ] Original behaviour kept (Quest/Index controls unchanged, or the change is behind a config option)
+- [ ] Works with both layouts (Steam Frame, Quest/Index); removed settings listed under `Removed` in `CHANGELOG.md`
 - [ ] Nothing under `reference/` changed, no binaries added
 - [ ] New config entries have a sensible default and a description
 - [ ] `README.md` / `FRAME_LAYOUT.md` updated if needed

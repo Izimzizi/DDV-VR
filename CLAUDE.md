@@ -1,7 +1,9 @@
 # DDV-VR: working notes
 
-Fork of King-EJ's Disney Dreamlight Valley VR mod (decompiled 0.1.26 + our fixes). Licence: free and
-non-commercial; `LICENSES README.txt` must ship with any redistribution. **Open tasks are in `TODO.md`** (local only, git-ignored; never commit it).
+Started as a fork of King-EJ's Disney Dreamlight Valley VR mod (decompiled 0.1.26) and is being rewritten as our own
+code. Licence: free and non-commercial for now; `LICENSES README.txt` must ship with any redistribution; MIT once
+no King-EJ code is left. **The user's open tasks are in `TODO.md`** (local only, git-ignored; never commit it). Bug
+reports and requests from others are GitHub issues.
 
 ## Setup
 
@@ -15,12 +17,16 @@ non-commercial; `LICENSES README.txt` must ship with any redistribution. **Open 
 - Logs: `<game>\BepInEx\LogOutput.log`; the game's own log is `%USERPROFILE%\AppData\LocalLow\Gameloft\Disney Dreamlight Valley\Player.log`.
 - Config: `<game>\BepInEx\config\ddv.vr.cfg`.
 - Release zip: `powershell -File tools/package.ps1` → `dist/`.
-- Repo checks (CI runs the same): `pwsh -File tools/check.ps1 [-Base origin/main]`. CI and the release workflow are in `.github/workflows/`; see `CONTRIBUTING.md`.
+- Repo checks (CI runs the same): `pwsh -File tools/check.ps1 [-Base origin/main]`. CI is `.github/workflows/ci.yml`; releases are made by hand (`CONTRIBUTING.md` > Releasing).
 
 ## Rules from the user
 
-- The mod is being rewritten free of King-EJ's code (branch `detach-king-ej`; MIT once none is left). Quest/Index
-  controllers keep their controls; Steam Frame controllers get the Frame layout (auto-detected).
+- The mod is being rewritten free of King-EJ's code, one topic branch per phase (the first was `detach-king-ej`,
+  merged in #21). Rewritten files are written fresh, not edited from upstream. Upstream behaviour may be replaced
+  when the VR way is better; removed settings go under `Removed` in the changelog. `reference/` stays untouched
+  until the end of the rewrite, then is removed together with its check in `tools/check.ps1`.
+- Controllers are auto-detected: Steam Frame controllers get the Frame layout, Quest/Index controllers their own
+  column in `Layouts.cs`. Both are in `FRAME_LAYOUT.md`.
 - In Frame mode the grips are reserved for VR interaction (grabbing).
 - No polling for things that don't change mid-game (e.g. controller type comes from an event).
 - When the user lists problems, collect the whole list before starting fixes.

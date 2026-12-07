@@ -4,7 +4,7 @@ The Frame has every button of a normal gamepad, so the layout follows the game's
 one-to-one. VR-only features use the buttons a gamepad doesn't have (the grips, and both stick clicks together).
 Game actions come from the game's Rewired map (logged as "Game actions (Rewired) -> gamepad").
 
-## Phase 1: done (0.2.0)
+## Current layout
 
 | Frame control | Acts as | Walking around | Menus | Build mode | Other modes |
 |---|---|---|---|---|---|
@@ -48,18 +48,16 @@ character back in the middle at the starting size.
 **Gestures** (`[Gestures]`): reach over a shoulder and squeeze the grip = inventory; wave a raised hand at a
 villager = start talking to them (like A); look at your left wrist = the hand HUD shows.
 
-## Phase 2: proposed
+## Ideas not done yet
 
-1. **Grips = grab things in VR** (pick up items, hold the fishing rod / tools with physical hand motion).
-   Until then, left grip as a **"VR modifier"**. While held: the right stick does recenter (click), height adjust (up/down)
-   and IPD/world-scale nudge. These are things that now need the settings menu.
-2. **Thumbrest touch** (both controllers report it): rest the thumb to keep the laser pointer on without
+1. **Thumbrest touch** (both controllers report it): rest the thumb to keep the laser pointer on without
    holding the grip.
-3. **Haptics per action**: short pulse on interact success, tool hit, fish bite (the mod already sends haptics).
-4. **Buttons in `[Controls]`**: allow `DpadUp`, `LeftBumper`, `Menu`, `View`, `Thumbrest` as sources, so every
-   game button can be remapped in the mod's own config and settings menu. That matters on runtimes
-   without SteamVR's binding screen (Virtual Desktop / VDXR).
-5. **Other runtimes**: also suggest the extra actions for the Quest Touch profile (left Menu button), so
-   Menu works on VDXR / Meta runtimes too.
-6. **Rebinding in SteamVR**: the extra actions (A, B, X, Y, d-pad, bumpers, Menu, View) already show in
-   SteamVR's binding screen for the game. A default binding file could be shipped for the Frame.
+2. **More haptics:** a pulse when a tool hits something. Interact and fish bites already have one (`HapticCues`).
+3. **Remapping inside the mod**, per game context, for runtimes without SteamVR's binding screen (Virtual
+   Desktop / VDXR). The old bridge's `[Controls]` button mappings were removed with it, so this would build on
+   `Layouts.cs`.
+4. **A default SteamVR binding file** for the Frame. The extra actions (A, B, X, Y, d-pad, bumpers, Menu, View)
+   already show in SteamVR's binding screen for the game.
+
+Done or dropped from the earlier list: the grips now grab (tools, the diorama table), so the "left grip as a VR
+modifier" idea is dropped; the Quest's own Menu button is bound too.

@@ -1,79 +1,66 @@
-# DDV-VR — local fork of the Disney Dreamlight Valley VR mod
+# DDV-VR: Disney Dreamlight Valley in VR
 
-Personal, non-commercial fork of King-EJ's **Disney Dreamlight Valley VR** mod (v0.1.26,
-https://github.com/King-EJ/Disney-Dreamlight-Valley-VR), recreated by decompiling `DDVVR.dll` with ILSpy.
-The original licence allows free redistribution and modification, but **no commercial use**. Any
-redistribution must include the original licence file (`LICENSES README.txt` in the upstream repo).
+A VR mod for Disney Dreamlight Valley that aims to make the game play like it was made for VR. It started as a
+fork of King-EJ's [Disney Dreamlight Valley VR mod](https://github.com/King-EJ/Disney-Dreamlight-Valley-VR)
+(v0.1.26, decompiled) and is being rewritten as our own code, part by part (see [Status](#status)).
 
-Tested with a Steam Frame headset over Steam Link (SteamVR OpenXR runtime) and BepInEx 6 be.788 (IL2CPP).
-ViGEm is not used (the virtual-pad option was removed).
+Free and non-commercial (see [Licence](#licence)).
 
-See `FRAME_LAYOUT.md` for the controller layout (Steam Frame and Quest-style controllers are detected automatically).
+## What you get
 
-## Layout
+- **Diorama view** (the default): the valley as a model on a table in front of you, your character in the
+  middle. Grab it to drag, zoom and turn it. Build mode uses the same table.
+- **First person** at your real height: your room's floor is the character's floor and the world is scaled to
+  the character's eyes.
+- **The character's own hands**, physical tool use (swing, pour, cast, two-handed reeling) and gestures.
+- **Controls made for VR controllers**, inside the game's own input system. Steam Frame controllers get a full
+  gamepad layout with the grips kept for grabbing; Quest and Index controllers get a layout of their own. Both
+  are detected automatically. See [`FRAME_LAYOUT.md`](FRAME_LAYOUT.md).
+- Both eyes matched (sky, fog, grass, shadows), several anti-aliasing modes including DLAA / DLSS, and
+  performance options for the headset.
+
+[`CHANGELOG.md`](CHANGELOG.md) lists every change and every setting.
+
+## Install
+
+Download the zip of the [latest release](https://github.com/Izimzizi/DDV-VR/releases) and follow its
+`INSTALL.txt`: copy everything into the game folder, start SteamVR (or another OpenXR runtime), start the game.
+The zip includes BepInEx 6 (IL2CPP). No ViGEm or other drivers are needed.
+
+- VR settings menu: click both sticks together (hold them to re-centre).
+- Settings file: `<game>\BepInEx\config\ddv.vr.cfg` (most settings are also in the VR settings menu).
+- Log for bug reports: `<game>\BepInEx\LogOutput.log`.
+
+Requirements: Direct3D 11 (the game's default), an OpenXR runtime. Tested mostly with a Steam Frame over Steam
+Link and SteamVR.
+
+## Status
+
+The rewrite free of King-EJ's code is about halfway. Our own so far: the OpenXR bridge, the input system, the
+diorama, room scale, the rig, eye cameras, frame submit and game state. Menus and UI, held items and the
+settings menu are next. When no upstream code is left, `reference/` is removed and the licence changes (see
+[Licence](#licence)).
+
+Bugs and feature requests: [GitHub issues](https://github.com/Izimzizi/DDV-VR/issues).
+
+## Repository
 
 | Folder | What |
 |---|---|
-| `DDVVR/` | The VR mod (decompiled + local fixes). Builds `DDVVR.dll`. |
-| `reference/original_decompiled/` | Untouched decompiled source of upstream v0.1.26, for diffing. |
-| `reference/releases/` | Decompiled source of the 3 upstream releases + `COMPARISON.md` (the release binaries are not included). |
+| `DDVVR/` | The mod. Builds `DDVVR.dll`. |
+| `native/` | `ddv_dlss.dll`, the small native bridge to NVIDIA DLSS. |
+| `tools/` | Repository checks, release packaging, changelog helper, `INSTALL.txt`. |
+| `licenses/` | Licences of the third-party parts the release zip ships. |
+| `reference/` | Untouched decompiled upstream sources, for diffing while the rewrite lasts. |
 | `Directory.Build.props` | `GameDir`: the game install path, used for the references. |
 
-## Contributing
-
-See [`CONTRIBUTING.md`](CONTRIBUTING.md) for building, testing, the rules for changes, CI and releases.
-
-## Release package
-
-`powershell -File tools/package.ps1` builds the mod and makes `dist/DDV-VR-v<version>.zip`, ready to copy into a fresh
-game folder. It contains BepInEx 6 be.788 (IL2CPP) with its .NET runtime, `DDVVR.dll`, `openxr_loader.dll`,
-the licences and `INSTALL.txt`. BepInEx and `openxr_loader.dll` (the official Khronos OpenXR loader) are taken from a working game install (`GameDir`). Unity's base
-libraries are not included; BepInEx downloads them on the first start. No `ddv.vr.cfg` is shipped (the defaults are used).
-
-## Build & install
-
-```
-cd DDVVR      && dotnet build -c Release -o build
-```
-
-`BepInEx\plugins\DDVVR\DDVVR.dll.original` (copy it back to undo).
-
-## Changes in 0.2.0 (over upstream 0.1.26)
-
-- `MenuFallback.cs` (new): on the start menu (`NewStartMenu`), A / d-pad up-down on the VR controllers
-  select and click menu entries directly. It also logs a diagnostic line every 3 s (EventSystem, input
-  module, window focus, VR presses vs presses Rewired saw on the pad) and dumps the menu's buttons once.
-- Start menu: the game's start menu (`Mdl.Ui.NewStartMenu`) is not made of Unity UI buttons. Its main
-  loop waits on the `_trigger` field. A on the main panel sets `_trigger = Trigger.Play` (Continue / New game).
-- Focus fix (ruled out as the cause, kept harmless): switches off Rewired's `ignoreInputWhenAppNotInFocus` for Windows.
-- Input (rewritten): the VR controllers are a controller of their own inside the game's input system (a Rewired
-  custom controller) with per-context layouts (`Layouts.cs`), so Rewired itself makes presses, releases and menu
-  events. The game's `Input.anyKeyDown` (Imported.dll) answers from it while VR runs.
-- `HeldItem.cs` loose tools: the fishing rod hangs on its own bone (`avatarFull/root_rod`), not under the
-  hand. Tools within `[Hands] LooseToolReach` (1.2 m) of the hand keep their animated offset to the hand
-  and move with it.
-- `OwnXR.cs`, `OwnXRInput.cs` (new): our own OpenXR bridge in managed code against the Khronos OpenXR loader,
-  replacing King-EJ's closed `OpenXR.dll`. It submits each frame with the exact display time and eye poses it was
-  drawn with, enables `XR_VALVE_frame_controller_interaction`, adds an action set (A B X Y, d-pad, bumpers, Menu,
-  View) and suggests `/interaction_profiles/valve/frame_controller` bindings next to Quest/Index ones. Turn the
-  Frame bindings off with `[OpenXR] FrameBindings = false`.
-- `SteamPad.cs` (new): the original OpenXR.dll only bound Quest/Index inputs (A/B/X/Y, trigger, squeeze, stick,
-  stick click), so the Steam Frame's d-pad, bumpers, View, Menu and right-hand X/Y never arrive. Steam Input
-  still exposes the controllers as an XInput gamepad; SteamPad reads it (`XInputGetState`) and ORs the
-  buttons listed in `[SteamPad] Buttons` into the mod's pad. `Mode = Auto` stops adding them if Rewired
-  turns out to read that pad itself (avoids double presses). Both stick clicks open the VR settings; holding them re-centres.
-- `HeldItem.cs`: the hand-bone search retries every 2 s (it used to try once, sometimes before the
-  character's body had loaded), and logs bone names containing "hand".
-- `VRRig.cs`: calls `MenuFallback.Tick()`.
-
-## Known problems being worked on
-
-- Sky gradient doesn't line up between the eyes (lighter/darker patches differ per eye).
-- Inventory (Y) is cut off in first person; map and other menus switch the view to third person.
-- The fishing rod doesn't follow the hand (other tools do).
+Building, testing, the rules for changes, CI and releases: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## Licence
 
-The original mod is by King-EJ / Astien under a custom licence: free redistribution or
-modification, **no commercial use**. See `LICENSES README.txt` (copied from the upstream repo), which must be
-included in any redistribution. This fork is free and non-commercial under the same terms.
+DDV-VR is free and non-commercial. The parts that come from King-EJ / Astien's mod are under their custom
+licence: free redistribution or modification, **no commercial use**. See
+[`LICENSES README.txt`](<LICENSES README.txt>), which must be included in any redistribution, and `licenses/` for
+the third-party parts.
+
+Once the rewrite has replaced all of King-EJ's code, DDV-VR will switch to the MIT licence.

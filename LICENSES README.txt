@@ -32,27 +32,20 @@ Reference: https://unity.com/legal
 If this mod uses bHaptics libraries, the use of bHaptics SDK is subject to the bHaptics SDK agreement (https://bhaptics.gitbook.io/license-sdk/).
 
 
-4. VigemBusDriver binaries and dlls
-
-If this VR mod uses and/or redistributes binaries and/or dlls from VigemBus driver, they are under BSD 3-Clause license.
-This license is available in Licenses folder as LICENSE-VigemBusDriver.txt.
-Official repository: https://github.com/nefarius/ViGEmBus
-
-
-5. NewtonSoft.Json libraries
+4. NewtonSoft.Json libraries
 
 If this VR mod uses and/or redistributes NewtonSoft.Json dlls, they are under MIT license.
 License is available in Licenses folder as LICENSE-Newtonsoft.Json.txt.
 Official repository: https://github.com/JamesNK/Newtonsoft.Json
 
-6. OpenXR loader (openxr_loader.dll)
+5. OpenXR loader (openxr_loader.dll)
 
 The mod's OpenXR bridge uses and redistributes the Khronos OpenXR loader, which is licensed under the
 Apache License 2.0 (or MIT, at your choice). Copyright (c) The Khronos Group Inc. and contributors.
 This license is available in Licenses folder as LICENSE-OpenXR-loader.txt.
 Official repository: https://github.com/KhronosGroup/OpenXR-SDK-Source
 
-7. NVIDIA DLSS (nvngx_dlss.dll, ddv_dlss.dll)
+6. NVIDIA DLSS (nvngx_dlss.dll, ddv_dlss.dll)
 
 The DLAA anti-aliasing option uses NVIDIA DLSS. This mod redistributes NVIDIA's DLSS runtime (nvngx_dlss.dll)
 and contains NVIDIA's NGX SDK library inside ddv_dlss.dll. These parts are NVIDIA's, licensed under the NVIDIA RTX
@@ -60,3 +53,17 @@ SDKs License (in Licenses folder as LICENSE-NVIDIA-DLSS.txt), not under this mod
 engineer them, remove their notices or redistribute them on their own, apart from this mod.
 NVIDIA, GeForce RTX and DLSS are trademarks and/or registered trademarks of NVIDIA Corporation.
 Official repository: https://github.com/NVIDIA/DLSS
+
+
+7. UnityDoorstop (winhttp.dll)
+
+BepInEx is started by UnityDoorstop, which this mod's release zip redistributes. It is licensed under the
+GNU Lesser General Public License (LGPL) v2.1, in Licenses folder as LICENSE-UnityDoorstop.txt.
+Official repository: https://github.com/NeighTools/UnityDoorstop
+
+
+8. .NET runtime (dotnet folder)
+
+BepInEx's .NET runtime, redistributed in the release zip, is licensed under the MIT license, in Licenses folder
+as LICENSE-dotnet-runtime.txt.
+Official repository: https://github.com/dotnet/runtime

@@ -1,13 +1,16 @@
 # Contributing to DDV-VR
 
-Thanks for helping! DDV-VR is a fork of King-EJ's
-[Disney Dreamlight Valley VR mod](https://github.com/King-EJ/Disney-Dreamlight-Valley-VR), rebuilt from the
-decompiled v0.1.26 plus our own fixes. Open work is tracked in [GitHub issues](https://github.com/Izimzizi/DDV-VR/issues).
+Thanks for helping! DDV-VR started as a fork of King-EJ's
+[Disney Dreamlight Valley VR mod](https://github.com/King-EJ/Disney-Dreamlight-Valley-VR) (decompiled v0.1.26)
+and is being rewritten as our own code, so that it plays like a game made for VR. Bugs and feature requests go in
+[GitHub issues](https://github.com/Izimzizi/DDV-VR/issues).
 
 ## Licence
 
-The mod is **free and non-commercial**. By contributing you agree your changes are released under the same terms
-(see [`LICENSES README.txt`](<LICENSES README.txt>)), which must ship with every redistribution.
+The mod is **free and non-commercial**: the parts from King-EJ's mod are under their custom licence (see
+[`LICENSES README.txt`](<LICENSES README.txt>), which must ship with every redistribution). Once the rewrite has
+replaced all of King-EJ's code, DDV-VR switches to the **MIT licence**. By contributing you agree your changes are
+released under the current terms and may be relicensed under MIT at that switch.
 
 Never commit binaries: no game, Unity, BepInEx, interop or `openxr_loader.dll` files, and no release zips. `.gitignore`
 blocks most of them and CI checks it.
@@ -56,17 +59,26 @@ pwsh -File tools/check.ps1 -Base origin/main
 
 ## Rules for changes
 
-- **Build on the mod, don't remove original behaviour.** Quest and Index controllers keep the original
-  controls; Steam Frame controllers get the Frame layout ([`FRAME_LAYOUT.md`](FRAME_LAYOUT.md)), detected
-  automatically. If a change alters how something behaves, put it behind a `ddv.vr.cfg` option.
-- **Frame mode keeps the grips free** for VR interaction (grabbing).
+- **Make it feel like a VR game.** A change may replace upstream behaviour when the VR way is better; the mod
+  doesn't have to keep King-EJ's way of doing things. When a setting or feature goes, list it under `Removed` in
+  `CHANGELOG.md` with what replaces it. Old values left in `ddv.vr.cfg` must be ignored or carried over (e.g. a
+  `ViewMode` of `Normal` becomes `Diorama`), never break the mod.
+- **Add a config option for a real choice** (comfort, hardware, taste), not to keep an old way around. New
+  entries need a default that works on a fresh install, and a description.
+- **Controllers are detected automatically.** Steam Frame controllers get the Frame layout; Quest and Index
+  controllers get their own column in `Layouts.cs` (no d-pad or bumpers, so those actions move to buttons they
+  have). Both are described in [`FRAME_LAYOUT.md`](FRAME_LAYOUT.md). A change to one layout must not break the
+  other.
+- **Frame mode keeps the grips free** for VR interaction (grabbing); they send no gamepad buttons.
 - **No polling for things that don't change mid-game.** For example, the controller type comes from the OpenXR
-  `INTERACTION_PROFILE_CHANGED` event, not a per-frame check.
-- **New config entries** need a default that works on a fresh install, and a description.
-- **Leave `reference/` alone.** It holds the untouched decompiled upstream sources, for diffing. CI fails a PR
-  that changes it.
-- Keep the decompiled code style of the surrounding file. Don't reformat files you aren't changing, because it
-  makes diffs against `reference/` useless.
+  `INTERACTION_PROFILE_CHANGED` event, and the player and cameras come from the game's own events.
+- **Rewritten code is our own.** A file that replaces upstream code is written fresh from how the game works (its
+  decompiled code), not by editing King-EJ's version, so no upstream code is left in it. Files not
+  rewritten yet keep the decompiled style of the surrounding code; don't reformat them, because it makes diffs
+  against `reference/` useless.
+- **Leave `reference/` alone** while the rewrite lasts. It holds the untouched decompiled upstream sources, for
+  diffing, and CI fails a PR that changes it. It is removed in one PR at the end of the rewrite, which also drops
+  that check from `tools/check.ps1`.
 - Update `README.md` or `FRAME_LAYOUT.md` when your change affects them.
 
 ## Where things are
@@ -76,8 +88,8 @@ pwsh -File tools/check.ps1 -Base origin/main
 | Plugin entry, config | `DDVVR/DDVVR/Plugin.cs`, `SettingsMenu.cs` |
 | OpenXR bridge (frames, poses, controller actions, Steam Frame bindings) | `OwnXR.cs`, `OwnXRInput.cs`, `OwnXRTypes.cs`, `XR.cs`, `FrameControls.cs` |
 | Input into the game | `Controls.cs` (VR controller state), `GameControls.cs` (our Rewired controller), `Layouts.cs` (per-context controls), `Gestures.cs`, `HapticCues.cs`, `SteamPad.cs` |
-| Camera, rendering | `VRRig.cs`, `Game.cs`, `RenderFix.cs` |
-| Hands, tools, UI | `CharacterHands.cs`, `HeldItem.cs`, `ControllerMarkers.cs`, `HandHud.cs`, `UIPanel.cs`, `Pointer.cs` |
+| Rig, camera, rendering | `VRRig.cs`, `EyeCameras.cs`, `FrameSubmit.cs`, `ViewAnchor.cs`, `Game.cs`, `Diorama.cs`, `EyeMatch.cs`, `RenderFix.cs` |
+| Hands, tools, UI | `CharacterHands.cs`, `HeldItem.cs`, `Tool*.cs`, `ControllerMarkers.cs`, `HandHud.cs`, `UIPanel.cs`, `Pointer.cs`, `MenuTheater.cs` |
 
 The OpenXR bridge is our own managed code against the Khronos OpenXR loader (`openxr_loader.dll`, from the
 official [OpenXR SDK release](https://github.com/KhronosGroup/OpenXR-SDK-Source/releases), x64 build in the
@@ -132,7 +144,7 @@ The version is set in one place, `Version` in `DDVVR/DDVVR/Plugin.cs`; the BepIn
 `.github/workflows/ci.yml` runs `tools/check.ps1` on every push and PR: no binaries tracked, licence and package
 files present, `Plugin.Version` is `major.minor.patch` and used by the BepInEx attribute, PowerShell scripts clean;
 `CHANGELOG.md` has an Unreleased section and its newest version is `Plugin.Version`; on PRs also `reference/`
-untouched, no whitespace errors in the diff, and a `CHANGELOG.md` entry when `DDVVR/` changed (unless the PR has
+untouched (until the rewrite removes it), no whitespace errors in the diff, and a `CHANGELOG.md` entry when `DDVVR/` changed (unless the PR has
 the `no-changelog` label).
 
 CI can't compile the mod: that needs the game's interop assemblies, which can't be redistributed. The
