@@ -1563,9 +1563,11 @@ internal static class FullBody
 		}
 	}
 
-	// test: the drawn body's skin as it is drawn, once with both index fingers open and once with both bent (triggers
-	// pulled, grips let go), for .decomp/avatar: which triangles stretch when the index bends
-	// (ddvvr_fingers_pose_<piece>_<vertices>_<open|bent>.csv; the triangles are in ddvvr_fingers_<piece>_<vertices>.csv)
+	// test: the drawn body's skin as it is drawn, once with both hands open, once with both index fingers bent (triggers
+	// pulled, grips let go) and once in a fist (grips and triggers held, thumbs on the sticks), with the hand and finger
+	// bones in the mesh's space, for .decomp/avatar: which triangles stretch, where the fingers meet the palm and thumb
+	// (ddvvr_fingers_pose_<piece>_<vertices>_<open|bent|fist>.csv; the triangles and skin weights are in
+	// ddvvr_fingers_<piece>_<vertices>.csv)
 	private static readonly HashSet<string> poseRecorded = new HashSet<string>();
 	private static string poseState = "";
 	private static float poseSince;
@@ -1573,8 +1575,12 @@ internal static class FullBody
 	private static void RecordFingerPose()
 	{
 		float t0 = XR.Trigger(0), t1 = XR.Trigger(1);
-		bool open = XR.Grip(0) < 0.1f && XR.Grip(1) < 0.1f;
-		string state = !open ? "" : (t0 > 0.9f && t1 > 0.9f ? "bent" : (t0 < 0.05f && t1 < 0.05f ? "open" : ""));
+		bool open = XR.Grip(0) < 0.1f && XR.Grip(1) < 0.1f, closed = XR.Grip(0) > 0.9f && XR.Grip(1) > 0.9f;
+		bool pulled = t0 > 0.9f && t1 > 0.9f;
+		bool th0 = XR.ThumbTouch(0, out bool has0), th1 = XR.ThumbTouch(1, out bool has1);
+		// controllers without touch sensors: the thumbs can't be told
+		bool thumbs = (th0 || !has0) && (th1 || !has1);
+		string state = open ? (pulled ? "bent" : (t0 < 0.05f && t1 < 0.05f ? "open" : "")) : (closed && pulled && thumbs ? "fist" : "");
 		if (state != poseState)
 		{
 			poseState = state;
@@ -1607,6 +1613,28 @@ internal static class FullBody
 				{
 					Vector3 q = bv[v];
 					sb.Append("v,").Append(v).Append(',').Append(q.x.ToString("0.######")).Append(',').Append(q.y.ToString("0.######")).Append(',').Append(q.z.ToString("0.######")).Append('\n');
+				}
+				// the hand and finger bones in the mesh's space (rows 0..2 of the 4x4), by their index in the skin
+				sb.Append("# b,index,name,m00,m01,m02,m03,m10,m11,m12,m13,m20,m21,m22,m23\n");
+				Il2CppReferenceArray<Transform> db = p.Dst.bones;
+				Matrix4x4 toMesh = p.Dst.transform.worldToLocalMatrix;
+				for (int k = 0; db != null && k < db.Length; k++)
+				{
+					Transform b = db[k];
+					if (b == null || !(b.name.Contains("Hand") || b.name.Contains("Finger")))
+					{
+						continue;
+					}
+					Matrix4x4 bm = toMesh * b.localToWorldMatrix;
+					sb.Append("b,").Append(k).Append(',').Append(b.name);
+					for (int r = 0; r < 3; r++)
+					{
+						for (int c = 0; c < 4; c++)
+						{
+							sb.Append(',').Append(bm[r, c].ToString("0.######"));
+						}
+					}
+					sb.Append('\n');
 				}
 				string path = System.IO.Path.Combine(BepInEx.Paths.BepInExRootPath, "ddvvr_fingers_pose_" + key + ".csv");
 				System.IO.File.WriteAllText(path, sb.ToString());

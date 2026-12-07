@@ -62,6 +62,14 @@ internal static class Fingers
 	// the base, 747 clips), and the middle finger's skin, partly on the index, stretches beyond that.
 	private const float MaxSpread = 0.45f;
 
+	// The closed index curls this much further than the run's loose fist (degrees round each joint's z, base / tip):
+	// in the run's pose its tip stops on the closed thumb and 13 of its vertices sit inside the thumb. Replayed on a
+	// recorded fist (.decomp/avatar, ddvvr_fingers_pose_*_fist): 20 / 40 takes that to 2 (as few as any) with the tip
+	// 6 mm off the palm; more curl pushes it into the palm and back into the thumb.
+	private const float IndexCurlBase = 20f;
+
+	private const float IndexCurlTip = 40f;
+
 	// the index resting on the trigger without pulling: this far closed
 	private const float IndexTouched = 0.45f;
 
@@ -165,7 +173,7 @@ internal static class Fingers
 				// the index: only its bend (round z) - the clips also turn it toward the thumb and twist it - and in a
 				// fist the middle group's bend (the run's index curls further: it sat lower and forward)
 				oq = ZOnly(oq);
-				cq = ZOnly(Closed[i + 2]);
+				cq = ZOnly(Closed[i + 2]) * Quaternion.AngleAxis(i == 2 ? -IndexCurlBase : -IndexCurlTip, Vector3.forward);
 			}
 			Quaternion open = PrefabRest[i] * Quaternion.Slerp(Quaternion.identity, oq, OpenShare);
 			Quaternion d = Quaternion.Slerp(open, PrefabRest[i] * cq, t);
