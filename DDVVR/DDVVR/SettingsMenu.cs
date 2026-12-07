@@ -180,6 +180,11 @@ internal static class SettingsMenu
 				Close();
 				ItemCalibration.StartHand(leftController: false);
 			}, "Left grip = grab and move it, A = save, B = default, right stick click = cancel.");
+			Act("  Adjust finger poses ...", () =>
+			{
+				Close();
+				FingerEditor.Start();
+			}, "Make the pose with your other hand. Tools-hand stick = bend / sideways, grip + stick = roll, trigger + stick = move the joint (up / down along the finger, left / right toward the palm), A / B = next / previous joint, trigger + A = reset joint, stick click = save, trigger + B = cancel.");
 		}
 
 		Page(SecTools);

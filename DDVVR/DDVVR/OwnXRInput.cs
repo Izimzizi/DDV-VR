@@ -32,7 +32,11 @@ internal static unsafe partial class OwnXR
 
 	private static ulong aTrigger, aGrip, aPrimary, aSecondary, aStickClick, aStick, aHaptic, aPose, aAim;
 	// finger touch (capacitive): the index on the trigger, the thumb anywhere on the top (stick, thumb rest, face buttons)
-	private static ulong aTriggerTouch, aThumbTouch;
+	// the thumb's touch sensors as three actions (stick; face buttons; thumb rest / trackpad), so the log tells which
+	// one reports a touch (test: the thumb stayed closed with the stick let go)
+	private static ulong aTriggerTouch, aThumbTouch, aThumbButtons, aThumbRest;
+	private static readonly bool[,] thumbSrc = new bool[2, 3];
+	private static int thumbLogs;
 	private static readonly ulong[] extraActions = new ulong[FrameControls.Extras.Length];
 	private static readonly ulong[] handPath = new ulong[2];
 	private static readonly ulong[] handSpace = new ulong[2];
@@ -166,7 +170,9 @@ internal static unsafe partial class OwnXR
 		aPose = CreateAction(mainSet, "hand_pose", "Hand pose", XrT.ActionPose, true);
 		aAim = CreateAction(mainSet, "aim_pose", "Aim pose", XrT.ActionPose, true);
 		aTriggerTouch = CreateAction(mainSet, "trigger_touch", "Index finger on the trigger", XrT.ActionBoolean, true);
-		aThumbTouch = CreateAction(mainSet, "thumb_touch", "Thumb on the controller", XrT.ActionBoolean, true);
+		aThumbTouch = CreateAction(mainSet, "thumb_touch", "Thumb on the stick", XrT.ActionBoolean, true);
+		aThumbButtons = CreateAction(mainSet, "thumb_touch_buttons", "Thumb on a face button", XrT.ActionBoolean, true);
+		aThumbRest = CreateAction(mainSet, "thumb_touch_rest", "Thumb on the thumb rest", XrT.ActionBoolean, true);
 		bool extras = Plugin.FrameBindings.Value;
 		if (extras)
 		{
@@ -292,29 +298,29 @@ internal static unsafe partial class OwnXR
 		Both(l, aThumbTouch, "input/thumbstick/touch");
 		if (kind == "touch")
 		{
-			Both(l, aThumbTouch, "input/thumbrest/touch");
-			l.Add(new Bind(aThumbTouch, "/user/hand/left/input/x/touch"));
-			l.Add(new Bind(aThumbTouch, "/user/hand/left/input/y/touch"));
-			l.Add(new Bind(aThumbTouch, "/user/hand/right/input/a/touch"));
-			l.Add(new Bind(aThumbTouch, "/user/hand/right/input/b/touch"));
+			Both(l, aThumbRest, "input/thumbrest/touch");
+			l.Add(new Bind(aThumbButtons, "/user/hand/left/input/x/touch"));
+			l.Add(new Bind(aThumbButtons, "/user/hand/left/input/y/touch"));
+			l.Add(new Bind(aThumbButtons, "/user/hand/right/input/a/touch"));
+			l.Add(new Bind(aThumbButtons, "/user/hand/right/input/b/touch"));
 		}
 		else
 		{
 			if (kind == "index")
 			{
-				Both(l, aThumbTouch, "input/trackpad/touch");
-				Both(l, aThumbTouch, "input/a/touch");
-				Both(l, aThumbTouch, "input/b/touch");
+				Both(l, aThumbRest, "input/trackpad/touch");
+				Both(l, aThumbButtons, "input/a/touch");
+				Both(l, aThumbButtons, "input/b/touch");
 			}
 			else
 			{
 				// the Frame: its thumb rest and face buttons, if the runtime has those paths
-				Both(l, aThumbTouch, "input/thumbrest/touch");
-				l.Add(new Bind(aThumbTouch, "/user/hand/right/input/a/touch"));
-				l.Add(new Bind(aThumbTouch, "/user/hand/right/input/b/touch"));
-				l.Add(new Bind(aThumbTouch, "/user/hand/left/input/x/touch"));
-				l.Add(new Bind(aThumbTouch, "/user/hand/left/input/y/touch"));
-				Both(l, aThumbTouch, "input/trackpad/touch");
+				Both(l, aThumbRest, "input/thumbrest/touch");
+				l.Add(new Bind(aThumbButtons, "/user/hand/right/input/a/touch"));
+				l.Add(new Bind(aThumbButtons, "/user/hand/right/input/b/touch"));
+				l.Add(new Bind(aThumbButtons, "/user/hand/left/input/x/touch"));
+				l.Add(new Bind(aThumbButtons, "/user/hand/left/input/y/touch"));
+				Both(l, aThumbRest, "input/trackpad/touch");
 			}
 		}
 		return l;
@@ -492,7 +498,24 @@ internal static unsafe partial class OwnXR
 			stickClick[h] = GetBool(aStickClick, handPath[h]);
 			stick[h] = GetVec(aStick, handPath[h]);
 			triggerTouch[h] = GetBool(aTriggerTouch, handPath[h], out hasTriggerTouch[h]);
-			thumbTouch[h] = GetBool(aThumbTouch, handPath[h], out hasThumbTouch[h]);
+			bool s0 = GetBool(aThumbTouch, handPath[h], out bool h0);
+			bool s1 = GetBool(aThumbButtons, handPath[h], out bool h1);
+			bool s2 = GetBool(aThumbRest, handPath[h], out bool h2);
+			thumbTouch[h] = s0 || s1 || s2;
+			hasThumbTouch[h] = h0 || h1 || h2;
+			bool[] now = { s0, s1, s2 };
+			for (int k = 0; k < 3; k++)
+			{
+				if (now[k] != thumbSrc[h, k])
+				{
+					thumbSrc[h, k] = now[k];
+					if (thumbLogs++ < 60)
+					{
+						Log("thumb touch " + (h == 0 ? "left " : "right ") + (k == 0 ? "stick" : (k == 1 ? "face button" : "thumb rest")) + (now[k] ? " on" : " off")
+							+ " (stick " + stick[h].x.ToString("0.00") + ", " + stick[h].y.ToString("0.00") + ")");
+					}
+				}
+			}
 		}
 		if (extraAttached)
 		{

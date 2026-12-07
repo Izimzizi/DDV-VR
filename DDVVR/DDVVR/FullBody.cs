@@ -1532,7 +1532,10 @@ internal static class FullBody
 			calibrated = BodyCalibration.Saved(out body);
 			anchorOn = false;
 			halfShoulders = 0.5f * (armR.Upper.position - armL.Upper.position).magnitude;
-			if (!menu && !Game.InCutscene)
+			// In first person your eyes are in the character's head, so the torso goes under them in a menu too:
+			// its arms reach your controllers either way, and a body left where the game stands it folded them
+			// back (a "menu" that stays on after loading in, with the game's camera off and walking on).
+			if ((!menu || Game.FirstPerson) && !Game.InCutscene)
 			{
 				Torso(rig, up, fwd);
 				if (calibrated)
@@ -1688,6 +1691,10 @@ internal static class FullBody
 	// The game's character snaps round to your headset in steps (BodyFacing) and its body eases after it; the
 	// clone's body (avatarFull) instead turns smoothly after your headset while you play, and after the game's
 	// facing otherwise (menus, cutscenes, tools in use, BodyFacesHead off).
+	private static int menuClampLogs;
+
+	private static float nextMenuClampLog;
+
 	private static void TurnBody()
 	{
 		if (bodyT == null || gameBody == null || gameBody.WasCollected || player == null || !BodyFacing.Rest(gameBody, out Quaternion rest))
@@ -1725,6 +1732,29 @@ internal static class FullBody
 			if (hf.sqrMagnitude > 0.01f)
 			{
 				want = TorsoYaw(rig, hf.normalized);
+			}
+		}
+		else if (Game.MenuContext && Game.FirstPerson && !Game.InCutscene && rig != null && rig.TrackingValid)
+		{
+			// In a menu the body takes the game's facing, but its arms still reach your controllers: a menu that
+			// stays on after loading in (log: torso drifting to 180 deg off your head while "Menu on") turned the
+			// body away and folded the arms back over it. Keep it within the neck's reach of where you look.
+			Vector3 hf = rig.Head.forward;
+			hf.y = 0f;
+			if (hf.sqrMagnitude > 0.01f)
+			{
+				hf.Normalize();
+				float off = Vector3.SignedAngle(hf, want, Vector3.up);
+				if (Mathf.Abs(off) > MaxNeck)
+				{
+					want = Quaternion.AngleAxis(Mathf.Sign(off) * MaxNeck, Vector3.up) * hf;
+					if (menuClampLogs < 3 && Time.unscaledTime >= nextMenuClampLog)
+					{
+						menuClampLogs++;
+						nextMenuClampLog = Time.unscaledTime + 10f;
+						Plugin.L.LogInfo("Full body: in a menu the game faces the body " + off.ToString("0") + " deg off your head; kept within " + MaxNeck.ToString("0"));
+					}
+				}
 			}
 		}
 		float a = 1f - Mathf.Exp(-6f * Time.unscaledDeltaTime);
