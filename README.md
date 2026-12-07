@@ -12,7 +12,12 @@ Free and non-commercial (see [Licence](#licence)).
   middle. Grab it to drag, zoom and turn it. Build mode uses the same table.
 - **First person** at your real height: your room's floor is the character's floor and the world is scaled to
   the character's eyes.
+- **Full body in first person** (test, `[View] FullBody`): the character's arms reach your controllers with
+  natural elbows, its fingers follow yours on the controller, and a T-pose calibration gives it your arm length.
 - **The character's own hands**, physical tool use (swing, pour, cast, two-handed reeling) and gestures.
+- **Menus within reach**: game menus open on a panel at arm's length that you press with a finger; the inventory,
+  map and journal are held in your off hand, a watch on your wrist shows the time, energy and currencies, and
+  your tools sit in a ring around your hand.
 - **Controls made for VR controllers**, inside the game's own input system. Steam Frame controllers get a full
   gamepad layout with the grips kept for grabbing; Quest and Index controllers get a layout of their own. Both
   are detected automatically. See [`FRAME_LAYOUT.md`](FRAME_LAYOUT.md).
@@ -36,10 +41,11 @@ Link and SteamVR.
 
 ## Status
 
-The rewrite free of King-EJ's code is about halfway. Our own so far: the OpenXR bridge, the input system, the
-diorama, room scale, the rig, eye cameras, frame submit and game state. Menus and UI, held items and the
-settings menu are next. When no upstream code is left, `reference/` is removed and the licence changes (see
-[Licence](#licence)).
+Most of the mod is now our own code: the OpenXR bridge, the input system, the diorama, room scale, the rig, eye
+cameras, frame submit, game state, the menus and UI (VR screen, menu panels, watch, tool ring, button pictures,
+prompts) and the full body. Still left from King-EJ's code: held items (`HeldItem.cs`), the render fixes
+(`RenderFix.cs`) and parts of the plugin setup and the VR settings menu (`Plugin.cs`, `SettingsMenu.cs`). When
+no upstream code is left, `reference/` is removed and the licence changes (see [Licence](#licence)).
 
 Bugs and feature requests: [GitHub issues](https://github.com/Izimzizi/DDV-VR/issues).
 

@@ -23,8 +23,8 @@ Game actions come from the game's Rewired map (logged as "Game actions (Rewired)
 | RT (right trigger) | RT | Tool wheel | Request item | Camera mode 2 | Swim up, crane |
 | Menu | Start | Game menu | Show filters | Group / diagonal mode | - |
 | View | Back | Inventory | Track / reset filters | - | Show/hide UI (photo) |
-| Right grip | - (VR) | Laser pointer (point at things, A to click) | Laser pointer | - | - |
-| Left grip | - (VR) | Reserved for VR interaction (grabbing) | - | - | - |
+| Right grip | - (VR) | First person: grab (tools, the reel), close the fingers. Diorama: drag / zoom the table | - (press menus with a finger) | Drag / zoom the table | - |
+| Left grip | - (VR) | First person: grab (tools, the reel), close the fingers. Diorama: drag / zoom the table | - (press menus with a finger) | Drag / zoom the table | - |
 | Both stick clicks | - (VR) | VR settings menu (click), re-centre (hold 0.8 s) | | | |
 
 VR settings menu: either stick or the d-pad moves (up/down chooses, left/right changes a value),
@@ -46,12 +46,12 @@ Right stick: left / right turns the table in steps, up / down zooms. Re-centre (
 character back in the middle at the starting size.
 
 **Gestures** (`[Gestures]`): reach over a shoulder and squeeze the grip = inventory; wave a raised hand at a
-villager = start talking to them (like A); look at your left wrist = the hand HUD shows.
+villager = start talking to them (like A); look at your off-hand wrist = the watch shows its contents.
 
 ## Ideas not done yet
 
-1. **Thumbrest touch** (both controllers report it): rest the thumb to keep the laser pointer on without
-   holding the grip.
+1. **Thumbrest touch** (both controllers report it) as a button of its own. The fingers already use the
+   controller's touch sensors for their pose.
 2. **More haptics:** a pulse when a tool hits something. Interact and fish bites already have one (`HapticCues`).
 3. **Remapping inside the mod**, per game context, for runtimes without SteamVR's binding screen (Virtual
    Desktop / VDXR). The old bridge's `[Controls]` button mappings were removed with it, so this would build on
