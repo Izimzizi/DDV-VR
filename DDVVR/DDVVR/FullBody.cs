@@ -172,7 +172,7 @@ internal static class FullBody
 		if (Game.PlayerT != player)
 		{
 			player = Game.PlayerT;
-			Destroy();
+			Destroy("the player changed");
 		}
 		if (!On)
 		{
@@ -182,7 +182,7 @@ internal static class FullBody
 		if (built && (cloneGo == null || cloneGo.WasCollected || visualRoot == null || visualRoot.WasCollected))
 		{
 			// the scene went, or the character's visual
-			Destroy();
+			Destroy(cloneGo == null || cloneGo.WasCollected ? "the clone went" : "the character's visual went");
 		}
 		if (Time.unscaledTime < nextCheck)
 		{
@@ -199,7 +199,7 @@ internal static class FullBody
 			if (!built || sig != signature)
 			{
 				LogRebuild();
-				Destroy();
+				Destroy(null);
 				signature = sig;
 				Build();
 			}
@@ -207,7 +207,7 @@ internal static class FullBody
 		catch (Exception ex)
 		{
 			Log("building the body failed: " + ex.Message);
-			Destroy();
+			Destroy(null);
 		}
 	}
 
@@ -279,6 +279,7 @@ internal static class FullBody
 	private static readonly List<string> sigNamesNow = new List<string>();
 	private static readonly List<string> sigNamesBuilt = new List<string>();
 	private static int rebuildLogs;
+	private static int destroyLogs;
 
 	private static void LogRebuild()
 	{
@@ -306,6 +307,19 @@ internal static class FullBody
 	// A skinned renderer that belongs to the body: drawn, not our own hands, not something held, not a tool (the
 	// fishing rod's mesh hangs under avatarFull/root_rod). Only these are drawn by the clone, and only a change in
 	// these builds it again: a tool coming out mid-animation would otherwise rebuild it from the take-out pose.
+	private static string EquippedName()
+	{
+		try
+		{
+			Tool eq = Game.Ply?.Toolbox?.EquippedTool;
+			return eq != null ? eq.GetIl2CppType().Name + (eq.IsEquippingTool ? " (equipping)" : "") : "none";
+		}
+		catch
+		{
+			return "?";
+		}
+	}
+
 	private static bool IsBodyPiece(SkinnedMeshRenderer r)
 	{
 		return r != null && r.enabled && r.sharedMesh != null && !CharacterHands.IsOurs(r.transform) && !HeldItem.InHands(r.transform)
@@ -536,7 +550,8 @@ internal static class FullBody
 			+ "; left out: " + (left.Count == 0 ? "nothing" : string.Join(", ", left)) + "; spine " + string.Join(" > ", spine.ConvertAll(t => t.name))
 			+ ", legs " + (legL != null ? "L" : "-") + (legR != null ? "R" : "-") + ", forearm twist bones " + armL.Twist.Count + " / " + armR.Twist.Count
 			+ ", fingers " + armL.OtherFingers.Count + " / " + armR.OtherFingers.Count + ", thumb " + (armL.HasThumb ? "L" : "-") + (armR.HasThumb ? "R" : "-")
-			+ ", eyes " + (gameEyeL != null && gameEyeR != null ? "yes" : "no") + ", body turn " + (gameBody != null ? gameBody.name : "-"));
+			+ ", eyes " + (gameEyeL != null && gameEyeR != null ? "yes" : "no") + ", body turn " + (gameBody != null ? gameBody.name : "-")
+			+ "; built in a menu " + Game.MenuContext + ", cutscene " + Game.InCutscene + ", equipped " + EquippedName());
 	}
 
 	// The rig has one bone for the middle, ring and little fingers (Finger2) beside the index (Finger1); some skin
@@ -1279,8 +1294,14 @@ internal static class FullBody
 		}
 	}
 
-	private static void Destroy()
+	// why: logged when a built clone is thrown away for a reason other than a signature change (which LogRebuild
+	// logs), with the menu state, to tell a rebuild at load-in apart from the first build.
+	private static void Destroy(string why)
 	{
+		if (built && why != null && destroyLogs++ < 20)
+		{
+			Plugin.L.LogInfo("Full body: thrown away (" + why + "); menu " + Game.MenuContext + ", cutscene " + Game.InCutscene + ", first person " + Game.FirstPerson);
+		}
 		built = false;
 		signature = null;
 		pairs.Clear();
