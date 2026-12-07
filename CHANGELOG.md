@@ -19,6 +19,12 @@ becomes that version's section, and the release notes on GitHub are taken from i
   (look at your watch). With it on, your eyes are at the character's eyes (its eye bones; the game's
   first-person spot sits lower). It is drawn by a copy of the character, so the game's own animation is left untouched. `[View] FullBody` (off by default),
   "Full body" in the settings menu.
+- **Fingers follow yours** on the controller: hold the grip for a fist (all but the index and thumb), the index
+  closes as it touches the trigger and further as you pull it, the thumb closes when it touches the stick, the thumb
+  rest or a face button. The poses are the game's own (the standing hand and a fist from its animations). The drawn body's
+  index moves apart from the other fingers (its own copy of the mesh, skin cut between them by where each vertex sits;
+  locked outfit meshes are measured first), so pointing doesn't stretch them. A hand holding a tool keeps the game's
+  grip round it. `[Hands] FingerTouch` (on).
 - **Body calibration** for the full body: "Calibrate body (T-pose)" in the settings menu. Stand with your arms out
   to the sides, hold both triggers for two seconds, let go to save (`[View] BodyCalibration`). The character's arms
   then have your length, so its elbows bend where yours do, and its shoulders sit where yours are. It also measures the line each forearm turns round and the line each wrist bends round (turn your palms, then bend your wrists), so turning a palm turns only the forearm, the elbow stays put, and a bent wrist (web-shooter) keeps the forearm where it is; the drawn wrist never bends past 85 deg.

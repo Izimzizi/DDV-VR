@@ -424,6 +424,7 @@ internal static class FullBody
 		hasFacing = false;
 		armL = MakeArm(gameLH, true);
 		armR = MakeArm(gameRH, false);
+		SplitFingers();
 		OtherFingers(armL, gameRH);
 		OtherFingers(armR, gameLH);
 		gameEyeL = gameEyeR = null;
@@ -495,6 +496,454 @@ internal static class FullBody
 			+ ", legs " + (legL != null ? "L" : "-") + (legR != null ? "R" : "-") + ", forearm twist bones " + armL.Twist.Count + " / " + armR.Twist.Count
 			+ ", fingers " + armL.OtherFingers.Count + " / " + armR.OtherFingers.Count + ", thumb " + (armL.HasThumb ? "L" : "-") + (armR.HasThumb ? "R" : "-")
 			+ ", eyes " + (gameEyeL != null && gameEyeR != null ? "yes" : "no") + ", body turn " + (gameBody != null ? gameBody.name : "-"));
+	}
+
+	// The rig has one bone for the middle, ring and little fingers (Finger2) beside the index (Finger1); some skin
+	// between them is on both, so with the index straight and the others closed it stretches across. The clone draws
+	// its own copy of each mesh with that cut: a vertex on both goes wholly to the finger it is mostly on (the same
+	// joint of it: Finger1 / 11 / 12 <-> Finger2 / 21 / 22). The game's character keeps its mesh.
+	private static readonly List<Mesh> ownMeshes = new List<Mesh>();
+
+	/// <summary>The drawn body's fingers move apart freely (its meshes were split, SplitFingers).</summary>
+	public static bool FingersSplit => On && built && ownMeshes.Count > 0;
+
+	private static void SplitFingers()
+	{
+		foreach (Mesh m in ownMeshes)
+		{
+			if (m != null && !m.WasCollected)
+			{
+				UnityEngine.Object.Destroy(m);
+			}
+		}
+		ownMeshes.Clear();
+		string[] idx = { "Finger1", "Finger11", "Finger12" }, mid = { "Finger2", "Finger21", "Finger22" };
+		List<string> notes = new List<string>();
+		foreach (Piece p in pieces)
+		{
+			try
+			{
+				Mesh m = p.Dst.sharedMesh;
+				Il2CppReferenceArray<Transform> bones = p.Src.bones;
+				if (m == null || bones == null)
+				{
+					continue;
+				}
+				// slot of each joint, per side: [side, chain(0 index / 1 middle), joint]
+				int[,,] slot = new int[2, 2, 3];
+				bool any = false;
+				for (int a = 0; a < 2; a++)
+				{
+					for (int b = 0; b < 2; b++)
+					{
+						for (int c = 0; c < 3; c++)
+						{
+							slot[a, b, c] = -1;
+						}
+					}
+				}
+				for (int k = 0; k < bones.Length; k++)
+				{
+					Transform t = bones[k];
+					if (t == null)
+					{
+						continue;
+					}
+					string n = t.name;
+					int side = n.Contains(" L ") ? 0 : (n.Contains(" R ") ? 1 : -1);
+					if (side < 0)
+					{
+						continue;
+					}
+					for (int c = 0; c < 3; c++)
+					{
+						if (n.EndsWith(" " + idx[c]))
+						{
+							slot[side, 0, c] = k;
+							any = true;
+						}
+						else if (n.EndsWith(" " + mid[c]))
+						{
+							slot[side, 1, c] = k;
+							any = true;
+						}
+					}
+				}
+				if (!any)
+				{
+					continue;
+				}
+				Il2CppStructArray<BoneWeight> bw;
+				Vector3[] vpos;
+				Mesh measured = null;
+				string how = "";
+				if (m.isReadable)
+				{
+					bw = m.boneWeights;
+					vpos = m.vertices;
+				}
+				else if (!CopyShapes(p) || !Measure(p.Dst, out measured, out bw, out vpos, out how))
+				{
+					notes.Add(p.Src.name + ": mesh '" + m.name + "' can't be read, measuring failed (" + how + ")");
+					continue;
+				}
+				// each finger's line (its 3 joints and the tip past them) in the vertices' space: the mesh as modelled
+				// (bind poses) or as baked now (the clone's bones)
+				Vector3[,,] line = new Vector3[2, 2, 4];
+				bool[] hasLine = new bool[2];
+				Il2CppStructArray<Matrix4x4> bpose = measured != null ? null : m.bindposes;
+				Transform rt = p.Dst.transform;
+				Il2CppReferenceArray<Transform> cb = p.Dst.bones;
+				for (int side = 0; side < 2; side++)
+				{
+					hasLine[side] = true;
+					for (int ch = 0; ch < 2; ch++)
+					{
+						for (int c = 0; c < 3; c++)
+						{
+							int k = slot[side, ch, c];
+							if (k < 0)
+							{
+								hasLine[side] = false;
+								continue;
+							}
+							line[side, ch, c] = bpose != null ? bpose[k].inverse.MultiplyPoint3x4(Vector3.zero) : rt.InverseTransformPoint(cb[k].position);
+						}
+						line[side, ch, 3] = line[side, ch, 2] + (line[side, ch, 2] - line[side, ch, 1]);
+					}
+				}
+				int mixed = 0, moved = 0;
+				// test: the skin round the hands before and after, for .decomp/avatar (ddvvr_fingers_<piece>.csv)
+				BoneWeight[] before = new BoneWeight[bw.Length];
+				for (int v = 0; v < bw.Length; v++)
+				{
+					before[v] = bw[v];
+				}
+				for (int v = 0; v < bw.Length; v++)
+				{
+					BoneWeight w = bw[v];
+					int[] bi = { w.boneIndex0, w.boneIndex1, w.boneIndex2, w.boneIndex3 };
+					float[] ww = { w.weight0, w.weight1, w.weight2, w.weight3 };
+					for (int side = 0; side < 2; side++)
+					{
+						float[] on = new float[2];
+						for (int j = 0; j < 4; j++)
+						{
+							for (int ch = 0; ch < 2; ch++)
+							{
+								for (int c = 0; c < 3; c++)
+								{
+									if (ww[j] > 0f && bi[j] == slot[side, ch, c])
+									{
+										on[ch] += ww[j];
+									}
+								}
+							}
+						}
+						if (on[0] <= 0f && on[1] <= 0f)
+						{
+							continue;
+						}
+						// the finger it sits on, when clearly nearer one finger than the other; else the one it is
+						// mostly skinned to
+						int keep = on[1] >= on[0] ? 1 : 0;
+						if (hasLine[side] && vpos != null && v < vpos.Length)
+						{
+							float d0 = ToLine(vpos[v], line, side, 0), d1 = ToLine(vpos[v], line, side, 1);
+							if (d0 < 0.7f * d1)
+							{
+								keep = 0;
+							}
+							else if (d1 < 0.7f * d0)
+							{
+								keep = 1;
+							}
+						}
+						int drop = 1 - keep;
+						if (on[drop] <= 0f)
+						{
+							continue;
+						}
+						if (on[0] <= 0f || on[1] <= 0f)
+						{
+							moved++;
+						}
+						for (int j = 0; j < 4; j++)
+						{
+							for (int c = 0; c < 3; c++)
+							{
+								if (ww[j] > 0f && bi[j] == slot[side, drop, c] && slot[side, keep, c] >= 0)
+								{
+									bi[j] = slot[side, keep, c];
+								}
+							}
+						}
+						mixed++;
+					}
+					// the same bone twice now: one slot with both weights
+					for (int j = 0; j < 4; j++)
+					{
+						for (int k = j + 1; k < 4; k++)
+						{
+							if (ww[k] > 0f && bi[k] == bi[j])
+							{
+								ww[j] += ww[k];
+								ww[k] = 0f;
+							}
+						}
+					}
+					w.boneIndex0 = bi[0];
+					w.boneIndex1 = bi[1];
+					w.boneIndex2 = bi[2];
+					w.boneIndex3 = bi[3];
+					w.weight0 = ww[0];
+					w.weight1 = ww[1];
+					w.weight2 = ww[2];
+					w.weight3 = ww[3];
+					bw[v] = w;
+				}
+				DumpHands(p.Src.name, bones, before, bw, vpos, bpose, rt, cb);
+				if (mixed == 0)
+				{
+					notes.Add(p.Src.name + ": no skin on both" + how);
+					if (measured != null)
+					{
+						UnityEngine.Object.Destroy(measured);
+					}
+					continue;
+				}
+				Mesh own = measured ?? UnityEngine.Object.Instantiate(m);
+				own.name = m.name + " (fingers split)";
+				own.boneWeights = bw;
+				ownMeshes.Add(own);
+				p.Dst.sharedMesh = own;
+				if (measured != null)
+				{
+					// the shape keys are baked in as they are now
+					p.BlendShapes = 0;
+				}
+				notes.Add(p.Src.name + ": " + mixed + " vertices split (" + moved + " of them wholly on the other finger)" + how);
+			}
+			catch (Exception ex)
+			{
+				notes.Add(p.Src.name + ": failed (" + ex.Message + ")");
+			}
+		}
+		Log("fingers split from the index: " + (notes.Count == 0 ? "no mesh on the finger bones" : string.Join("; ", notes)));
+	}
+
+	// A mesh the game locked (the combined body: no vertices or skin weights to read) is rebuilt for the clone: baked
+	// as it is posed now (positions, normals, UVs, triangles - the shape keys as they are), and its skin weights
+	// measured - each bone in turn moved 1 m (its children kept in place) and baked again: how far a vertex followed
+	// is its weight on that bone (as CharacterHands does for the hands). The bones' bind poses are where they are now.
+	// Up to 4 bones per vertex (the strongest), as the GPU skins.
+	private static void DumpHands(string piece, Il2CppReferenceArray<Transform> bones, BoneWeight[] before, Il2CppStructArray<BoneWeight> after, Vector3[] vpos,
+		Il2CppStructArray<Matrix4x4> bpose, Transform rt, Il2CppReferenceArray<Transform> cb)
+	{
+		try
+		{
+			int nb = bones.Length;
+			string[] names = new string[nb];
+			bool[] hand = new bool[nb];
+			System.Text.StringBuilder sb = new System.Text.StringBuilder();
+			sb.Append("# bone,index,x,y,z\n");
+			for (int k = 0; k < nb; k++)
+			{
+				names[k] = bones[k] != null ? bones[k].name : "?";
+				hand[k] = names[k].Contains("Hand") || names[k].Contains("Finger");
+				if (hand[k])
+				{
+					Vector3 q = bpose != null ? bpose[k].inverse.MultiplyPoint3x4(Vector3.zero) : rt.InverseTransformPoint(cb[k].position);
+					sb.Append("bone,").Append(k).Append(',').Append(q.x.ToString("0.#####")).Append(',').Append(q.y.ToString("0.#####")).Append(',').Append(q.z.ToString("0.#####")).Append(',').Append(names[k]).Append('\n');
+				}
+			}
+			sb.Append("# v,index,x,y,z,before b0,w0..b3,w3,after b0,w0..b3,w3\n");
+			for (int v = 0; v < before.Length && vpos != null && v < vpos.Length; v++)
+			{
+				BoneWeight a = before[v], b = after[v];
+				if (!(hand[a.boneIndex0] && a.weight0 > 0f) && !(hand[a.boneIndex1] && a.weight1 > 0f) && !(hand[a.boneIndex2] && a.weight2 > 0f) && !(hand[a.boneIndex3] && a.weight3 > 0f))
+				{
+					continue;
+				}
+				Vector3 q = vpos[v];
+				sb.Append("v,").Append(v).Append(',').Append(q.x.ToString("0.#####")).Append(',').Append(q.y.ToString("0.#####")).Append(',').Append(q.z.ToString("0.#####"));
+				foreach (BoneWeight w in new[] { a, b })
+				{
+					sb.Append(',').Append(w.boneIndex0).Append(',').Append(w.weight0.ToString("0.###"))
+						.Append(',').Append(w.boneIndex1).Append(',').Append(w.weight1.ToString("0.###"))
+						.Append(',').Append(w.boneIndex2).Append(',').Append(w.weight2.ToString("0.###"))
+						.Append(',').Append(w.boneIndex3).Append(',').Append(w.weight3.ToString("0.###"));
+				}
+				sb.Append('\n');
+			}
+			string path = System.IO.Path.Combine(BepInEx.Paths.BepInExRootPath, "ddvvr_fingers_" + piece + ".csv");
+			System.IO.File.WriteAllText(path, sb.ToString());
+		}
+		catch (Exception ex)
+		{
+			Log("finger skin dump failed: " + ex.Message);
+		}
+	}
+
+	// distance from a point to a finger's line (joint to joint to tip)
+	private static float ToLine(Vector3 q, Vector3[,,] line, int side, int ch)
+	{
+		float best = float.MaxValue;
+		for (int i = 0; i < 3; i++)
+		{
+			Vector3 a = line[side, ch, i], b = line[side, ch, i + 1], ab = b - a;
+			float t = ab.sqrMagnitude > 1e-12f ? Mathf.Clamp01(Vector3.Dot(q - a, ab) / ab.sqrMagnitude) : 0f;
+			best = Mathf.Min(best, (a + t * ab - q).sqrMagnitude);
+		}
+		return Mathf.Sqrt(best);
+	}
+
+	// the game's shape keys (body shape...) onto the clone before it is baked
+	private static bool CopyShapes(Piece p)
+	{
+		for (int i = 0; i < p.BlendShapes; i++)
+		{
+			p.Dst.SetBlendShapeWeight(i, p.Src.GetBlendShapeWeight(i));
+		}
+		return true;
+	}
+
+	private static bool Measure(SkinnedMeshRenderer d, out Mesh mesh, out Il2CppStructArray<BoneWeight> bw, out Vector3[] pos, out string how)
+	{
+		mesh = null;
+		pos = null;
+		bw = null;
+		how = "";
+		Il2CppReferenceArray<Transform> arr = d.bones;
+		if (arr == null || arr.Length == 0)
+		{
+			how = "no bones";
+			return false;
+		}
+		int nb = arr.Length;
+		Transform[] bones = new Transform[nb];
+		for (int i = 0; i < nb; i++)
+		{
+			bones[i] = arr[i];
+		}
+		Transform rt = d.transform;
+		Mesh baseM = new Mesh();
+		d.BakeMesh(baseM, true);
+		Vector3[] v0 = baseM.vertices;
+		int n = v0.Length;
+		if (n == 0)
+		{
+			UnityEngine.Object.Destroy(baseM);
+			how = "nothing baked";
+			return false;
+		}
+		// per vertex the 4 strongest (bone, weight)
+		int[] bi = new int[n * 4];
+		float[] bwt = new float[n * 4];
+		Mesh tmp = new Mesh();
+		Vector3 oWorld = Vector3.up;
+		Vector3 oLocal = rt.InverseTransformVector(oWorld);
+		float oo = oLocal.sqrMagnitude;
+		HashSet<IntPtr> done = new HashSet<IntPtr>();
+		List<(Transform t, Vector3 p, Quaternion r)> kids = new List<(Transform, Vector3, Quaternion)>();
+		for (int i = 0; i < nb; i++)
+		{
+			Transform b = bones[i];
+			if (b == null || !done.Add(b.Pointer))
+			{
+				continue;
+			}
+			Vector3 bp = b.position;
+			kids.Clear();
+			for (int c = 0; c < b.childCount; c++)
+			{
+				Transform k = b.GetChild(c);
+				kids.Add((k, k.position, k.rotation));
+			}
+			b.position = bp + oWorld;
+			foreach ((Transform t, Vector3 p, Quaternion r) in kids)
+			{
+				t.SetPositionAndRotation(p, r);
+			}
+			d.BakeMesh(tmp, true);
+			b.position = bp;
+			foreach ((Transform t, Vector3 p, Quaternion r) in kids)
+			{
+				t.SetPositionAndRotation(p, r);
+			}
+			Vector3[] v1 = tmp.vertices;
+			if (v1.Length != n)
+			{
+				continue;
+			}
+			for (int v = 0; v < n; v++)
+			{
+				float w = Vector3.Dot(v1[v] - v0[v], oLocal) / oo;
+				if (w < 0.004f)
+				{
+					continue;
+				}
+				// into the 4 strongest
+				int o = v * 4, low = 0;
+				for (int j = 1; j < 4; j++)
+				{
+					if (bwt[o + j] < bwt[o + low])
+					{
+						low = j;
+					}
+				}
+				if (w > bwt[o + low])
+				{
+					bwt[o + low] = w;
+					bi[o + low] = i;
+				}
+			}
+		}
+		UnityEngine.Object.Destroy(tmp);
+		bw = new Il2CppStructArray<BoneWeight>(n);
+		int none = 0;
+		float sumOff = 0f;
+		for (int v = 0; v < n; v++)
+		{
+			int o = v * 4;
+			float sum = bwt[o] + bwt[o + 1] + bwt[o + 2] + bwt[o + 3];
+			if (sum <= 0f)
+			{
+				none++;
+				sum = 1f;
+				bwt[o] = 1f;
+				bi[o] = 0;
+			}
+			sumOff = Mathf.Max(sumOff, Mathf.Abs(sum - 1f));
+			// strongest first
+			for (int a = 0; a < 3; a++)
+			{
+				for (int c = a + 1; c < 4; c++)
+				{
+					if (bwt[o + c] > bwt[o + a])
+					{
+						(bwt[o + a], bwt[o + c]) = (bwt[o + c], bwt[o + a]);
+						(bi[o + a], bi[o + c]) = (bi[o + c], bi[o + a]);
+					}
+				}
+			}
+			bw[v] = new BoneWeight
+			{
+				boneIndex0 = bi[o], boneIndex1 = bi[o + 1], boneIndex2 = bi[o + 2], boneIndex3 = bi[o + 3],
+				weight0 = bwt[o] / sum, weight1 = bwt[o + 1] / sum, weight2 = bwt[o + 2] / sum, weight3 = bwt[o + 3] / sum
+			};
+		}
+		Matrix4x4 rl = rt.localToWorldMatrix;
+		Il2CppStructArray<Matrix4x4> bind = new Il2CppStructArray<Matrix4x4>(nb);
+		for (int i = 0; i < nb; i++)
+		{
+			bind[i] = bones[i] != null ? bones[i].worldToLocalMatrix * rl : Matrix4x4.identity;
+		}
+		baseM.bindposes = bind;
+		mesh = baseM;
+		pos = v0;
+		how = " (measured: " + n + " vertices, " + nb + " bones, weights summed 1 within " + sumOff.ToString("0.00") + (none > 0 ? ", " + none + " on no bone" : "") + ")";
+		return true;
 	}
 
 	// The clone of a game bone (made with its parents the first time).

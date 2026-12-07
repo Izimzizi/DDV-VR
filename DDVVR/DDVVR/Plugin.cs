@@ -103,6 +103,8 @@ public class Plugin : BasePlugin
 
 	internal static ConfigEntry<string> ToolsHand;
 
+	internal static ConfigEntry<bool> FingerTouch;
+
 	internal static ConfigEntry<bool> GrabTools;
 
 	internal static ConfigEntry<bool> PhysicalSwing;
@@ -402,6 +404,7 @@ public class Plugin : BasePlugin
 		SteamPadButtons = Config.Bind("SteamPad", "ExtraButtons", "DpadUp,DpadDown,DpadLeft,DpadRight,LB,RB,Menu,View,X,Y", "Buttons taken from the Steam pad when the runtime does not give the mod the Steam Frame profile: DpadUp, DpadDown, DpadLeft, DpadRight, LB, RB, Menu, View, A, B, X, Y.");
 		LooseToolReach = Config.Bind("Hands", "LooseToolReach", 1.2f, "Tools that are not on the hand bone (the fishing rod is on its own bone) follow your hand when the game's animation has them within this distance of the hand (metres, measured at the tool's grip). 0 = off.");
 		ToolsHand = Config.Bind("Hands", "ToolsHand", "Right", new ConfigDescription("CharacterHands: which of your hands holds tools. The game holds them in the character's left hand: Left = each hand on its own controller; Right = the hands swap controllers and are drawn mirrored.", new AcceptableValueList<string>("Left", "Right")));
+		FingerTouch = Config.Bind("Hands", "FingerTouch", defaultValue: true, "The character's fingers follow yours on the controller: the grip closes the middle, ring and little fingers, the index closes on the trigger as you touch it (more as you pull), the thumb closes when it touches the stick, the thumb rest or a face button. A hand holding a tool keeps the game's grip.");
 		GrabTools = Config.Bind("Hands", "GrabTools", defaultValue: true, "CharacterHands: a tool you pick floats in front of you; grip near it to take it, exactly where and how you grab it (grab it again with either hand any time). Off = it sits in the character's hand.");
 		PhysicalSwing = Config.Bind("Hands", "PhysicalSwing", defaultValue: true, "First person: swing the pickaxe or shovel (a fast downward swing) to use it, like pressing the use-tool button.");
 		SwingSpeed = Config.Bind("Hands", "SwingSpeed", 2.5f, "PhysicalSwing: how fast the tool head must move (metres per second, relative to your head).");

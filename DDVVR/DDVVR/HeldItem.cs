@@ -22,6 +22,29 @@ internal static class HeldItem
 	// the character's hand bone that holds the item (moved to the VR controller)
 	internal static Transform HandBone => hand;
 
+	// the character's two hand bones (null until found)
+	internal static Transform LeftHandBone => lHand != null && !lHand.WasCollected ? lHand : null;
+
+	internal static Transform RightHandBone => rHand != null && !rHand.WasCollected ? rHand : null;
+
+	/// <summary>The bone holds a tool or item the game put in it (something drawn under it besides the fingers).</summary>
+	internal static bool HoldsItem(Transform bone)
+	{
+		if (hand == null || hand.WasCollected || bone == null || bone.Pointer != hand.Pointer)
+		{
+			return false;
+		}
+		for (int c = 0; c < hand.childCount; c++)
+		{
+			Transform ch = hand.GetChild(c);
+			if (ch != null && !ch.name.ToLowerInvariant().Contains("finger") && !CharacterHands.IsOurs(ch) && Shows(ch))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
 	private static Transform rHand;
 
 	private static Transform lHand;

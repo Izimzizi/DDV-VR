@@ -24,6 +24,9 @@ non-commercial; `LICENSES README.txt` must ship with any redistribution. **Open 
 - In Frame mode the grips are reserved for VR interaction (grabbing).
 - No polling for things that don't change mid-game (e.g. controller type comes from an event).
 - When the user lists problems, collect the whole list before starting fixes.
+- Don't guess. When a fix depends on data you don't have (runtime meshes, poses, skin weights, what the user sees),
+  first ship a build that only records that data (log or file dump), ask the user for it, and fix from it. Never ship
+  a guessed fix alongside, and never chain guess-and-test rounds: they waste the user's time and tokens.
 - Releases happen only when the user says so: build the zip, the user tests that exact zip, then a draft
   GitHub release with it (CONTRIBUTING.md > Releasing). Versions are our own semver from 0.2.0, set only in
   `Plugin.Version`.

@@ -45,6 +45,10 @@ internal static class XR
 
 	public static float Grip(int hand) => OwnXR.Grip(hand);
 
+	public static bool TriggerTouch(int hand, out bool has) => OwnXR.TriggerTouch(hand, out has);
+
+	public static bool ThumbTouch(int hand, out bool has) => OwnXR.ThumbTouch(hand, out has);
+
 	public static bool Primary(int hand) => OwnXR.Primary(hand);
 
 	public static bool Secondary(int hand) => OwnXR.Secondary(hand);

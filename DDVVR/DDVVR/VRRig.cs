@@ -282,6 +282,7 @@ internal class VRRig
 			PerfDiag.Named("pose: UpdatePoses (incl. xrWaitFrame)", t);
 			Game.ReadAim(this);
 			HeadAudio.Follow(this);
+			Fingers.Apply();
 			FullBody.CopyPose();
 			RaisePoseUpdated();
 		}
