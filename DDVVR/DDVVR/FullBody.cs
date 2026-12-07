@@ -184,6 +184,19 @@ internal static class FullBody
 			// the scene went, or the character's visual
 			Destroy(cloneGo == null || cloneGo.WasCollected ? "the clone went" : "the character's visual went");
 		}
+		if (!Game.CameraOn)
+		{
+			// Not built (or built again) while the game's camera is off: at load-in the loading screen is still up while
+			// you already stand in the world, and the game holds the character turned away in its spawn pose. A body
+			// built then measured that pose and folded the arms (log: built during "Menu on ... camera False"). The
+			// camera coming back is the end of the loading screen; an existing body stays as it is meanwhile.
+			if (!built && !waitLogged)
+			{
+				waitLogged = true;
+				Plugin.L.LogInfo("Full body: waiting for the game's camera (loading screen) before building");
+			}
+			return;
+		}
 		if (Time.unscaledTime < nextCheck)
 		{
 			return;
@@ -280,6 +293,7 @@ internal static class FullBody
 	private static readonly List<string> sigNamesBuilt = new List<string>();
 	private static int rebuildLogs;
 	private static int destroyLogs;
+	private static bool waitLogged;
 
 	private static void LogRebuild()
 	{
