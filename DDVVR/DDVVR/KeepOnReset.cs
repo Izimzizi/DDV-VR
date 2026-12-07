@@ -57,6 +57,7 @@ internal static class KeepOnReset
 					added++;
 				}
 			}
+			GameControls.Drop();
 			Plugin.L.LogInfo("Keep on reset: the game resets (Return to title); " + added + " of our objects kept");
 		}
 		catch (System.Exception ex)

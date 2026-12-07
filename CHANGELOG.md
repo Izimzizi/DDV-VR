@@ -254,7 +254,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 - Return to title closed the game in VR. The game resets itself for it: it destroys every object that lives across
   scene loads except its own list, and that took the VR rig, the eye cameras and the mod's other objects with it.
-  The mod's objects are now on that list ("Keep on reset" in the log).
+  The mod's objects are now on that list ("Keep on reset" in the log), and the VR controller is made again
+  with the game's new input system after the reset (it was left on the old one, so the world never loaded).
 - Full body: taking out or putting away the fishing rod twisted the arms and hands. The rod's mesh hangs under the
   character, so the body was built again each time it came or went, in the middle of the take-out animation. Tools
   no longer count as part of the body (they were already left out of what it draws). A log line now says why the
