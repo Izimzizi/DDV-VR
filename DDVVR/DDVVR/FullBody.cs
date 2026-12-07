@@ -198,6 +198,7 @@ internal static class FullBody
 			}
 			if (!built || sig != signature)
 			{
+				LogRebuild();
 				Destroy();
 				signature = sig;
 				Build();
@@ -260,15 +261,55 @@ internal static class FullBody
 			return null;
 		}
 		System.Text.StringBuilder sb = new System.Text.StringBuilder();
+		sigNamesNow.Clear();
 		sb.Append(root.Pointer.ToInt64()).Append(';');
 		foreach (SkinnedMeshRenderer r in root.GetComponentsInChildren<SkinnedMeshRenderer>(false))
 		{
-			if (r != null && r.enabled && r.sharedMesh != null)
+			if (IsBodyPiece(r))
 			{
 				sb.Append(r.Pointer.ToInt64()).Append(':').Append(r.sharedMesh.Pointer.ToInt64()).Append(';');
+				sigNamesNow.Add(r.name + " (" + r.sharedMesh.name + ")");
 			}
 		}
 		return sb.ToString();
+	}
+
+	// Why the clone is built again: the body pieces that came or went since the last build, and what the game is
+	// doing right then.
+	private static readonly List<string> sigNamesNow = new List<string>();
+	private static readonly List<string> sigNamesBuilt = new List<string>();
+	private static int rebuildLogs;
+
+	private static void LogRebuild()
+	{
+		if (built && rebuildLogs++ < 20)
+		{
+			List<string> added = sigNamesNow.FindAll(n => !sigNamesBuilt.Contains(n));
+			List<string> gone = sigNamesBuilt.FindAll(n => !sigNamesNow.Contains(n));
+			Tool eq = null;
+			try
+			{
+				eq = Game.Ply?.Toolbox?.EquippedTool;
+			}
+			catch
+			{
+			}
+			Plugin.L.LogInfo("Full body: building again - added: " + (added.Count > 0 ? string.Join(", ", added) : "none")
+				+ "; gone: " + (gone.Count > 0 ? string.Join(", ", gone) : "none")
+				+ "; held item " + HeldItem.CurrentItem + ", equipped " + (eq != null ? eq.GetIl2CppType().Name + (eq.IsEquippingTool ? " (equipping)" : "") + (eq.IsUsingTool ? " (in use)" : "") : "none")
+				+ ", busy " + HeldItem.PlayerBusy() + ", item hand " + (HeldItem.HandBone != null ? HeldItem.HandBone.name : "none"));
+		}
+		sigNamesBuilt.Clear();
+		sigNamesBuilt.AddRange(sigNamesNow);
+	}
+
+	// A skinned renderer that belongs to the body: drawn, not our own hands, not something held, not a tool (the
+	// fishing rod's mesh hangs under avatarFull/root_rod). Only these are drawn by the clone, and only a change in
+	// these builds it again: a tool coming out mid-animation would otherwise rebuild it from the take-out pose.
+	private static bool IsBodyPiece(SkinnedMeshRenderer r)
+	{
+		return r != null && r.enabled && r.sharedMesh != null && !CharacterHands.IsOurs(r.transform) && !HeldItem.InHands(r.transform)
+			&& r.GetComponentInParent<Tool>() == null;
 	}
 
 	// ---------- building the clone ----------
@@ -322,7 +363,7 @@ internal static class FullBody
 		List<string> taken = new List<string>(), left = new List<string>();
 		foreach (SkinnedMeshRenderer r in visualRoot.GetComponentsInChildren<SkinnedMeshRenderer>(false))
 		{
-			if (r == null || !r.enabled || r.sharedMesh == null || CharacterHands.IsOurs(r.transform) || HeldItem.InHands(r.transform) || r.GetComponentInParent<Tool>() != null)
+			if (!IsBodyPiece(r))
 			{
 				continue;
 			}
