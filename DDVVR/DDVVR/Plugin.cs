@@ -337,6 +337,7 @@ public class Plugin : BasePlugin
 		global::DDVVR.ToolDiag.Install(Harmony);
 		global::DDVVR.ToolSwing.Install(Harmony);
 		StartupSkip.Install(Harmony);
+		KeepOnReset.Install(Harmony);
 		RenderFix.Install(Harmony);
 		EyeMatch.Install(Harmony);
 		TemporalAA.Install(Harmony);
@@ -361,7 +362,7 @@ public class Plugin : BasePlugin
 		try
 		{
 			GameObject gameObject = new GameObject("DDVVR");
-			UnityEngine.Object.DontDestroyOnLoad(gameObject);
+			KeepOnReset.Keep(gameObject);
 			gameObject.hideFlags = HideFlags.HideAndDontSave;
 			gameObject.AddComponent<VRBehaviour>();
 		}

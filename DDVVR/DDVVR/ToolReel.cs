@@ -313,7 +313,7 @@ internal static class ToolReel
 			marker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
 			UnityEngine.Object.Destroy(marker.GetComponent<Collider>());
 			marker.name = "VR_ReelMarker";
-			UnityEngine.Object.DontDestroyOnLoad(marker);
+			KeepOnReset.Keep(marker);
 			marker.transform.localScale = Vector3.one * 0.035f;
 			markerR = marker.GetComponent<Renderer>();
 			markerR.shadowCastingMode = ShadowCastingMode.Off;

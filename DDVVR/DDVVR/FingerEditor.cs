@@ -189,7 +189,7 @@ internal static class FingerEditor
 		{
 			marker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
 			Object.Destroy(marker.GetComponent<Collider>());
-			Object.DontDestroyOnLoad(marker);
+			KeepOnReset.Keep(marker);
 			marker.transform.localScale = Vector3.one * 0.018f;
 			Renderer r = marker.GetComponent<Renderer>();
 			r.shadowCastingMode = ShadowCastingMode.Off;

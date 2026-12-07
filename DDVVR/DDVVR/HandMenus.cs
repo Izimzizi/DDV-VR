@@ -94,7 +94,7 @@ internal static class HandMenus
 	private static Transform Build(Prop prop, float w, float h)
 	{
 		GameObject root = new GameObject("VR_HandProp " + prop);
-		Object.DontDestroyOnLoad(root);
+		KeepOnReset.Keep(root);
 		Transform r = root.transform;
 		switch (prop)
 		{

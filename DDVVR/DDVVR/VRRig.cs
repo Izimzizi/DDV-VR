@@ -91,7 +91,7 @@ internal class VRRig
 	{
 		Application.runInBackground = true;
 		Root = new GameObject("VR_Root").transform;
-		Object.DontDestroyOnLoad(Root.gameObject);
+		KeepOnReset.Keep(Root.gameObject);
 		Holder = Child("VR_Holder", Root);
 		Head = Child("VR_Head", Holder);
 		Eyes = new EyeCameras(Holder);

@@ -35,6 +35,8 @@ internal static class GameControls
 	private static bool failed;
 	private static float nextTry;
 	private static Il2CppSystem.Action feedDelegate;
+	private static int madeOnReInput = -1;
+	private static int droppedReInput = -1;
 	private static readonly Dictionary<string, int> actionIds = new Dictionary<string, int>();
 	private static readonly Dictionary<string, int> contextIds = new Dictionary<string, int>();
 	private static readonly Dictionary<int, ControllerMap> maps = new Dictionary<int, ControllerMap>();
@@ -219,10 +221,11 @@ internal static class GameControls
 	{
 		try
 		{
-			if (!ReInput.isReady)
+			if (!ReInput.isReady || ReInput.id == droppedReInput)
 			{
 				return false;
 			}
+			madeOnReInput = ReInput.id;
 			Player = null;
 			var players = ReInput.players.Players;
 			int n = players.Cast<Il2CppSystem.Collections.Generic.ICollection<Player>>().Count;
@@ -392,6 +395,34 @@ internal static class GameControls
 		{
 			return null;
 		}
+	}
+
+	/// <summary>The game resets (Return to title, KeepOnReset): it destroys Rewired and makes a new one, so our
+	/// controller, its maps and the player go with the old one. Drop them; Tick makes them again once the new Rewired
+	/// is up (not on the old one, which is still ready until the reset destroys it).</summary>
+	public static void Drop()
+	{
+		try
+		{
+			if (feedDelegate != null && ReInput.isReady)
+			{
+				ReInput.remove_InputSourceUpdateEvent(feedDelegate);
+			}
+		}
+		catch
+		{
+		}
+		feedDelegate = null;
+		pad = null;
+		Player = null;
+		built = false;
+		failed = false;
+		maps.Clear();
+		actionIds.Clear();
+		contextIds.Clear();
+		droppedReInput = madeOnReInput;
+		nextTry = 0f;
+		Plugin.L.LogInfo("Game input: the game resets - the VR controller is made again with the new Rewired");
 	}
 
 	// Rewired asks its input sources for their values: hand it ours

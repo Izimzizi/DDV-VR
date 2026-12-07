@@ -156,7 +156,7 @@ internal static class Watch
 	private static Canvas MakeCanvas(string name, float width, out RectTransform root)
 	{
 		GameObject go = new GameObject(name);
-		UnityEngine.Object.DontDestroyOnLoad(go);
+		KeepOnReset.Keep(go);
 		go.layer = 5;
 		Canvas c = go.AddComponent<Canvas>();
 		c.renderMode = RenderMode.WorldSpace;

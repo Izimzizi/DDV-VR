@@ -85,7 +85,7 @@ internal static class WorldPrompts
 			return;
 		}
 		GameObject go = new GameObject("VR_WorldPrompts");
-		UnityEngine.Object.DontDestroyOnLoad(go);
+		KeepOnReset.Keep(go);
 		go.layer = 5;
 		canvas = go.AddComponent<Canvas>();
 		canvas.renderMode = RenderMode.WorldSpace;
