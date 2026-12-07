@@ -89,7 +89,9 @@ pwsh -File tools/check.ps1 -Base origin/main
 | OpenXR bridge (frames, poses, controller actions, Steam Frame bindings) | `OwnXR.cs`, `OwnXRInput.cs`, `OwnXRTypes.cs`, `XR.cs`, `FrameControls.cs` |
 | Input into the game | `Controls.cs` (VR controller state), `GameControls.cs` (our Rewired controller), `Layouts.cs` (per-context controls), `Gestures.cs`, `HapticCues.cs`, `SteamPad.cs` |
 | Rig, camera, rendering | `VRRig.cs`, `EyeCameras.cs`, `FrameSubmit.cs`, `ViewAnchor.cs`, `Game.cs`, `Diorama.cs`, `EyeMatch.cs`, `RenderFix.cs` |
-| Hands, tools, UI | `CharacterHands.cs`, `HeldItem.cs`, `Tool*.cs`, `ControllerMarkers.cs`, `HandHud.cs`, `UIPanel.cs`, `Pointer.cs`, `MenuTheater.cs` |
+| Full body, fingers | `FullBody.cs`, `BodyCalibration.cs`, `BodyFacing.cs`, `FirstPersonBody.cs`, `RoomScale.cs`, `Fingers.cs`, `FingerPoses.cs`, `FingerEditor.cs`, `FingerTouch.cs` |
+| Hands, tools | `CharacterHands.cs`, `HeldItem.cs`, `ItemCalibration.cs`, `RodModel.cs`, `Tool*.cs`, `ControllerMarkers.cs` |
+| Menus, UI | `VrScreen.cs`, `ScreenPlace.cs`, `HandMenus.cs`, `Watch.cs`, `ToolRing.cs`, `VrGlyphs.cs`, `WorldPrompts.cs`, `MenuTheater.cs`, `UiPass.cs` |
 
 The OpenXR bridge is our own managed code against the Khronos OpenXR loader (`openxr_loader.dll`, from the
 official [OpenXR SDK release](https://github.com/KhronosGroup/OpenXR-SDK-Source/releases), x64 build in the

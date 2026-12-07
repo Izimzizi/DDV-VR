@@ -84,13 +84,13 @@ becomes that version's section, and the release notes on GitHub are taken from i
   `LICENSES README.txt`). Changes apply live. The flat game camera stays without MSAA.
   DLSS Quality / Balanced / Performance draw the eyes at 67 / 58 / 50 % size per side and let DLSS bring them up to
   the headset's resolution (faster; the same `DlssPreset`; textures get a matching mip bias).
-  `[Camera] UiAntiAliasing` keeps the VR UI (UI screen, world icons, hand HUD) out of the world's anti-aliasing:
+  `[Camera] UiAntiAliasing` keeps the VR UI (UI screen, world prompts, watch) out of the world's anti-aliasing:
   it is drawn on its own and laid over each eye afterwards, so TAA / DLAA don't smear it and FXAA / SMAA don't blur
-  its text (Auto: with those modes; the UI is then always on top, so world icons show through walls). (#18, #19)
+  its text (Auto: with those modes; the UI is then always on top, so world prompts show through walls). (#18, #19)
 - **Diorama view** (replaces the Normal view): the valley as a model on a table in front of you, your character in
   the middle. One grip drags it, both grips zoom and turn it, the right stick turns it in steps and zooms
-  (`[Diorama] Scale`, `TableTop` above your real floor, `TableDistance`). Conversations, cutscenes and build mode still show the
-  game's own camera, life size. Menus, hand wheels and the pointer keep their real size at any scale. (#20)
+  (`[Diorama] Scale`, `TableTop` above your real floor, `TableDistance`). Cutscenes still show the
+  game's own camera, life size. Menus, the watch and the tool ring keep their real size at any scale. (#20)
 - Comfort: the view's edges darken while you turn with the stick in first person (`[Comfort] Vignette`: Off, Light,
   Medium, High). (#20, #21)
 - **Your real floor is the game's floor:** the mod tracks from the room's floor (OpenXR STAGE space; the old start
@@ -107,7 +107,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
   these controllers have, per context (see `FRAME_LAYOUT.md`); hold Y = Menu (or the Quest's own Menu button),
   hold X = View. (#20)
 - **Gestures** (`[Gestures] Enabled`): reach over a shoulder and grip = inventory; wave a raised hand at a villager =
-  start talking to them (like A); look at your left wrist = the hand HUD shows (`[Gestures] WristHud`). (#20)
+  start talking to them (like A); look at your off-hand wrist = the watch shows its contents (`[Gestures] WristHud`). (#20)
 - Haptic cues: a tap when an interaction of your character goes through (pick up, harvest, open, talk), three
   pulses when a fish bites. (#20)
 - **Own OpenXR bridge:** the mod talks to the headset through its own managed code and the official Khronos
@@ -193,8 +193,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   them); the game's player, camera, menu cameras and cutscenes are now followed through the game's own events
   instead of being looked up every second. (#22)
 - **Menus stay in first person:** with the first person view, the map, quest log, settings and other menus open
-  on the screen in front of you instead of switching to the game's camera. Build mode, the wardrobe and
-  conversations, where the game moves its camera to show something, still use it. `[UI] MenusInFirstPerson` (on
+  on the screen in front of you instead of switching to the game's camera. Menus that show something
+  with the game's camera (wardrobe, photo mode, house expansion, mounts) still use it. `[UI] MenusInFirstPerson` (on
   by default). A menu that opens shows up straight in front of you. (#15)
 - **The VR settings menu opens with both stick clicks** (holding them re-centres the view). The Steam Frame's
   View + Menu combo is removed (`[SteamPad] SettingsCombo` / `SettingsComboHold` are gone), because it also
@@ -202,8 +202,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - The VR settings menu's Hands section shows only what applies to the chosen hands. (#10)
 - `[Camera] MatchEyeShadows` now makes the shadows the same in both eyes; before, it only made them sharper and
   steadier. (#14)
-- **The VR settings menu has sections:** a sidebar (General, View, First person, Controls, Hands, Tools, Hand
-  HUD, Screen, Picture, Eye matching) and one page per section, with values in their own column and a help line
+- **The VR settings menu has sections:** a sidebar (General, View, First person, Controls, Hands, Tools, Watch
+  & wheel, Screen, Picture, Eye matching) and one page per section, with values in their own column and a help line
   for the chosen setting. Sidebar: up/down picks a section, right or A opens it; on a page, B goes back to the
   sidebar (B on the sidebar closes). The bumpers (Steam Frame) or the grips (other controllers) switch sections
   from anywhere. (#14)
