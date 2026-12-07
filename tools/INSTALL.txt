@@ -10,9 +10,9 @@ INSTALL
 
 Nothing else is needed: no ViGEm, no extra drivers.
 Steam Frame controllers get their own layout (real d-pad, bumpers, Menu, View); Quest/Index-style
-controllers use the original controls. See FRAME_LAYOUT.md on the GitHub page.
+controllers get a layout of their own. Both are detected automatically. See FRAME_LAYOUT.md in this zip.
 
-VR settings menu: hold View + Menu (Steam Frame) or Y + left stick click (any controller).
+VR settings menu: click both sticks together (hold them to re-centre the view).
 Settings file (created on the first start): BepInEx\config\ddv.vr.cfg
 Log for bug reports: BepInEx\LogOutput.log
 What changed in each version: CHANGELOG.md
@@ -21,5 +21,5 @@ UNINSTALL
 Delete winhttp.dll, doorstop_config.ini, .doorstop_version and the BepInEx and dotnet folders.
 
 LICENCES
-Free, non-commercial. See "LICENSES README.txt" (the VR mod by King-EJ / Astien) and the licenses folder
+Free, non-commercial. See "LICENSES README.txt" (the parts from the VR mod by King-EJ / Astien) and the licenses folder
 (BepInEx and UnityDoorstop: LGPL 2.1; the .NET runtime: MIT; the Khronos OpenXR loader: Apache 2.0).

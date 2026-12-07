@@ -13,7 +13,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 - `[Audio] HearFromHead` (on by default; VR settings menu: Hear from your head): the game's sound is heard from
   your head, so it comes from around you as you turn (diorama and build mode: as if you stood at the table's
-  middle). Before, it came from the game's camera whichever way you looked.
+  middle). Before, it came from the game's camera whichever way you looked. (#22)
 - Anti-aliasing in the headset: `[Camera] AntiAliasing` (also in the VR settings menu under Picture). MSAA2 /
   MSAA4 / MSAA8 draw the eyes with hardware multisampling (steady edges; MSAA4 by default), FXAA / SMAA use an
   edge-smoothing pass (needs post-processing), TAA is URP's temporal anti-aliasing (also smooths the game's
@@ -26,37 +26,37 @@ becomes that version's section, and the release notes on GitHub are taken from i
   the headset's resolution (faster; the same `DlssPreset`; textures get a matching mip bias).
   `[Camera] UiAntiAliasing` keeps the VR UI (UI screen, world icons, hand HUD) out of the world's anti-aliasing:
   it is drawn on its own and laid over each eye afterwards, so TAA / DLAA don't smear it and FXAA / SMAA don't blur
-  its text (Auto: with those modes; the UI is then always on top, so world icons show through walls).
+  its text (Auto: with those modes; the UI is then always on top, so world icons show through walls). (#18, #19)
 - **Diorama view** (replaces the Normal view): the valley as a model on a table in front of you, your character in
   the middle. One grip drags it, both grips zoom and turn it, the right stick turns it in steps and zooms
   (`[Diorama] Scale`, `TableTop` above your real floor, `TableDistance`). Conversations, cutscenes and build mode still show the
-  game's own camera, life size. Menus, hand wheels and the pointer keep their real size at any scale.
+  game's own camera, life size. Menus, hand wheels and the pointer keep their real size at any scale. (#20)
 - Comfort: the view's edges darken while you turn with the stick in first person (`[Comfort] Vignette`: Off, Light,
-  Medium, High).
+  Medium, High). (#20, #21)
 - **Your real floor is the game's floor:** the mod tracks from the room's floor (OpenXR STAGE space; the old start
   position if the runtime has none). First person puts your floor on the character's feet and scales the world so
   your eyes are at the character's eyes (`[View] MatchCharacterSize`, on), so ducking and leaning move you as in real
   life. "Measure your height" in the VR settings menu stores your standing eye height (`[View] YourEyeHeight`);
   `[View] Seated` lifts you to it while sitting. Automatic re-centres (view changes, cutscenes) only turn and move
-  the view, never change its height.
+  the view, never change its height. (#21)
 - **New input system:** the VR controllers are now a controller of their own inside the game's input system, with
   a layout per game context (walking, build mode, each menu, fishing, photo mode, ...). Rewired, the game's input
   library, makes the presses, releases and menu events itself, so every menu reacts like it does to a gamepad.
-  Replaces King-EJ's fake-gamepad bridge (about 2,700 lines and 40 patches).
+  Replaces King-EJ's fake-gamepad bridge (about 2,700 lines and 40 patches). (#20)
 - Quest / Index controllers get the grip-free layout too: actions that need a d-pad or bumpers move to buttons
   these controllers have, per context (see `FRAME_LAYOUT.md`); hold Y = Menu (or the Quest's own Menu button),
-  hold X = View.
+  hold X = View. (#20)
 - **Gestures** (`[Gestures] Enabled`): reach over a shoulder and grip = inventory; wave a raised hand at a villager =
-  start talking to them (like A); look at your left wrist = the hand HUD shows (`[Gestures] WristHud`).
+  start talking to them (like A); look at your left wrist = the hand HUD shows (`[Gestures] WristHud`). (#20)
 - Haptic cues: a tap when an interaction of your character goes through (pick up, harvest, open, talk), three
-  pulses when a fish bites.
+  pulses when a fish bites. (#20)
 - **Own OpenXR bridge:** the mod talks to the headset through its own managed code and the official Khronos
   OpenXR loader (`openxr_loader.dll` 1.1.65, Apache 2.0). King-EJ's closed `OpenXR.dll` is no longer used or
   shipped. Each frame is submitted with the exact display time, eye poses and FOVs it was drawn with (no more
   whole-view judder from the old bridge sending the next frame's values), eyes and hands are located at the exact
   frame time, and the frame calls take less time (xrWaitFrame + xrBeginFrame about 4 ms less per frame). Same
   controls (Quest/Index and the Steam Frame layout). Direct3D 11 only. `[Camera] SubmitMatchingPose` is gone
-  (the fix it switched is built in).
+  (the fix it switched is built in). (#16)
 - Setting to skip the startup intros: `[General] SkipIntros` (off by default; also in the VR settings menu
   under Screen). With it on, the logo / notice screens, the intro video and Unity's own splash are skipped, so
   the game reaches the main menu sooner. The start menu's copyright / warning screen still shows. (#8, #9, #12)
@@ -65,9 +65,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   tip. (#7)
 - Tool and fishing diagnostic for developers: `[Diagnostics] ToolDiag` (off by default) logs tool use and
   fishing steps, and records controller motion to `BepInEx\ddvvr_tooldiag.csv`. (#7)
-- **The character's own hands** in first person, instead of the VR hand models: `[Hands] CharacterHands`
-  (off by default). They line up with the controllers by themselves, are mirrored like the VR hands, show the
-  game's finger animation and leave armour out. `[Hands] ToolsHand` (Right by default) picks which of your hands
+- **The character's own hands** in first person, instead of King-EJ's VR hand models (always on). They line up
+  with the controllers by themselves, are mirrored like the VR hands, show the game's finger animation and leave
+  armour out. `[Hands] ToolsHand` (Right by default) picks which of your hands
   holds tools; "Calibrate left / right hand" in the VR settings menu fine-tunes each hand (`[Hands] HandOffsets`).
   They are drawn in the game's menus too. (#10)
 - **Grab tools:** with character hands, a tool you pick floats in front of you; grip near it to take it exactly
@@ -101,37 +101,37 @@ becomes that version's section, and the release notes on GitHub are taken from i
   on the sky / fog. All also in the VR settings menu, with switches for the game's render passes for testing. (#14)
 - Diagnostic for developers: `[Diagnostics] PerfLog` (off by default) logs the frame rate, the mod's time per part,
   the OpenXR frame calls, the frame submit check and Unity's own main-thread / render-thread / GPU frame times
-  and the main thread's time per stage of Unity's frame (scripts, animation, particles, rendering...) every 10 s.
+  and the main thread's time per stage of Unity's frame (scripts, animation, particles, rendering...) every 10 s. (#16)
 - **Smart cull:** `[Camera] SmartCull` (Auto by default) hides small objects far away, by how big they look from
   your head, so buildings, ground and trees stay. Fixed hides objects smaller than `SmartCullSize` degrees (1) past
   25 m; Auto hides only as much as needed to keep the headset's frame rate (at most what Fixed would hide), and shows
-  them again when there is time to spare. Only still objects (no characters, animals or effects). Also in the VR settings menu (Picture).
+  them again when there is time to spare; it also hides more while the headset gets fewer than 94% of its frame
+  rate. Only still objects (no characters, animals or effects). Also in the VR settings menu (Picture). (#17, #20)
 - `[Camera] OcclusionCulling` (on): the eyes use the game's own skipping of objects hidden behind others; off is for
-  testing what it saves. In the VR settings menu (Picture).
+  testing what it saves. In the VR settings menu (Picture). (#17)
 - `[Camera] CullDistance` (0 = off): the eyes stop drawing objects past this many metres, on the layers the
   game's Ultra Low preset culls. `[Camera] ExtraLights` (on): off leaves only the sun lighting the world. Both in the
-  VR settings menu (Picture), for less work per eye on high presets.
+  VR settings menu (Picture), for less work per eye on high presets. (#17)
 - `[Camera] MaxShadowCascades` (0 = the game's): at most this many sun shadow layers; each is drawn for both eyes,
-  so fewer layers is less work per frame. "Shadow layers" in the VR settings menu (Picture).
+  so fewer layers is less work per frame. "Shadow layers" in the VR settings menu (Picture). (#17)
 - `[Camera] UnityFrameLimiter` (on by default): Unity's frame limiter at the headset's refresh rate; off leaves the
-  pacing to the VR runtime alone. Also in the VR settings menu (Picture), for testing.
-
+  pacing to the VR runtime alone. Also in the VR settings menu (Picture), for testing. (#16)
 - **Title screen room:** before the game world (intros, title / start menu, loading) you stand in a quiet room
   with a starry sky, in front of a big fixed screen with the game's menus. `[UI] MenuTheater` (on by default),
-  `TheaterScreenDistance`, `TheaterScreenWidth`; also in the VR settings menu under Screen.
+  `TheaterScreenDistance`, `TheaterScreenWidth`; also in the VR settings menu under Screen. (#15)
 
 ### Changed
 
 - Build mode shows the house / valley on the diorama table, centred where the game's build camera looks and
   turned with it (the right stick still turns and zooms the game's camera). Both grips zoom, one grip drags; its
-  size is kept apart from the valley's. This replaces the life-size view from the game's camera.
+  size is kept apart from the valley's. This replaces the life-size view from the game's camera. (#22)
 - The rig, eye cameras, frame submit, game state and camera anchor are rewritten (no King-EJ code left in
   them); the game's player, camera, menu cameras and cutscenes are now followed through the game's own events
-  instead of being looked up every second.
+  instead of being looked up every second. (#22)
 - **Menus stay in first person:** with the first person view, the map, quest log, settings and other menus open
   on the screen in front of you instead of switching to the game's camera. Build mode, the wardrobe and
   conversations, where the game moves its camera to show something, still use it. `[UI] MenusInFirstPerson` (on
-  by default). A menu that opens shows up straight in front of you.
+  by default). A menu that opens shows up straight in front of you. (#15)
 - **The VR settings menu opens with both stick clicks** (holding them re-centres the view). The Steam Frame's
   View + Menu combo is removed (`[SteamPad] SettingsCombo` / `SettingsComboHold` are gone), because it also
   opened the game's menu. Y + left stick click still works. (#10)
@@ -142,68 +142,63 @@ becomes that version's section, and the release notes on GitHub are taken from i
   HUD, Screen, Picture, Eye matching) and one page per section, with values in their own column and a help line
   for the chosen setting. Sidebar: up/down picks a section, right or A opens it; on a page, B goes back to the
   sidebar (B on the sidebar closes). The bumpers (Steam Frame) or the grips (other controllers) switch sections
-  from anywhere. The menu's "First person: swap X and B" now changes the setting that applies to the connected
-  controllers (`[OpenXR] FrameSwapXBFirstPerson` on the Steam Frame, `[Controls] SwapXBFirstPerson` otherwise).
+  from anywhere. (#14)
 - A caught fish or reward floats above the controller that isn't holding a tool. The fishing rod is mirrored when
   it is held in the right hand. (#10)
 
 ### Removed
 
 - `[View] BuildModeTilt` (build mode is on the diorama table now) and `[Camera] MoveAudioListenerToHead` (it moved
-  a Unity audio listener the game doesn't use; replaced by `[Audio] HearFromHead`).
+  a Unity audio listener the game doesn't use; replaced by `[Audio] HearFromHead`). (#22)
 - The Normal view and its `[View] NormalViewZoom`, `NormalViewHeightOffset`, `NormalViewPitch` (the diorama view
-  replaces it; a `ViewMode` of `Normal` becomes `Diorama`).
+  replaces it; a `ViewMode` of `Normal` becomes `Diorama`). (#20)
 - The first-person eye settings `[View] EyeFromHeadBone`, `EyeHeight`, `[Camera] FirstPersonEyeOffset` and
-  `WorldScale`: your measured height and the character's size set the eye level now.
+  `WorldScale`: your measured height and the character's size set the eye level now. (#21)
 - Input settings of the old bridge: the 16 `[Controls]` button mappings (`ButtonSouth`, `DpadUp`, ...),
   `[Input] ActionOverrides`, `GamePlayer`, `ForceGamepadMode` (gamepad mode is always kept while VR runs),
   `[Controls] SwapXBFirstPerson`, `BuildModeGamepad`, `[OpenXR] FrameLayout`, `FrameSwapXBFirstPerson`,
   `[View] ViewToggleCombo` and `ViewToggleHold` (the view is switched in the VR settings menu) and
   `[SteamPad] Sticks`.
-  `[SteamPad] Buttons` is now `[SteamPad] ExtraButtons` with new names (`LB`, `RB`, `Menu`, `View`, ...).
-- **King-EJ's VR hand models** and `hand_left.obj`: the character's own hands are always used in first person
-  (`[Hands] CharacterHands` is gone). Where they are not on the controllers (Normal view, menus in Normal view),
-  small controller markers show where the controllers are (teal = left, orange = right). The 17 hand-model
-  settings are gone (`HandModel`, `CustomHand*`, `HandShader`, `SwapHandShape`, `FlipHandFaces`,
+  `[SteamPad] Buttons` is now `[SteamPad] ExtraButtons` with new names (`LB`, `RB`, `Menu`, `View`, ...). (#20)
+- **King-EJ's VR hand models** and `hand_left.obj`: the character's own hands are always used in first person.
+  Where they are not on the controllers (outside first person), small controller markers show where the
+  controllers are (teal = left, orange = right). The 17 hand-model settings are gone (`HandModel`, `CustomHand*`, `HandShader`, `SwapHandShape`, `FlipHandFaces`,
   `HandDoubleSided`, `HandColor`, `Left/RightHand Position/Rotation/Scale`, `MirrorRightFromLeft`), and so is
-  `WeaponInHand`.
+  `WeaponInHand`. (#20)
 - `[Camera] FlatCameraMode` and "Flat game camera" in the VR settings menu: the game's own (flat) camera is
   always off. Lite and Full drew the scene a second time for nothing (the desktop window shows the headset's view,
-  and the fish bubbles show without it).
-- **ViGEm virtual gamepad** (`[Input] VirtualGamepad`): input reaches the game through Rewired directly.
-- The aiming laser (`[Aiming] LaserSight`, `LaserButton`) and the developer scene dump.
+  and the fish bubbles show without it). (#20)
+- **ViGEm virtual gamepad** (`[Input] VirtualGamepad`): input reaches the game through Rewired directly. (#20)
+- The aiming laser (`[Aiming] LaserSight`, `LaserButton`) and the developer scene dump. (#20)
 - Settings that nothing read (also not in upstream 0.1.26), so they did nothing: "Same picture in both eyes"
   in the VR settings menu (`[Camera] SameImageBothEyes`), and the config entries `[Camera] EyeFix`,
   `DisableFlatCameraRendering` (the flat camera is always off), `[View] EyeHeightSmoothing`, `HideReticle`,
   `NoAimCrouch`, `FirstPersonKeepWalls`, `[Aiming] FlashlightInLeftHand`, `FlashlightPositionOffset`,
   `AdjustHoldTime`, `AdjustWeapon`, `ShotsAlongLaser`, `NoAutoAim`, `[Controls] PointerTapMode`,
   `[UI] HandHudGunOffset`, `SpeechBubbleSize` and `[Input] ControlsVersion`. Old values left in the config file
-  are ignored.
+  are ignored. (#14)
 
 ### Fixed
 
-- Smart cull Auto hid almost nothing when the main thread is the limit: frames then miss the headset's time by
-  only a little, which it didn't count as late. It now also raises the hiding while the headset gets fewer than
-  94% of its frame rate.
 - Menus (the title screen, the inventory and others) were cut off or off centre on the VR screen. The game places
   parts of its menus by the window size, and the VR screen was drawn at a different size; it now follows the game
-  window (`[UI] MatchGameResolution`, on by default).
+  window (`[UI] MatchGameResolution`, on by default). (#15)
 - **The whole view juddered** (jumped about while turning your head) a few seconds after loading, even at full
   frame rate. The VR bridge often sent a frame to the headset with the next frame's display time and eye
-  positions; each frame now goes out with the ones it was drawn with (`[Camera] SubmitMatchingPose`, on by default,
-  "Frames sent with their own eye positions" in the VR settings menu).
+  positions; each frame now goes out with the ones it was drawn with. (#16)
 - Smoother frame times: the character hands' skinning, scene searches and the render-effect scan no longer cost
   several milliseconds a frame or cause regular spikes. Frames are handed to the VR bridge without waiting for
   Unity's render thread (it made busy scenes jump between about 1 and 11 ms; there is no switch for the old way). The tool check, the feet search and the world prompts no longer search the whole scene or the whole
-  character every second.
+  character every second. (#16)
 - The render effects the game switches with its graphics preset (SSAO) stayed as they were when the mod first saw
   them (off at the title screen), so SSAO never came on and its switch in the VR settings menu did nothing. They now
-  follow the game's preset; the menu switch turns them off.
+  follow the game's preset; the menu switch turns them off. (#17)
 - With the flat game camera off, the eyes could stay without post-processing (it was read from the flat
   camera once, e.g. on the title screen) and the Post processing switch did nothing. The eyes now follow the
-  game's own post-processing setting.
+  game's own post-processing setting. (#17)
 - With `SkipIntros` on, the game could crash at the start menu. (#9, #12)
 - `[Camera] NoFog` now switches the game's fog / haze off for good; before, it came back and flickered. (#14)
+
 ## [0.2.0] - 2026-11-30
 
 First release of DDV-VR, a fork of King-EJ's
