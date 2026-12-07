@@ -192,6 +192,12 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - The rig, eye cameras, frame submit, game state and camera anchor are rewritten (no King-EJ code left in
   them); the game's player, camera, menu cameras and cutscenes are now followed through the game's own events
   instead of being looked up every second. (#22)
+- Held items are rewritten (no King-EJ code left): the hand bones, the tool cloud's and the feet's anchors come
+  from the game's own character nodes and are looked up again when the game swaps the character's visual; the
+  player's tools, the reward spot and the spot for collected consumables come from the player and its camera
+  instead of searches through the whole scene; whether the player is busy is worked out once a frame. The code is
+  split into `HeldItem` (hands, item, placing), its parts for offsets, hands, grabbing, loose tools and the rod,
+  and `HandVfx` and `ShownItems`.
 - **Menus stay in first person:** with the first person view, the map, quest log, settings and other menus open
   on the screen in front of you instead of switching to the game's camera. Menus that show something
   with the game's camera (wardrobe, photo mode, house expansion, mounts) still use it. `[UI] MenusInFirstPerson` (on
@@ -242,6 +248,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   and the fish bubbles show without it). (#20)
 - **ViGEm virtual gamepad** (`[Input] VirtualGamepad`): input reaches the game through Rewired directly. (#20)
 - The aiming laser (`[Aiming] LaserSight`, `LaserButton`) and the developer scene dump. (#20)
+- King-EJ's held-item log dumps (every renderer on the character, and with `[Diagnostics] ToolDiag` every tool and
+  the fish ripples): `ToolDiag` logs the tools on its own.
 - Settings that nothing read (also not in upstream 0.1.26), so they did nothing: "Same picture in both eyes"
   in the VR settings menu (`[Camera] SameImageBothEyes`), and the config entries `[Camera] EyeFix`,
   `DisableFlatCameraRendering` (the flat camera is always off), `[View] EyeHeightSmoothing`, `HideReticle`,

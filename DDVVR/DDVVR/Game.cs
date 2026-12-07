@@ -348,6 +348,7 @@ internal static class Game
 		{
 			playerPtr = p;
 			ViewAnchor.PlayerChanged(PlayerT);
+			HeldItem.PlayerChanged(Ply);
 		}
 
 		Camera cam = WorldCamera();
