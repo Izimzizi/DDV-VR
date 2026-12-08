@@ -34,7 +34,7 @@ public partial class Plugin
 	// [View], [Diorama], [Comfort]
 	internal static ConfigEntry<string> ViewMode, BodyCalibration, TurnVignette /* [Comfort] Vignette */;
 	internal static ConfigEntry<float> YourEyeHeight;
-	internal static ConfigEntry<bool> Seated, MatchCharacterSize, BodyFacesHead, HideBodyInFirstPerson, FullBody, RoomScale;
+	internal static ConfigEntry<bool> Seated, MatchCharacterSize, BodyFacesHead, FullBody, RoomScale;
 	internal static ConfigEntry<float> DioramaScale /* Scale */, DioramaTableTop /* TableTop */, DioramaTableDistance /* TableDistance */;
 
 	// [OpenXR], [SteamPad], [Audio]
@@ -174,9 +174,8 @@ public partial class Plugin
 			"First person: the world is scaled so your eyes sit at the character's eyes and your real floor at its feet. Off = life size, one real metre per game metre.");
 		BodyFacesHead = view.Flag("BodyFacesHead", true,
 			"First person: the character keeps facing where your headset faces, also when you walk sideways or back. Off = it turns towards where it walks, as the game does.");
-		HideBodyInFirstPerson = view.Flag("HideBodyInFirstPerson", true, "First person: the character's body is hidden, so you are not looking out from inside its head.");
 		FullBody = view.Flag("FullBody", false,
-			"First person: the whole body except the head is shown and follows you: its arms reach for your controllers and it leans, bends and crouches with your head. Tools stay in the hand chosen by [Hands] ToolsHand. Replaces HideBodyInFirstPerson.");
+			"First person: the whole body except the head is shown and follows you: its arms reach for your controllers and it leans, bends and crouches with your head. Tools stay in the hand chosen by [Hands] ToolsHand. Off = only the character's hands (and the end of the forearms) are shown, posed the same way.");
 		BodyCalibration = view.Text("BodyCalibration", "",
 			"FullBody: your measurements in real metres (span = fist to fist in a T-pose, drop = shoulders below the eyes, front = eyes ahead of the shoulders), recorded by \"Calibrate body (T-pose)\" in the VR settings menu. The character's arms get your length and its shoulders sit where yours are. Empty = the character's own proportions.");
 		RoomScale = view.Flag("RoomScale", true,
@@ -207,12 +206,12 @@ public partial class Plugin
 		LooseToolReach = hands.Number("LooseToolReach", 1.2f,
 			"Tools not held on the hand bone (the fishing rod has a bone of its own) follow your hand while the game's animation keeps their grip within this distance of the hand (metres). 0 = off.");
 		ToolsHand = hands.Choice("ToolsHand", "Right",
-			"CharacterHands: the hand that holds tools. The game puts them in the character's left hand. Left = each character hand on its own controller; Right = the hands trade controllers and are drawn mirrored.",
+			"Hands: the hand that holds tools. The game puts them in the character's left hand. Left = each character hand on its own controller; Right = the hands trade controllers and are drawn mirrored.",
 			"Left", "Right");
 		FingerTouch = hands.Flag("FingerTouch", true,
 			"The character's fingers copy yours on the controller: the grip curls the middle, ring and little fingers, the index curls when it touches the trigger and further as you pull, the thumb curls when it rests on the stick, the thumb rest or a face button. A hand holding a tool keeps the game's grip.");
 		GrabTools = hands.Flag("GrabTools", true,
-			"CharacterHands: a tool you choose floats in front of you; grip close to it to take it, in exactly the spot and way you grab it (either hand can take it again at any time). Off = it appears in the character's hand.");
+			"Hands: a tool you choose floats in front of you; grip close to it to take it, in exactly the spot and way you grab it (either hand can take it again at any time). Off = it appears in the character's hand.");
 		PhysicalSwing = hands.Flag("PhysicalSwing", true, "First person: a quick downward swing of the pickaxe or shovel uses it, like the use-tool button.");
 		SwingSpeed = hands.Number("SwingSpeed", 2.5f, "PhysicalSwing: the speed the tool head needs (metres per second, relative to your head).");
 		AimWithTool = hands.Flag("AimWithTool", true,
@@ -230,7 +229,7 @@ public partial class Plugin
 		ToolHeadEnds = hands.Text("ToolHeadEnds", "",
 			"Which end of each tool is the head (A or B), learned from the game's animation the first time the tool is used. Empty = learn it again.");
 		HandOffsets = hands.Text("HandOffsets", "",
-			"CharacterHands: the hands find the controllers on their own; this fine-tunes the grip on each one (right=px,py,pz metres, rx,ry,rz degrees;left=...). Set by \"Calibrate left / right hand\" in the VR settings menu. A controller with no entry mirrors the other one. Empty = defaults.");
+			"Hands: the hands find the controllers on their own; this fine-tunes the grip on each one (right=px,py,pz metres, rx,ry,rz degrees;left=...). Set by \"Calibrate left / right hand\" in the VR settings menu. A controller with no entry mirrors the other one. Empty = defaults.");
 		RodInHand = hands.Flag("RodInHand", true,
 			"The fishing rod stays in your hand through the whole catch (cast, wait, land). Off = it follows the game's fishing animation like other tools (see ItemAnimDetach).");
 		WeaponPositionOffset = hands.Text("HeldItemPosition", "0,-0.1,0.02", "Where the character's hand sits on your controller (metres; x right, y up, z forward).");

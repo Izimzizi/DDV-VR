@@ -15,13 +15,13 @@ namespace DDVVR;
 // headset's refresh rate.
 internal static class PerfDiag
 {
-	public const int Update = 0, GameTick = 1, UIPanelTick = 2, HandHud = 3, HeldItem = 4, CharacterHands = 5, ToolSwing = 6,
+	public const int Update = 0, GameTick = 1, UIPanelTick = 2, HandHud = 3, HeldItem = 4, Body = 5, ToolSwing = 6,
 		ToolDiag = 7, WorldIcons = 8, LateUpdate = 9, BeforeRender = 10, EndOfFrame = 11, MenuFallback = 12, RewiredBridge = 13,
 		EventBridge = 14, SettingsMenu = 15, OtherTicks = 16, XrWait = 17, XrBegin = 18, XrEnd = 19, Count = 20;
 
 	private static readonly string[] names = new string[Count]
 	{
-		"mod Update", "  Game.Tick", "  UI screen", "  hand HUD", "  held item", "  character hands", "  tool swing/pour",
+		"mod Update", "  Game.Tick", "  UI screen", "  hand HUD", "  held item", "  body / hands", "  tool swing/pour",
 		"  tool diag", "  world icons", "mod LateUpdate", "before render (poses)", "end of frame (submit)", "  menu fallback",
 		"  game input", "  (unused)", "  settings menu", "  render fix / glyphs / facing", "xrWaitFrame", "xrBeginFrame", "xrEndFrame"
 	};

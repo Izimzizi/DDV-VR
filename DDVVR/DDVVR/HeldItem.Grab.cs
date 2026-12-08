@@ -61,7 +61,7 @@ internal static partial class HeldItem
 	private const float GrabReach = 0.12f;
 
 	/// <summary>Tools are grabbed ([Hands] GrabTools, with character hands).</summary>
-	internal static bool Grabbing => CharacterHands.On && Plugin.GrabTools.Value;
+	internal static bool Grabbing => FullBody.HandsOn && Plugin.GrabTools.Value;
 
 	/// <summary>A drawn-or-not child of the held tool whose name contains part (e.g. the watering can's spout emitter).</summary>
 	internal static Transform FindHeld(string part)
@@ -107,7 +107,7 @@ internal static partial class HeldItem
 	// A child of the hand bone that the game put there (not a finger bone, not our own hand copy).
 	private static bool IsCarried(Transform child)
 	{
-		return child != null && !child.name.ToLowerInvariant().Contains("finger") && !CharacterHands.IsOurs(child);
+		return child != null && !child.name.ToLowerInvariant().Contains("finger");
 	}
 
 	// Something is drawn under t besides effects.
@@ -327,7 +327,7 @@ internal static partial class HeldItem
 				}
 				return heldLeft ? rig.LeftHand : rig.RightHand;
 			}
-			return CharacterHands.On ? ControllerFor(hand) : rig.MainHand;
+			return FullBody.HandsOn ? ControllerFor(hand) : rig.MainHand;
 		}
 	}
 

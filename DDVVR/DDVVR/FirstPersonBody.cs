@@ -6,10 +6,10 @@ using UnityEngine.Rendering;
 
 namespace DDVVR;
 
-// First person ([View] HideBodyInFirstPerson): your eyes are inside the character's head, so its body, clothes and
-// hair would fill the view. They are drawn as shadow only: you don't see them, but the character still casts its
-// shadow on the ground under you. Left as they are: the hands on the controllers (CharacterHands), what the
-// hands hold (HeldItem) and the tools (the game's Tool objects).
+// First person, always: your eyes are inside the character's head, so its body, clothes and hair would fill the
+// view. They are drawn as shadow only: you don't see them, but the character still casts its shadow on the ground
+// under you. What you see is FullBody's copy (the whole body, or its hands). Left as they are: what the hands hold
+// (HeldItem) and the tools (the game's Tool objects).
 // Outfits change during play (wardrobe, a new hat), so the character is looked over again once a second.
 internal static class FirstPersonBody
 {
@@ -85,7 +85,7 @@ internal static class FirstPersonBody
 			return false;
 		}
 		Transform t = r.transform;
-		return !CharacterHands.IsOurs(t) && !HeldItem.InHands(t) && r.GetComponentInParent<Tool>() == null;
+		return !HeldItem.InHands(t) && r.GetComponentInParent<Tool>() == null;
 	}
 
 	private static void Show(IntPtr p)

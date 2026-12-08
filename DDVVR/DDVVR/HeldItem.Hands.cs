@@ -8,7 +8,7 @@ namespace DDVVR;
 /// <summary>
 /// Character hands: each hand bone on a controller.
 /// The game holds tools in one hand (the character's left). [Hands] ToolsHand picks the controller for that hand; the
-/// other hand goes on the other controller. A hand on the other side's controller is drawn mirrored (CharacterHands).
+/// other hand goes on the other controller. A hand on the other side's controller is a mirror image (FullBody draws its own arm reaching it).
 /// Each hand lines up with its controller by itself: its grip (the point inside the fist, the line from the little
 /// finger to the index knuckle, the way the knuckles point) comes from where the finger bases sit on the hand bone,
 /// which the animation doesn't change. That grip frame is put on the controller's frame (HandFrame), fine-tuned by
@@ -203,7 +203,7 @@ internal static partial class HeldItem
 		return g;
 	}
 
-	/// <summary>The thumb-side axis in world space (the mirror plane's normal for CharacterHands).</summary>
+	/// <summary>The thumb-side axis in world space (the mirror plane's normal).</summary>
 	internal static Vector3 HandleAxis(Transform bone)
 	{
 		return HandleAxisAt(bone, bone.rotation);

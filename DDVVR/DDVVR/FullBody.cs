@@ -9,8 +9,9 @@ using UnityEngine.Rendering;
 
 namespace DDVVR;
 
-// First person with the whole body ([View] FullBody): you see a body from the character's eyes whose arms reach
-// your controllers and which follows your head.
+// First person: the character's body, posed by you. [View] FullBody on: you see the whole body from the
+// character's eyes, its arms reaching your controllers, following your head. Off: only its hands and the end of the
+// forearms (HandsCut) - the same body, the same arms and fingers, the rest of it not drawn.
 //
 // It is a clone. The game's own character is left exactly as the game drives it, drawn as shadow only
 // (FirstPersonBody), so its shadow keeps its head and nothing the game reads (hand anchors, tools, the head the
@@ -93,6 +94,9 @@ internal static class FullBody
 	{
 		public SkinnedMeshRenderer Src, Dst;
 		public int BlendShapes;
+		// full body off: the hands only (CutHands), on the same bones; null for a piece with no skin on the hands
+		public SkinnedMeshRenderer Hands;
+		public int HandShapes;
 	}
 
 	private const string ObjName = "DDVVR_Body";
@@ -119,7 +123,8 @@ internal static class FullBody
 	private static readonly Dictionary<IntPtr, Transform> cloneOf = new Dictionary<IntPtr, Transform>();
 	private static readonly List<Piece> pieces = new List<Piece>();
 	private static MaterialPropertyBlock block;
-	private static bool shown;
+	private enum Drawn { Nothing, Whole, Hands }
+	private static Drawn drawn;
 
 	// the clone's bones the IK turns
 	private static Transform pelvis, head, gameHead;
@@ -174,9 +179,16 @@ internal static class FullBody
 
 	private static void MatchSizeChanged(object sender, EventArgs e) => RemeasureEyes("Match character size changed");
 
-	/// <summary>[View] FullBody in first person: the clone is shown (FirstPersonBody draws the game's character as
-	/// shadow only, CharacterHands steps aside, HeldItem keeps each hand on its own controller).</summary>
-	public static bool On => Plugin.FullBody.Value && Game.FirstPerson && VRRig.Ready;
+	/// <summary>First person: the clone is built and posed (FirstPersonBody draws the game's character as shadow
+	/// only; HeldItem keeps each hand on its own controller). What of it is drawn: Whole, else the hands (HandsOn).</summary>
+	public static bool On => Game.FirstPerson && VRRig.Ready;
+
+	/// <summary>[View] FullBody: the whole clone is drawn.</summary>
+	public static bool Whole => On && Plugin.FullBody.Value;
+
+	/// <summary>The character's hands are on the controllers and drawn (in play and in the game's menus; not in
+	/// cutscenes): the whole body, or full body off its hands only.</summary>
+	public static bool HandsOn => On && built && (HeldItem.Active || Game.MenuContext);
 
 	public static bool IsOurs(Transform t) => t != null && t.name.StartsWith(ObjName);
 
@@ -184,7 +196,7 @@ internal static class FullBody
 	{
 		if (!hooked && VRRig.I != null)
 		{
-			// after HeldItem.Place and CharacterHands.Pose (they hook in earlier steps)
+			// after HeldItem.Place (it hooks in an earlier step)
 			hooked = true;
 			VRRig.OnPoseUpdated += Pose;
 		}
@@ -216,7 +228,7 @@ internal static class FullBody
 		}
 		if (!On)
 		{
-			Show(false);
+			Show(Drawn.Nothing);
 			return;
 		}
 		if (built && (cloneGo == null || cloneGo.WasCollected || visualRoot == null || visualRoot.WasCollected))
@@ -376,7 +388,7 @@ internal static class FullBody
 
 	private static bool IsBodyPiece(SkinnedMeshRenderer r)
 	{
-		return r != null && r.enabled && r.sharedMesh != null && !CharacterHands.IsOurs(r.transform) && !HeldItem.InHands(r.transform)
+		return r != null && r.enabled && r.sharedMesh != null && !HeldItem.InHands(r.transform)
 			&& r.GetComponentInParent<Tool>() == null;
 	}
 
@@ -534,6 +546,7 @@ internal static class FullBody
 		armL = MakeArm(gameLH, true);
 		armR = MakeArm(gameRH, false);
 		SplitFingers();
+		CutHands();
 		OtherFingers(armL, gameRH);
 		OtherFingers(armR, gameLH);
 		gameEyeL = gameEyeR = null;
@@ -599,7 +612,7 @@ internal static class FullBody
 			agent = null;
 		}
 		built = true;
-		shown = false;
+		drawn = Drawn.Nothing;
 		RemeasureEyes("the body was built (character or outfit)");
 		Plugin.L.LogInfo("Full body: clone of " + Util.Path(visualRoot) + " with " + pairs.Count + " bones; drawn: " + string.Join(", ", taken)
 			+ "; left out: " + (left.Count == 0 ? "nothing" : string.Join(", ", left)) + "; spine " + string.Join(" > ", spine.ConvertAll(t => t.name))
@@ -848,6 +861,209 @@ internal static class FullBody
 		Log("fingers split from the index: " + (notes.Count == 0 ? "no mesh on the finger bones" : string.Join("; ", notes)));
 	}
 
+	// ---------- full body off: the hands only ----------
+
+	/// <summary>How much of the forearm full body off draws with each hand, from the wrist: 0 = the hand only,
+	/// 1 = up to the elbow.</summary>
+	private const float HandsCut = 0.35f;
+
+	private static readonly List<Mesh> handMeshes = new List<Mesh>();
+
+	// Each piece with skin on the hands gets a second renderer on the same bones that draws only the triangles of the
+	// hands, the fingers and the end of the forearm (HandsCut): what full body off shows. Its mesh is a copy of the
+	// piece's (the finger split's own copy, else a readable or measured one) with the other triangles left out.
+	private static void CutHands()
+	{
+		foreach (Mesh m in handMeshes)
+		{
+			if (m != null && !m.WasCollected)
+			{
+				UnityEngine.Object.Destroy(m);
+			}
+		}
+		handMeshes.Clear();
+		List<string> notes = new List<string>();
+		foreach (Piece p in pieces)
+		{
+			try
+			{
+				string note = CutHands(p);
+				if (note != null)
+				{
+					notes.Add(p.Src.name + ": " + note);
+				}
+			}
+			catch (Exception ex)
+			{
+				notes.Add(p.Src.name + ": failed (" + ex.Message + ")");
+			}
+		}
+		Log("hands for full body off: " + (notes.Count == 0 ? "no piece on the hands" : string.Join("; ", notes)));
+	}
+
+	private static string CutHands(Piece p)
+	{
+		Il2CppReferenceArray<Transform> cb = p.Dst.bones;
+		Mesh m = p.Dst.sharedMesh;
+		if (cb == null || m == null)
+		{
+			return null;
+		}
+		// each bone: 2 = a hand or a finger, 1 = a forearm or its twist bone, 0 = the rest; and which arm
+		int nb = cb.Length;
+		int[] kind = new int[nb];
+		Arm[] armOf = new Arm[nb];
+		int[] handIdx = { -1, -1 }, lowerIdx = { -1, -1 };
+		bool any = false;
+		for (int k = 0; k < nb; k++)
+		{
+			Transform t = cb[k];
+			if (t == null)
+			{
+				continue;
+			}
+			for (int a = 0; a < 2; a++)
+			{
+				Arm arm = a == 0 ? armL : armR;
+				if (t == arm.Hand || t.IsChildOf(arm.Hand))
+				{
+					kind[k] = 2;
+					armOf[k] = arm;
+					any = true;
+					if (t == arm.Hand)
+					{
+						handIdx[a] = k;
+					}
+				}
+				else if (t == arm.Lower || arm.Twist.Contains(t))
+				{
+					kind[k] = 1;
+					armOf[k] = arm;
+					if (t == arm.Lower)
+					{
+						lowerIdx[a] = k;
+					}
+				}
+			}
+		}
+		if (!any)
+		{
+			return null;
+		}
+		Mesh src = m;
+		string how = "";
+		if (!m.isReadable)
+		{
+			if (!Measure(p.Dst, out src, out Il2CppStructArray<BoneWeight> _, out Vector3[] _, out how))
+			{
+				return "mesh '" + m.name + "' can't be read, measuring failed (" + how + ")";
+			}
+		}
+		Il2CppStructArray<BoneWeight> bw = src.boneWeights;
+		Vector3[] vpos = src.vertices;
+		Il2CppStructArray<Matrix4x4> bind = src.bindposes;
+		if (bw == null || vpos == null || bw.Length != vpos.Length)
+		{
+			if (src != m)
+			{
+				UnityEngine.Object.Destroy(src);
+			}
+			return "no skin weights";
+		}
+		// the wrist and the elbow in the mesh's space (from the bind poses), per arm
+		Vector3[] wrist = new Vector3[2], elbow = new Vector3[2];
+		bool[] hasLine = new bool[2];
+		for (int a = 0; a < 2; a++)
+		{
+			if (handIdx[a] >= 0 && lowerIdx[a] >= 0 && bind != null && bind.Length == nb)
+			{
+				wrist[a] = bind[handIdx[a]].inverse.MultiplyPoint3x4(Vector3.zero);
+				elbow[a] = bind[lowerIdx[a]].inverse.MultiplyPoint3x4(Vector3.zero);
+				hasLine[a] = (elbow[a] - wrist[a]).sqrMagnitude > 1e-8f;
+			}
+		}
+		int n = vpos.Length;
+		bool[] keep = new bool[n];
+		for (int v = 0; v < n; v++)
+		{
+			BoneWeight w = bw[v];
+			int[] bi = { w.boneIndex0, w.boneIndex1, w.boneIndex2, w.boneIndex3 };
+			float[] ww = { w.weight0, w.weight1, w.weight2, w.weight3 };
+			float hand = 0f, arm = 0f;
+			int side = -1;
+			for (int j = 0; j < 4; j++)
+			{
+				if (ww[j] <= 0f || bi[j] < 0 || bi[j] >= nb || kind[bi[j]] == 0)
+				{
+					continue;
+				}
+				if (kind[bi[j]] == 2)
+				{
+					hand += ww[j];
+				}
+				arm += ww[j];
+				side = armOf[bi[j]] == armL ? 0 : 1;
+			}
+			if (hand >= 0.5f)
+			{
+				keep[v] = true;
+			}
+			else if (arm >= 0.5f && side >= 0 && hasLine[side] && HandsCut > 0f)
+			{
+				// along the forearm from the wrist (0) to the elbow (1)
+				Vector3 along = elbow[side] - wrist[side];
+				keep[v] = Vector3.Dot(vpos[v] - wrist[side], along) / along.sqrMagnitude <= HandsCut;
+			}
+		}
+		Mesh cut = src != m ? src : UnityEngine.Object.Instantiate(m);
+		cut.name = m.name + " (hands)";
+		int kept = 0, total = 0;
+		for (int sm = 0; sm < cut.subMeshCount; sm++)
+		{
+			int[] tri = cut.GetTriangles(sm);
+			List<int> mine = new List<int>();
+			for (int i = 0; i + 2 < tri.Length; i += 3)
+			{
+				total++;
+				if (keep[tri[i]] && keep[tri[i + 1]] && keep[tri[i + 2]])
+				{
+					mine.Add(tri[i]);
+					mine.Add(tri[i + 1]);
+					mine.Add(tri[i + 2]);
+					kept++;
+				}
+			}
+			cut.SetTriangles(mine.ToArray(), sm);
+		}
+		if (kept == 0)
+		{
+			UnityEngine.Object.Destroy(cut);
+			return "no triangles on the hands";
+		}
+		handMeshes.Add(cut);
+		SkinnedMeshRenderer d = p.Dst;
+		GameObject go = new GameObject(d.gameObject.name + "_Hands");
+		go.layer = d.gameObject.layer;
+		go.transform.SetParent(cloneGo.transform, false);
+		SkinnedMeshRenderer h = go.AddComponent<SkinnedMeshRenderer>();
+		h.sharedMesh = cut;
+		h.bones = cb;
+		h.rootBone = d.rootBone;
+		h.sharedMaterials = d.sharedMaterials;
+		h.localBounds = d.localBounds;
+		h.updateWhenOffscreen = true;
+		h.shadowCastingMode = ShadowCastingMode.Off;
+		h.receiveShadows = d.receiveShadows;
+		h.lightProbeUsage = d.lightProbeUsage;
+		h.reflectionProbeUsage = d.reflectionProbeUsage;
+		h.probeAnchor = d.probeAnchor;
+		h.renderingLayerMask = d.renderingLayerMask;
+		h.forceRenderingOff = true;
+		p.Hands = h;
+		p.HandShapes = Mathf.Min(cut.blendShapeCount, p.Src.sharedMesh != null ? p.Src.sharedMesh.blendShapeCount : 0);
+		return kept + " of " + total + " triangles" + how;
+	}
+
 	// Some outfits (the Dreamlight armour) model the index and the middle finger joined along their length: triangles
 	// run straight from skin on one finger to skin on the other, also past the knuckles, so the web tears open when
 	// the index bends alone (up to 7x its length; in the game's own animation too). Recorded open / bent hands
@@ -1029,7 +1245,7 @@ internal static class FullBody
 	// A mesh the game locked (the combined body: no vertices or skin weights to read) is rebuilt for the clone: baked
 	// as it is posed now (positions, normals, UVs, triangles - the shape keys as they are), and its skin weights
 	// measured - each bone in turn moved 1 m (its children kept in place) and baked again: how far a vertex followed
-	// is its weight on that bone (as CharacterHands does for the hands). The bones' bind poses are where they are now.
+	// is its weight on that bone. The bones' bind poses are where they are now.
 	// Up to 4 bones per vertex (the strongest), as the GPU skins.
 	private static void DumpHands(string piece, Il2CppReferenceArray<Transform> bones, BoneWeight[] before, Il2CppStructArray<BoneWeight> after, Vector3[] vpos,
 		Il2CppStructArray<Matrix4x4> bpose, Transform rt, Il2CppReferenceArray<Transform> cb, Mesh tris)
@@ -1372,21 +1588,25 @@ internal static class FullBody
 			UnityEngine.Object.Destroy(cloneGo);
 		}
 		cloneGo = null;
-		shown = false;
+		drawn = Drawn.Nothing;
 	}
 
-	private static void Show(bool show)
+	private static void Show(Drawn what)
 	{
-		if (shown == show)
+		if (drawn == what)
 		{
 			return;
 		}
-		shown = show;
+		drawn = what;
 		foreach (Piece p in pieces)
 		{
 			if (p.Dst != null && !p.Dst.WasCollected)
 			{
-				p.Dst.forceRenderingOff = !show;
+				p.Dst.forceRenderingOff = what != Drawn.Whole;
+			}
+			if (p.Hands != null && !p.Hands.WasCollected)
+			{
+				p.Hands.forceRenderingOff = what != Drawn.Hands;
 			}
 		}
 	}
@@ -1437,6 +1657,14 @@ internal static class FullBody
 				{
 					p.Dst.SetBlendShapeWeight(i, p.Src.GetBlendShapeWeight(i));
 				}
+				if (p.Hands != null)
+				{
+					p.Hands.SetPropertyBlock(block);
+					for (int i = 0; i < p.HandShapes; i++)
+					{
+						p.Hands.SetBlendShapeWeight(i, p.Src.GetBlendShapeWeight(i));
+					}
+				}
 			}
 			armL.EndLocal = armL.Hand.localPosition;
 			armR.EndLocal = armR.Hand.localPosition;
@@ -1454,7 +1682,7 @@ internal static class FullBody
 			head.localScale = Vector3.one * 0.0001f;
 			TurnBody();
 			posedCopy = true;
-			Show(true);
+			Show(Whole ? Drawn.Whole : HandsOn ? Drawn.Hands : Drawn.Nothing);
 		}
 		catch (Exception ex)
 		{
@@ -2049,7 +2277,7 @@ internal static class FullBody
 	public static bool EyeHeight(out float h)
 	{
 		h = 0f;
-		if (!On || !built || gameEyeL == null || gameEyeR == null || gameEyeL.WasCollected || gameEyeR.WasCollected || player == null)
+		if (!Whole || !built || gameEyeL == null || gameEyeR == null || gameEyeL.WasCollected || gameEyeR.WasCollected || player == null)
 		{
 			return false;
 		}
