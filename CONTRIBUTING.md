@@ -1,16 +1,14 @@
-# Contributing to DDV-VR
+# Contributing to DreamlightVR
 
-Thanks for helping! DDV-VR started as a fork of King-EJ's
+Thanks for helping! DreamlightVR (called DDV-VR until 0.2.0) started as a fork of King-EJ's
 [Disney Dreamlight Valley VR mod](https://github.com/King-EJ/Disney-Dreamlight-Valley-VR) (decompiled v0.1.26)
 and is being rewritten as our own code, so that it plays like a game made for VR. Bugs and feature requests go in
-[GitHub issues](https://github.com/Izimzizi/DDV-VR/issues).
+[GitHub issues](https://github.com/Izimzizi/DreamlightVR/issues).
 
 ## Licence
 
-The mod is **free and non-commercial**: the parts from King-EJ's mod are under their custom licence (see
-[`LICENSES README.txt`](<LICENSES README.txt>), which must ship with every redistribution). Once the rewrite has
-replaced all of King-EJ's code, DDV-VR switches to the **MIT licence**. By contributing you agree your changes are
-released under the current terms and may be relicensed under MIT at that switch.
+The mod is under the **MIT licence** ([`LICENSE`](LICENSE)). By contributing you agree that your changes are
+released under it. The release zip's third-party parts keep their own licences ([`LICENSES README.txt`](<LICENSES README.txt>)).
 
 Never commit binaries: no game, Unity, BepInEx, interop or `openxr_loader.dll` files, and no release zips. `.gitignore`
 blocks most of them and CI checks it.
@@ -18,7 +16,7 @@ blocks most of them and CI checks it.
 ## What you need
 
 - Disney Dreamlight Valley (Steam) with **BepInEx 6 be.788 (IL2CPP)** installed and started once, so
-  `<game>\BepInEx\interop` exists. The easiest way is to install a DDV-VR release zip.
+  `<game>\BepInEx\interop` exists. The easiest way is to install a DreamlightVR release zip.
 - .NET SDK 6 or newer (the project targets `net6.0`).
 - A PC VR headset with an OpenXR runtime (SteamVR, Meta, Virtual Desktop...).
 - Optional: PowerShell 7 (`pwsh`) for `tools/check.ps1`; Windows PowerShell 5.1 works too.
@@ -35,9 +33,9 @@ or pass it per build with `-p:GameDir="D:\Games\Disney Dreamlight Valley"`.
 ## Build and test
 
 ```powershell
-cd DDVVR
+cd DreamlightVR
 dotnet build -c Release -nologo -o build
-copy build\DDVVR.dll "<game>\BepInEx\plugins\DDVVR\"
+copy build\DreamlightVR.dll "<game>\BepInEx\plugins\DreamlightVR\"
 ```
 
 Then start the game in VR. Useful files:
@@ -46,7 +44,7 @@ Then start the game in VR. Useful files:
 |---|---|
 | `<game>\BepInEx\LogOutput.log` | Mod log |
 | `%USERPROFILE%\AppData\LocalLow\Gameloft\Disney Dreamlight Valley\Player.log` | Game log |
-| `<game>\BepInEx\config\ddv.vr.cfg` | Mod config (delete it to get the defaults back) |
+| `<game>\BepInEx\config\dreamlightvr.cfg` | Mod config (delete it to get the defaults back) |
 
 The mod can't be tested in CI. Every pull request needs to have been tried in game. Say in the PR what you
 tested, with which headset, runtime and controllers.
@@ -61,7 +59,7 @@ pwsh -File tools/check.ps1 -Base origin/main
 
 - **Make it feel like a VR game.** A change may replace upstream behaviour when the VR way is better; the mod
   doesn't have to keep King-EJ's way of doing things. When a setting or feature goes, list it under `Removed` in
-  `CHANGELOG.md` with what replaces it. Old values left in `ddv.vr.cfg` must be ignored or carried over (e.g. a
+  `CHANGELOG.md` with what replaces it. Old values left in `dreamlightvr.cfg` must be ignored or carried over (e.g. a
   `ViewMode` of `Normal` becomes `Diorama`), never break the mod.
 - **Add a config option for a real choice** (comfort, hardware, taste), not to keep an old way around. New
   entries need a default that works on a fresh install, and a description.
@@ -72,20 +70,15 @@ pwsh -File tools/check.ps1 -Base origin/main
 - **Frame mode keeps the grips free** for VR interaction (grabbing); they send no gamepad buttons.
 - **No polling for things that don't change mid-game.** For example, the controller type comes from the OpenXR
   `INTERACTION_PROFILE_CHANGED` event, and the player and cameras come from the game's own events.
-- **Rewritten code is our own.** A file that replaces upstream code is written fresh from how the game works (its
-  decompiled code), not by editing King-EJ's version, so no upstream code is left in it. Files not
-  rewritten yet keep the decompiled style of the surrounding code; don't reformat them, because it makes diffs
-  against `reference/` useless.
-- **Leave `reference/` alone** while the rewrite lasts. It holds the untouched decompiled upstream sources, for
-  diffing, and CI fails a PR that changes it. It is removed in one PR at the end of the rewrite, which also drops
-  that check from `tools/check.ps1`.
+- **The code is our own.** Write it from how the game works (its decompiled code), never by copying another
+  mod's code.
 - Update `README.md` or `FRAME_LAYOUT.md` when your change affects them.
 
 ## Where things are
 
 | Area | Files |
 |---|---|
-| Plugin entry, config | `DDVVR/DDVVR/Plugin.cs`, `SettingsMenu.cs` |
+| Plugin entry, config | `DreamlightVR/DreamlightVR/Plugin.cs`, `Settings.cs`, `SettingsMenu*.cs` |
 | OpenXR bridge (frames, poses, controller actions, Steam Frame bindings) | `OwnXR.cs`, `OwnXRInput.cs`, `OwnXRTypes.cs`, `XR.cs`, `FrameControls.cs` |
 | Input into the game | `Controls.cs` (VR controller state), `GameControls.cs` (our Rewired controller), `Layouts.cs` (per-context controls), `Gestures.cs`, `HapticCues.cs`, `SteamPad.cs` |
 | Rig, camera, rendering | `VRRig.cs`, `EyeCameras.cs`, `FrameSubmit.cs`, `ViewAnchor.cs`, `Game.cs`, `Diorama.cs`, `EyeMatch.cs`, `RenderFix.cs` |
@@ -123,8 +116,8 @@ notes are taken from it, so a release contains exactly what is listed there.
 
 - **Every PR adds its own entry** under `## [Unreleased]`, in the right group: `Added`, `Changed`, `Fixed`,
   `Removed` (create the `###` heading if it isn't there yet). Write for players, not for developers: what changed in
-  game, and the new `ddv.vr.cfg` setting with its default, if any. End the line with the PR number, e.g. `(#12)`.
-- A PR that changes `DDVVR/` without touching `CHANGELOG.md` fails CI (`tools/check.ps1 -Base origin/main`).
+  game, and the new `dreamlightvr.cfg` setting with its default, if any. End the line with the PR number, e.g. `(#12)`.
+- A PR that changes `DreamlightVR/` without touching `CHANGELOG.md` fails CI (`tools/check.ps1 -Base origin/main`).
   If the change has nothing user-facing (refactoring, logging, comments), add the **`no-changelog`** label to the
   PR instead; CI re-runs when the label is added. Locally: `tools/check.ps1 -Base origin/main -SkipChangelog`.
 - Fixing a PR that was merged in the same release cycle? Update its existing entry instead of adding a second one.
@@ -132,8 +125,8 @@ notes are taken from it, so a release contains exactly what is listed there.
 
 ## Versioning
 
-DDV-VR has its own version numbers, `major.minor.patch`, starting at **0.2.0** (upstream ended at 0.1.26).
-The version is set in one place, `Version` in `DDVVR/DDVVR/Plugin.cs`; the BepInEx attribute and the log use it.
+DreamlightVR has its own version numbers, `major.minor.patch`, starting at **0.2.0** (upstream ended at 0.1.26).
+The version is set in one place, `Version` in `DreamlightVR/DreamlightVR/Plugin.cs`; the BepInEx attribute and the log use it.
 
 - Bug fixes only: bump the patch (0.2.0 → 0.2.1).
 - New features or changed controls: bump the minor (0.2.x → 0.3.0).
@@ -145,8 +138,8 @@ The version is set in one place, `Version` in `DDVVR/DDVVR/Plugin.cs`; the BepIn
 
 `.github/workflows/ci.yml` runs `tools/check.ps1` on every push and PR: no binaries tracked, licence and package
 files present, `Plugin.Version` is `major.minor.patch` and used by the BepInEx attribute, PowerShell scripts clean;
-`CHANGELOG.md` has an Unreleased section and its newest version is `Plugin.Version`; on PRs also `reference/`
-untouched (until the rewrite removes it), no whitespace errors in the diff, and a `CHANGELOG.md` entry when `DDVVR/` changed (unless the PR has
+`CHANGELOG.md` has an Unreleased section and its newest version is `Plugin.Version`; on PRs also no whitespace
+errors in the diff, and a `CHANGELOG.md` entry when `DreamlightVR/` changed (unless the PR has
 the `no-changelog` label).
 
 CI can't compile the mod: that needs the game's interop assemblies, which can't be redistributed. The
@@ -162,10 +155,10 @@ game install):
    `## [<version>] - <today>` section and updates the compare links. Check that the section lists every PR merged
    since the last release (`gh pr list --state merged --search "merged:>=<last release date>"`), tidy the wording,
    update `README.md`, commit.
-2. Build the zip: `powershell -File tools/package.ps1` → `dist\DDV-VR-v<version>.zip` (with `CHANGELOG.md` in
-   it) and `dist\DDV-VR-v<version>-notes.md` (the release notes: that version's changelog section plus install,
+2. Build the zip: `powershell -File tools/package.ps1` → `dist\DreamlightVR-v<version>.zip` (with `CHANGELOG.md` in
+   it) and `dist\DreamlightVR-v<version>-notes.md` (the release notes: that version's changelog section plus install,
    bug report and licence lines).
 3. Test **that zip** on a fresh game folder (don't rebuild after testing; the release must be the tested zip).
 4. Push, merge the version PR, then create a draft release with the tested zip and the notes:
-   `gh release create v<version> dist\DDV-VR-v<version>.zip --draft --notes-file dist\DDV-VR-v<version>-notes.md --title "DDV-VR v<version>"`
+   `gh release create v<version> dist\DreamlightVR-v<version>.zip --draft --notes-file dist\DreamlightVR-v<version>-notes.md --title "DreamlightVR v<version>"`
 5. Add known problems to the notes on GitHub if needed, then publish the draft.

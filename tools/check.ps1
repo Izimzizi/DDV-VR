@@ -1,8 +1,8 @@
 # Repository checks that need no game install. CI runs this on every push and pull request;
 # run it locally before you push:  pwsh -File tools/check.ps1   (or: powershell -File tools/check.ps1)
 #   -Base <ref>   also check what changed since <ref> (CI passes the PR's base branch):
-#                 reference/ must stay untouched, the diff must have no whitespace errors / conflict markers, and a
-#                 change under DDVVR/ must add a CHANGELOG.md entry.
+#                 the diff must have no whitespace errors / conflict markers, and a change under DreamlightVR/ must
+#                 add a CHANGELOG.md entry.
 #   -SkipChangelog  don't require the CHANGELOG.md entry (CI passes it for PRs with the no-changelog label).
 param(
     [string]$Base,
@@ -22,14 +22,14 @@ try {
     else { Pass 'no binaries tracked' }
 
     # 2. files the licence and tools/package.ps1 need
-    $required = 'LICENSES README.txt', 'licenses/LICENSE-BepInEx.txt', 'licenses/LICENSE-UnityDoorstop.txt',
+    $required = 'LICENSE', 'LICENSES README.txt', 'licenses/LICENSE-BepInEx.txt', 'licenses/LICENSE-UnityDoorstop.txt',
                 'licenses/LICENSE-dotnet-runtime.txt', 'licenses/LICENSE-NVIDIA-DLSS.txt', 'tools/INSTALL.txt', 'FRAME_LAYOUT.md', 'CHANGELOG.md'
     $missing = $required | Where-Object { -not (Test-Path -LiteralPath $_) }
     if ($missing) { Fail "required files missing: $($missing -join ', ')" }
     else { Pass 'licence and package files present' }
 
     # 3. Plugin.Version is the only place the version is set; it must be major.minor.patch (BepInEx semver)
-    $plugin = Get-Content -Raw 'DDVVR/DDVVR/Plugin.cs'
+    $plugin = Get-Content -Raw 'DreamlightVR/DreamlightVR/Plugin.cs'
     $ver = [regex]::Match($plugin, 'const string Version = "([^"]+)"').Groups[1].Value
     if (-not $ver) { Fail 'Plugin.Version not found in Plugin.cs' }
     elseif ($ver -notmatch '^\d+\.\d+\.\d+$') { Fail "Plugin.Version '$ver' is not major.minor.patch" }
@@ -63,22 +63,18 @@ try {
     if ($Base) {
         $mergeBase = git merge-base $Base HEAD
         if ($LASTEXITCODE -ne 0) { throw "cannot find merge base with $Base" }
-        $ref = git diff --name-only $mergeBase HEAD -- reference/
-        if ($ref) { Fail "reference/ holds the untouched upstream sources and must not change:`n      $($ref -join "`n      ")" }
-        else { Pass 'reference/ untouched' }
-
-        $ws = git -c core.whitespace=-blank-at-eof diff --check $mergeBase HEAD -- . ':(exclude)reference/'
+        $ws = git -c core.whitespace=-blank-at-eof diff --check $mergeBase HEAD -- .
         if ($LASTEXITCODE -ne 0) { Fail "whitespace errors or conflict markers in the diff:`n$($ws -join "`n")" }
         else { Pass 'diff whitespace' }
 
         # every change to the mod is recorded under Unreleased, so a release can't miss it
-        $code = git diff --name-only $mergeBase HEAD -- DDVVR/
+        $code = git diff --name-only $mergeBase HEAD -- DreamlightVR/
         $logChanged = git diff --name-only $mergeBase HEAD -- CHANGELOG.md
-        if (-not $code) { Pass 'CHANGELOG.md entry (no changes under DDVVR/)' }
+        if (-not $code) { Pass 'CHANGELOG.md entry (no changes under DreamlightVR/)' }
         elseif ($logChanged) { Pass 'CHANGELOG.md entry' }
         elseif ($SkipChangelog) { Pass 'CHANGELOG.md entry skipped (no-changelog)' }
         else {
-            Fail ("DDVVR/ changed but CHANGELOG.md didn't: add a line under '## [Unreleased]' (see CONTRIBUTING.md > Changelog)," +
+            Fail ("DreamlightVR/ changed but CHANGELOG.md didn't: add a line under '## [Unreleased]' (see CONTRIBUTING.md > Changelog)," +
                   "`n      or, for a change with nothing user-facing, label the PR no-changelog")
         }
     }

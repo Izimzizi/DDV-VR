@@ -1,7 +1,7 @@
 # Changelog
 
-All notable changes to DDV-VR are recorded here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and DDV-VR uses its own
+All notable changes to DreamlightVR (called DDV-VR until 0.2.0) are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and DreamlightVR uses its own
 [semantic versions](https://semver.org/) from 0.2.0 (see `CONTRIBUTING.md` > Versioning).
 
 Every pull request that changes the mod adds a line under **Unreleased**. When a version is released, Unreleased
@@ -182,6 +182,15 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Changed
 
+- **The mod is now DreamlightVR** (it was DDV-VR) and is **MIT-licensed** (`LICENSE`, copyright Izimzizi and
+  contributors): all of King-EJ's code has been replaced, so none of it is left. It still credits King-EJ's
+  original mod as its starting point. Releases up to 0.2.0 stay under that mod's licence.
+  - The plugin is `BepInEx\plugins\DreamlightVR\DreamlightVR.dll` and the settings are `BepInEx\config\dreamlightvr.cfg`.
+    The first start takes over `ddv.vr.cfg` and `ddvvr_finger_poses.txt` (the old files are left), and the log warns
+    when the old `BepInEx\plugins\DDVVR` folder is still there: delete it, or both versions load.
+  - Diagnostic files are named `dreamlightvr_*` and the release zip `DreamlightVR-v<version>.zip`. SteamVR keeps your
+    controller bindings: the name the mod gives OpenXR and its action sets are unchanged.
+  - A few log lines are worded differently.
 - First person draws one body, posed by you, and the new "Body" choice (`[View] BodyShown`, replacing the Full
   body on / off switch `[View] FullBody`) says how much of it you see: Full body (as before), Hands only (cut at the
   wrists) or Hand and forearm (up to the elbows). The hands, arms and finger tracking are the same in all three
@@ -354,5 +363,5 @@ First release of DDV-VR, a fork of King-EJ's
 
 - Tools stay in the hand more reliably (the hand bone is found even if the character loads late).
 
-[Unreleased]: https://github.com/Izimzizi/DDV-VR/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/Izimzizi/DDV-VR/releases/tag/v0.2.0
+[Unreleased]: https://github.com/Izimzizi/DreamlightVR/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Izimzizi/DreamlightVR/releases/tag/v0.2.0

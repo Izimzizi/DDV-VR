@@ -4,7 +4,7 @@
 #       Plugin.Version, or -Version), leaves an empty Unreleased section and updates the compare links at the end.
 #   powershell -File tools/changelog.ps1 -Notes [-OutFile <path>]
 #       Prints (or writes) the release notes for that version: its CHANGELOG.md section plus install / bug report /
-#       licence lines. tools/package.ps1 writes them to dist\DDV-VR-v<version>-notes.md for `gh release create`.
+#       licence lines. tools/package.ps1 writes them to dist\DreamlightVR-v<version>-notes.md for `gh release create`.
 param(
     [switch]$Release,
     [switch]$Notes,
@@ -14,11 +14,11 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 $path = Join-Path $root 'CHANGELOG.md'
-$repo = 'https://github.com/Izimzizi/DDV-VR'
+$repo = 'https://github.com/Izimzizi/DreamlightVR'
 
 if ($Release -eq $Notes) { throw 'pass exactly one of -Release or -Notes' }
 if (-not $Version) {
-    $m = Select-String -Path (Join-Path $root 'DDVVR\DDVVR\Plugin.cs') -Pattern 'const string Version = "([^"]+)"' | Select-Object -First 1
+    $m = Select-String -Path (Join-Path $root 'DreamlightVR\DreamlightVR\Plugin.cs') -Pattern 'const string Version = "([^"]+)"' | Select-Object -First 1
     $Version = $m.Matches[0].Groups[1].Value
 }
 if ($Version -notmatch '^\d+\.\d+\.\d+$') { throw "version '$Version' is not major.minor.patch" }
@@ -91,7 +91,7 @@ Please use the [bug report form]($repo/issues/new/choose) and attach ``BepInEx\L
 
 ## Licence
 
-Free and non-commercial. The VR mod is by King-EJ / Astien; see ``LICENSES README.txt`` in the zip. BepInEx and
+DreamlightVR is MIT-licensed (``LICENSE``); see ``LICENSES README.txt`` in the zip for the parts it ships. BepInEx and
 UnityDoorstop are LGPL 2.1, the .NET runtime is MIT, the Khronos OpenXR loader is Apache 2.0 (``licenses`` folder).
 "@
 if ($OutFile) {

@@ -1,4 +1,4 @@
-# Steam Frame button layout for Disney Dreamlight Valley VR
+# Steam Frame button layout for DreamlightVR
 
 The Frame has every button of a normal gamepad, so the layout follows the game's own gamepad scheme
 one-to-one. VR-only features use the buttons a gamepad doesn't have (the grips, and both stick clicks together).

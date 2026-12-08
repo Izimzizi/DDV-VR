@@ -14,20 +14,20 @@ if (-not $GameDir) {
     $GameDir = $m.Matches[0].Groups[1].Value
 }
 if (-not $Version) {
-    $m = Select-String -Path (Join-Path $root 'DDVVR\DDVVR\Plugin.cs') -Pattern 'Version = "([^"]+)"' | Select-Object -First 1
+    $m = Select-String -Path (Join-Path $root 'DreamlightVR\DreamlightVR\Plugin.cs') -Pattern 'Version = "([^"]+)"' | Select-Object -First 1
     $Version = $m.Matches[0].Groups[1].Value
 }
 Write-Host "Game folder: $GameDir"
 Write-Host "Version:     $Version"
 
 # 1. build the mod
-Push-Location (Join-Path $root 'DDVVR')
+Push-Location (Join-Path $root 'DreamlightVR')
 dotnet build -c Release -nologo -o build | Out-Null
 if ($LASTEXITCODE -ne 0) { Pop-Location; throw 'build failed' }
 Pop-Location
 
 # 2. stage
-$stage = Join-Path $root "dist\DDV-VR-v$Version"
+$stage = Join-Path $root "dist\DreamlightVR-v$Version"
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force $stage | Out-Null
 
@@ -45,30 +45,31 @@ Copy-From '.doorstop_version'
 Copy-From 'dotnet'
 Copy-From 'BepInEx\core'
 Copy-From 'BepInEx\config\BepInEx.cfg'
-Copy-From 'BepInEx\plugins\DDVVR\openxr_loader.dll'   # Khronos OpenXR loader (Apache 2.0), from the official SDK release
+Copy-From 'BepInEx\plugins\DreamlightVR\openxr_loader.dll'   # Khronos OpenXR loader (Apache 2.0), from the official SDK release
 New-Item -ItemType Directory -Force (Join-Path $stage 'BepInEx\patchers') | Out-Null
-Copy-Item (Join-Path $root 'DDVVR\build\DDVVR.dll') (Join-Path $stage 'BepInEx\plugins\DDVVR\DDVVR.dll') -Force
+Copy-Item (Join-Path $root 'DreamlightVR\build\DreamlightVR.dll') (Join-Path $stage 'BepInEx\plugins\DreamlightVR\DreamlightVR.dll') -Force
 # DLSS (DLAA option): the mod's native bridge and NVIDIA's runtime (NVIDIA RTX SDKs License, licenses/LICENSE-NVIDIA-DLSS.txt)
 $dlss = Join-Path $root 'native\dlss\build'
 if (-not (Test-Path (Join-Path $dlss 'ddv_dlss.dll'))) {
     if (-not (Test-Path (Join-Path $root 'native\dlss-sdk\include'))) { & (Join-Path $root 'tools\get-dlss-sdk.ps1') }
     & (Join-Path $root 'native\dlss\build.ps1')
 }
-Copy-Item (Join-Path $dlss 'ddv_dlss.dll') (Join-Path $stage 'BepInEx\plugins\DDVVR\ddv_dlss.dll') -Force
-Copy-Item (Join-Path $dlss 'nvngx_dlss.dll') (Join-Path $stage 'BepInEx\plugins\DDVVR\nvngx_dlss.dll') -Force
+Copy-Item (Join-Path $dlss 'ddv_dlss.dll') (Join-Path $stage 'BepInEx\plugins\DreamlightVR\ddv_dlss.dll') -Force
+Copy-Item (Join-Path $dlss 'nvngx_dlss.dll') (Join-Path $stage 'BepInEx\plugins\DreamlightVR\nvngx_dlss.dll') -Force
 
+Copy-Item (Join-Path $root 'LICENSE') $stage
 Copy-Item (Join-Path $root 'LICENSES README.txt') $stage
 Copy-Item (Join-Path $root 'licenses') (Join-Path $stage 'licenses') -Recurse
 Copy-Item (Join-Path $root 'tools\INSTALL.txt') $stage
 Copy-Item (Join-Path $root 'FRAME_LAYOUT.md') $stage
 Copy-Item (Join-Path $root 'CHANGELOG.md') $stage
 
-# never ship a personal mod config: ddv.vr.cfg is created with the defaults on the first start
-$cfg = Join-Path $stage 'BepInEx\config\ddv.vr.cfg'
+# never ship a personal mod config: dreamlightvr.cfg is created with the defaults on the first start
+$cfg = Join-Path $stage 'BepInEx\config\dreamlightvr.cfg'
 if (Test-Path $cfg) { Remove-Item $cfg }
 
 # 3. zip
-$zip = Join-Path $root "dist\DDV-VR-v$Version.zip"
+$zip = Join-Path $root "dist\DreamlightVR-v$Version.zip"
 if (Test-Path $zip) { Remove-Item $zip }
 Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip
 # Compress-Archive skips dot-files, so add .doorstop_version explicitly
@@ -83,7 +84,7 @@ $size = [math]::Round((Get-Item $zip).Length / 1MB, 1)
 Write-Host "Done: $zip ($size MB)"
 
 # 4. release notes for `gh release create --notes-file`, from this version's CHANGELOG.md section
-$notes = Join-Path $root "dist\DDV-VR-v$Version-notes.md"
+$notes = Join-Path $root "dist\DreamlightVR-v$Version-notes.md"
 if (Test-Path $notes) { Remove-Item $notes }
 if (Select-String -Path (Join-Path $root 'CHANGELOG.md') -Pattern "^## \[$([regex]::Escape($Version))\]" -Quiet) {
     & (Join-Path $PSScriptRoot 'changelog.ps1') -Notes -Version $Version -OutFile $notes
