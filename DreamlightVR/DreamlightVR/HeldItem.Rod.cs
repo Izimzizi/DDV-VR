@@ -34,32 +34,63 @@ internal static partial class HeldItem
 		return rod != null && tip != null && tip.IsChildOf(handle);
 	}
 
-	// ---------- the fishing rod in the left hand, mirrored ----------
-	// Held in the right hand the rod is drawn as the game has it, the reel on the side you crank with the left hand
-	// (tested: mirrored there, the reel was on the wrong side). Held in the left hand, or floating for it, it is
-	// mirrored across a plane along the rod, so the reel goes to the other side: the rod's grip, and so the hand on
-	// it, stays where it is.
+	// ---------- the fishing rod mirrored so its reel faces the other hand ----------
+	// The hand holding the rod's grip has the reel on the other hand's side, where that hand cranks it: a right tools
+	// hand has the reel on the rod's left, a left one on its right. Which side the game's (unmirrored) rod puts it on
+	// is worked out from its model each time it floats or is taken (the reel's offset from the rod, ReelSide, as the
+	// rod is placed then, before the ReelAngle roll): seen from your head while it floats, from the holding
+	// controller once held (that stays the same while you hold it however you turn your hand). If it is on the wrong
+	// side the rod is drawn mirrored across a plane along the rod through its grip: the grip, and so the hand on it,
+	// stays where it is.
 	private static IntPtr mirrorHandle;
 	private static int mirrorVersion = -1;
 	private static Vector3 mirrorN;
+	// the decision: for which grab / state / hand, and whether to mirror
+	private static string rodSideKey = "";
+	private static bool rodMirror;
 
-	private static void MirrorRodForLeft()
+	private static void MirrorRod(VRRig rig, Vector3 hp, Quaternion hr)
 	{
 		if (!GrabbedRod(out FishingRod rod, out Transform handle))
 		{
 			return;
 		}
-		// the plane runs along the rod, square to the side the reel sticks out on (read from the model once per grab,
-		// in the handle's space)
+		// the side the reel sticks out on, in the handle's space (read from the model once per grab)
 		if (mirrorHandle != handle.Pointer || mirrorVersion != GrabVersion)
 		{
 			mirrorHandle = handle.Pointer;
 			mirrorVersion = GrabVersion;
 			ReelSide(rod, handle, out _, out Vector3 off);
 			mirrorN = off.sqrMagnitude > 1e-10f ? off.normalized : Vector3.zero;
-			Plugin.L.LogInfo(mirrorN == Vector3.zero ? "Rod mirror: no rod model to read the reel's side from - not mirrored" : "Rod mirror: for the left hand, the reel goes to the other side");
+			if (mirrorN == Vector3.zero)
+			{
+				Plugin.L.LogInfo("Rod reel: no rod model to read the reel's side from - not mirrored");
+			}
 		}
-		if (mirrorN == Vector3.zero)
+		if (mirrorN == Vector3.zero || !grabRel.TryGetValue(handle.Pointer, out GrabRel hg))
+		{
+			return;
+		}
+		bool held = grabState == GrabState.Held;
+		bool left = held ? heldLeft : floatLeft;
+		string key = GrabVersion + "/" + grabState + "/" + left;
+		if (key != rodSideKey)
+		{
+			Transform c = left ? rig.LeftHand : rig.RightHand;
+			Vector3 right = held && c != null ? c.right : HeadLevel(rig).R * Vector3.right;
+			// the reel's side with the rod as the game has it (unrolled, unmirrored)
+			Vector3 side = hr * (hg.R * mirrorN);
+			float dot = Vector3.Dot(side, right);
+			if (Mathf.Abs(dot) > 0.05f || rodSideKey == "")
+			{
+				rodSideKey = key;
+				bool reelLeft = dot < 0f;
+				bool wantLeft = !left;
+				rodMirror = reelLeft != wantLeft;
+				Plugin.L.LogInfo("Rod reel: " + (held ? "held in the " + (left ? "left" : "right") + " hand (seen from that controller)" : "floating for the " + (left ? "left" : "right") + " tools hand (seen from your head)") + ": unmirrored side " + (reelLeft ? "left" : "right") + " (" + dot.ToString("F2") + "), wanted " + (wantLeft ? "left" : "right") + ", mirrored " + (rodMirror ? "yes" : "no"));
+			}
+		}
+		if (!rodMirror)
 		{
 			return;
 		}
@@ -131,8 +162,7 @@ internal static partial class HeldItem
 				rodAxisLocal = handle.InverseTransformVector(rod.fishingLineAttachStart.position - handle.position);
 			}
 		}
-		// TransformVector keeps the mirror (the handle's negative scale): the reel is on the mirrored side in the
-		// right hand
+		// TransformVector keeps the mirror (the handle's negative scale): the reel is where it is drawn
 		// the rod drawn with a reel that turns (its real centre and axle), else the reel estimated from the model
 		Vector3 reelC = Vector3.zero, reelA = Vector3.zero;
 		bool model = Plugin.TwoHandedReel.Value && RodModel.Tick(rod, handle, rodAxisLocal, ToolReel.Angle, out reelC, out reelA);

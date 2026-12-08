@@ -263,10 +263,10 @@ internal static partial class HeldItem
 		{
 			ToolHoldLog.Held(grabObjs, looseT, hp, hr);
 		}
-		// the rod in (or floating for) the left hand is mirrored: its reel goes to that hand's side
-		if (HeldName == "FishingRod" && (grabState == GrabState.Held ? heldLeft : floatLeft))
+		// the rod mirrored if its reel would not face the other hand (HeldItem.Rod.cs)
+		if (HeldName == "FishingRod")
 		{
-			MirrorRodForLeft();
+			MirrorRod(rig, hp, hr);
 		}
 		if (grabState == GrabState.Held)
 		{

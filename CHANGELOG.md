@@ -191,8 +191,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   hold puts the handle. Both hands can hold it at once, each at its own point: the tool aims between your hands
   and stays aimed when the second lets go; when one hand is left holding it, the tool eases into that hand as
   you hold it (the hand isn't left bent onto the handle).
-  Tools are held the same way in either hand, except the fishing rod, which is mirrored in the right hand so its
-  reel is on the other side. With the rod the other hand takes the reel's crank: the hand closes on the crank's
+  Tools are held the same way in either hand, except the fishing rod, whose reel is always on the side of the hand
+  that doesn't hold its grip (worked out from the rod's model each time it floats or is taken, and the rod drawn
+  mirrored when needed). With the rod the other hand takes the reel's crank: the hand closes on the crank's
   knob and stays on it while you crank. The fingers curl round the handle (or the knob) until their tips meet it,
   instead of closing into a fist. The held fishing rod no longer sways with the character's idle. Each tool's hold
   is recorded once per session (`Tool hold:` lines in the log, meshes in `BepInEx\dreamlightvr_tool_holds\`).
@@ -202,10 +203,11 @@ becomes that version's section, and the release notes on GitHub are taken from i
   degrees; in both hands they are held still. Each tool's weight has its own slider (`[Hands] WeightPickaxe`,
   `WeightShovel`, `WeightCan`, `WeightRod`). "Set float position ..." on the Hands page lets you grab a floating
   tool, move and turn it where you like and save that as its float place (`[Hands] FloatPoses`); the
-  built-in places were set that way, for the right hand, and are mirrored when the tools hand is left. Held by its
+  built-in places were set that way, and with the tools hand left each tool floats as the exact mirror image of its
+  right-hand place (turned using the plane its own model is symmetric about, so the watering can stays upright and
+  the shovel as far away). Held by its
   D-grip the shovel swings forward and back round the grip's bar; the watering can held by its lower handle is a
-  solid weight (its body is in front of the hand). The fishing rod is mirrored for the left hand (its reel on
-  that hand's other side); `[Hands] ReelAngle` turns it round its grip so the reel sits where you like. Taking a
+  solid weight (its body is in front of the hand). `[Hands] ReelAngle` turns it round its grip so the reel sits where you like. Taking a
   tool with the other hand no longer changes the `ToolsHand` setting (only for that pick).
   `[Hands] FloatTools` off (settings: "tools float in front") puts a picked tool straight into your tools hand,
   where it stays until the other hand takes it. `[Diagnostics] ToolGripDiag` (off) shows and logs the handles and

@@ -53,7 +53,64 @@ internal static partial class HeldItem
 		["FishingRod"] = H("com", "bn_rod_01", 0f, new Vector3(-0.579f, -0.041f, -0.013f))
 	};
 
-	private static readonly Dictionary<string, HandleDef[]> Handles = new Dictionary<string, HandleDef[]>
+	// Each tool's mirror plane (the plane its mesh is mirror-symmetric about), in a part's own space: a point on it and
+	// that point plus the plane's normal. Found by reflecting the exported mesh's vertices (.decomp/tools) across
+	// planes and keeping the one with the smallest mean distance from each reflected vertex to the nearest vertex:
+	//  - pickaxe: normal y, through y 0.001 (mean 2.2 mm; x scored 9.4 mm, z 41 mm)
+	//  - shovel: normal x, through x -0.004 (mean 3.4 mm; z 7.6 mm, y 45 mm)
+	//  - watering can: normal (-0.457, 0.860, -0.225), 0.010 m on its negative side (mean 3.6 mm): the plane through
+	//    its top handle, its body's axis and its spout
+	// A tool floating for a left tools hand is the mirror image of its right-hand place (HeldItem.FloatEdit.cs).
+	private static readonly Dictionary<string, HandleDef> ToolMirror = new Dictionary<string, HandleDef>
+	{
+		["acc_pickaxe"] = H("mirror", "acc_pickaxe", 0f, new Vector3(0f, 0.001f, 0f), new Vector3(0f, 1.001f, 0f)),
+		["acc_gardeningShovel"] = H("mirror", "acc_gardeningShovel01", 0f, new Vector3(-0.004f, 0f, 0f), new Vector3(0.996f, 0f, 0f)),
+		["acc_wateringcan"] = H("mirror", "WateringCan01", 0f, new Vector3(0.00457f, -0.00860f, 0.00225f), new Vector3(-0.45287f, 0.85171f, -0.22275f))
+	};
+
+	// The phone has no part mesh exported: its plane is in the grip frame (+x right, +y thumb side, +z knuckles), from
+	// its drawn mesh as held (BepInEx\dreamlightvr_tool_holds\acc_phone.obj): the plane across its width, normal
+	// (0, -0.358, 0.934) through 0.005 m (mean 8.4 mm; the one across its length scored 7.9 mm, its thickness 4.4 mm,
+	// but those would swap its top and bottom or its screen and back).
+	private static readonly Dictionary<string, (Vector3 N, float D)> GripMirror = new Dictionary<string, (Vector3, float)>
+	{
+		["acc_phone"] = (new Vector3(0f, -0.358f, 0.934f), 0.005f)
+	};
+
+	private static ToolLine mirrorLine;
+
+	/// <summary>This tool's mirror plane in the tool's frame now (unit normal n, n . x = d on it), or false.</summary>
+	private static bool MirrorPlane(out Vector3 n, out float d)
+	{
+		n = Vector3.zero;
+		d = 0f;
+		if (mirrorLine != null)
+		{
+			Vector3 u = mirrorLine.P[1] - mirrorLine.P[0];
+			if (u.sqrMagnitude < 1e-8f)
+			{
+				return false;
+			}
+			n = u.normalized;
+			d = Vector3.Dot(n, mirrorLine.P[0]);
+			return true;
+		}
+		if (GripMirror.TryGetValue(HeldName, out var gm))
+		{
+			GripFrame g = Grip(itemHand);
+			if (g == null || !g.Ok)
+			{
+				return false;
+			}
+			Quaternion q = Quaternion.LookRotation(g.F, g.T);
+			n = (q * gm.N).normalized;
+			d = Vector3.Dot(n, g.G + n * gm.D);
+			return true;
+		}
+		return false;
+	}
+
+	private static readonly Dictionary<string, HandleDef[]> Handles =new Dictionary<string, HandleDef[]>
 	{
 		// the shaft between the blade's collar (y 0.55) and the collar under the D-grip (y 1.30), straight at
 		// x -0.0048, z -0.0031, radius 1.5 cm at the blade to 2.3 cm at the top (ends kept half a fist from the
@@ -231,6 +288,11 @@ internal static partial class HeldItem
 			{
 				comLine = new ToolLine { Name = cd.Name, Def = cd, Owner = co, Part = cp, P = new Vector3[1] };
 			}
+			mirrorLine = null;
+			if (ToolMirror.TryGetValue(HeldName, out HandleDef md) && FindPart(md, out Transform mo, out Transform mp))
+			{
+				mirrorLine = new ToolLine { Name = md.Name, Def = md, Owner = mo, Part = mp, P = new Vector3[2] };
+			}
 			if (!Handles.TryGetValue(HeldName, out HandleDef[] defs) || grabRel.Count == 0)
 			{
 				return;
@@ -247,6 +309,10 @@ internal static partial class HeldItem
 		if (comLine != null && !LineInTool(comLine))
 		{
 			comLine = null;
+		}
+		if (mirrorLine != null && !LineInTool(mirrorLine))
+		{
+			mirrorLine = null;
 		}
 		for (int k = toolLines.Count - 1; k >= 0; k--)
 		{
