@@ -133,7 +133,6 @@ internal static partial class SettingsMenu
 		Options("  items", Plugin.BackpackItemsPlace, "Front: in front of the bag. Above: over its opening.");
 		Slider("  slots per page", Plugin.BackpackSlotsPerPage, 1f, 4f, 40f, "0");
 		Slider("  slots per row", Plugin.BackpackSlotsPerRow, 1f, 2f, 10f, "0");
-		Slider("  bulge (0-100)", Plugin.BackpackBulge, 10f, 0f, 100f, "0");
 		Slider("  let go: away at (m)", Plugin.BackpackFloatDistance, 0.5f, 0.5f, 10f, "0.0");
 
 		NewPage("Tool wheel");

@@ -357,7 +357,7 @@ internal static partial class Backpack
 			}
 			return;
 		}
-		Vector3 from = MouthWorld();
+		Vector3 from = RiseFrom();
 		float s = VRRig.S;
 		foreach (Spot sp in spots)
 		{
@@ -608,7 +608,6 @@ internal static partial class Backpack
 		}
 
 		Rise();
-		MouthTick();
 		Hover(rig);
 	}
 

@@ -55,13 +55,12 @@ becomes that version's section, and the release notes on GitHub are taken from i
   model's bones, so the shoulder straps don't count) and hanging, front turned towards you (it swings as you move
   your hand); the plain backpack if none is worn, and it changes when your outfit does. Let go and it stays where it is
   in the world; grip near it to take it back; bring it over your shoulder and let go (or walk 2 m away) to put it
-  away. It has an opening of our own on top (a dark mouth with a soft glow; the game's bags have no lid),
-  its shoulder straps are hidden, and it looks full (the bag's own bulge shape). Your items rise out of the opening
+  away. Your items rise out of the middle of its top
   when it comes out or the page changes and float just in front of it, in reach of the other hand (or above it), a page of slots at a time (15, in rows of 5) in the game's slot order, as real
   3D models with their counts (an icon card for items without a model), empty slots as faint rings; touch a page
   number on the bag's side with a fingertip to turn the page. The companion's slots float beside them under its
   picture. A fingertip near an item makes it grow with a light buzz (taking items out comes next). `[UI] Backpack`,
-  `BackpackItemSize`, `BackpackItemsPlace`, `BackpackSlotsPerPage2`, `BackpackSlotsPerRow`, `BackpackBulge`, `BackpackFloatDistance`, `BackpackHold`,
+  `BackpackItemSize`, `BackpackItemsPlace`, `BackpackSlotsPerPage2`, `BackpackSlotsPerRow`, `BackpackFloatDistance`, `BackpackHold`,
   `BackpackHoldTurn`.
 - **Tool ring**: holding the tool button shows your real tools in a ring around your hand instead of the flat
   wheel; reach into one to pick it (it grows and turns), let go of the button to take it. The stick still works.
