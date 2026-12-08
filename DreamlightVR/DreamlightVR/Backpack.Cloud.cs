@@ -221,6 +221,7 @@ internal static partial class Backpack
 	private static void CloudClose()
 	{
 		ClearCloud();
+		TipDots(false);
 		foreach (Loaded l in prefabs.Values)
 		{
 			try
@@ -648,8 +649,43 @@ internal static partial class Backpack
 		Hover(rig);
 	}
 
+	// a small dot on each free hand's fingertip while the bag is out, to see what touches
+	private static readonly Transform[] tipDots = new Transform[2];
+
+	private static void TipDots(bool on)
+	{
+		foreach (Hand h in new[] { Hand.Main, Hand.Off })
+		{
+			int i = (int)h;
+			bool show = on && !(state == State.InHand && h == holder);
+			if (tipDots[i] == null || tipDots[i].WasCollected)
+			{
+				if (!show)
+				{
+					continue;
+				}
+				GameObject go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+				UnityEngine.Object.Destroy(go.GetComponent<Collider>());
+				go.name = "VR_BackpackTip";
+				go.layer = UiPass.Layer;
+				go.GetComponent<MeshRenderer>().sharedMaterial = Util.MakeUnlitMaterial(new Color(1f, 1f, 1f, 0.85f), 4001);
+				tipDots[i] = go.transform;
+			}
+			if (tipDots[i].gameObject.activeSelf != show)
+			{
+				tipDots[i].gameObject.SetActive(show);
+			}
+			if (show)
+			{
+				tipDots[i].position = Tip(h);
+				tipDots[i].localScale = Vector3.one * (0.008f * VRRig.S);
+			}
+		}
+	}
+
 	private static void Hover(VRRig rig)
 	{
+		TipDots(true);
 		Spot near = null;
 		float best = float.MaxValue;
 		Hand who = Hand.Main;

@@ -348,7 +348,7 @@ public partial class Plugin
 		BubbleHeight = ui.Number("BubbleHeight", 0.1f, "Conversations: space between the speaker's head and the bottom of their text bubble (metres).");
 		BubbleScale = ui.Number("BubbleScale", 1f, "Conversations: size of the speaker's text bubble (1 = the text size of the menu panel).");
 		TouchMenus = ui.Flag("TouchMenus", true, "Press the menu panel with a fingertip of either hand; the stick and buttons still work too.");
-		FingerTip = ui.Text("FingerTip", "0,-0.01,0.06", "Your fingertip's place relative to the controller (metres; x right, y up, z forward).");
+		FingerTip = ui.Text("FingerTip", "0,-0.01,0.06", "Your fingertip's place relative to the controller when no hand is drawn (metres; x right, y up, z forward); a drawn hand's index fingertip is used otherwise.");
 		MenuTheater = ui.Flag("MenuTheater", true,
 			"The title screen, intros and loading before the world appear on a big fixed screen in a quiet room.");
 		TheaterScreenDistance = ui.Number("TheaterScreenDistance", 3f, "Title screen room: distance to the big screen (metres).");

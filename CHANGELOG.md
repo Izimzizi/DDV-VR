@@ -42,7 +42,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
   settings menu.
 - **Menus at arm's length, pressed with a finger**: a game menu (inventory, map, quest log...) opens on a panel
   within reach in front of you, a little low and tilted towards your eyes; touch it with a fingertip (either
-  hand) to press (it acts on touch, like a real button; menu tabs too), slide a held finger to scroll. The panel
+  hand: the tip of the drawn index finger, so it follows your finger; `FingerTip` without a drawn hand) to press (it acts on touch, like a real button; menu tabs too), slide a held finger to scroll. The panel
   stays where it opened while you go between tabs, pages and details, until the menus are closed. A dot shows where your finger is over. Stick and buttons still work. `[UI]
   TouchMenus`, `PanelDistance`, `PanelWidth`, `PanelHeight`, `FingerTip`.
 - **Conversations in VR**: they stay in first person (or the diorama) instead of switching to the game's camera

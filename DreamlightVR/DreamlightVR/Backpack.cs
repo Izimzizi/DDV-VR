@@ -242,13 +242,8 @@ internal static partial class Backpack
 		return hand != null && (hand.position - BagCentre()).magnitude < TakeReach * VRRig.S;
 	}
 
-	/// <summary>A fingertip ([UI] FingerTip) of that hand, in the world.</summary>
-	private static Vector3 Tip(Hand h)
-	{
-		VRRig rig = VRRig.I;
-		Transform aim = h == Hand.Main ? rig.MainAim : rig.OffAim;
-		return aim.TransformPoint(Plugin.Vec(Plugin.FingerTip.Value));
-	}
+	/// <summary>The fingertip of that hand (FingerPoint), in the world.</summary>
+	private static Vector3 Tip(Hand h) => FingerPoint.Of(h);
 
 	private static void Warn(string what, Exception ex)
 	{

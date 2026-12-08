@@ -56,6 +56,8 @@ internal static class FullBody
 		public Quaternion EndLocalRot;
 		// the forearm's twist bone (bn_foreArm_twist_L/R_01)
 		public List<Transform> Twist = new List<Transform>();
+		// the index finger's last two joints (Finger11, Finger12), for the fingertip
+		public Transform IndexMid, IndexEnd;
 		// the other side's game fingers and this side's clone fingers (a converted hand takes their grip)
 		public List<(Transform src, Transform dst)> OtherFingers = new List<(Transform, Transform)>();
 		// the thumb side of the hand (hand bone space, from where the finger bases sit) and the elbow's way
@@ -195,6 +197,26 @@ internal static class FullBody
 	public static bool HandsOn => On && built && (HeldItem.Active || Game.InMenu);
 
 	public static bool IsOurs(Transform t) => t != null && t.name.StartsWith(ObjName);
+
+	/// <summary>The tip of the drawn index finger on the hand nearest that controller (world). The rig has no tip
+	/// bone: the tip is past the last joint (Finger12) by the length of the joint before it. False when no hands
+	/// are drawn.</summary>
+	public static bool IndexTip(Vector3 controller, out Vector3 tip)
+	{
+		tip = default;
+		if (!HandsOn || armL == null || armR == null || armL.Hand == null || armR.Hand == null)
+		{
+			return false;
+		}
+		Arm a = (armL.Hand.position - controller).sqrMagnitude <= (armR.Hand.position - controller).sqrMagnitude ? armL : armR;
+		if (a.IndexMid == null || a.IndexEnd == null)
+		{
+			return false;
+		}
+		Vector3 last = a.IndexEnd.position - a.IndexMid.position;
+		tip = a.IndexEnd.position + last;
+		return true;
+	}
 
 	public static void Tick()
 	{
@@ -1726,6 +1748,17 @@ internal static class FullBody
 			if (ch != null && ch.name.ToLowerInvariant().StartsWith("bn_forearm_twist"))
 			{
 				arm.Twist.Add(ch);
+			}
+		}
+		foreach (Transform t in arm.Hand.GetComponentsInChildren<Transform>(true))
+		{
+			if (t.name.EndsWith("Finger11"))
+			{
+				arm.IndexMid = t;
+			}
+			else if (t.name.EndsWith("Finger12"))
+			{
+				arm.IndexEnd = t;
 			}
 		}
 		// the thumb side: the thumb's base off the line of the finger bases (Biped: Finger0 = thumb)

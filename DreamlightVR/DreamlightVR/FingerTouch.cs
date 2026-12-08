@@ -8,13 +8,12 @@ namespace DreamlightVR;
 
 // Pressing the VR screen with a fingertip, either hand.
 //
-// The fingertip is a point a little in front of each controller ([UI] FingerTip). Near the screen a dot shows
-// where it is over; touching the screen's surface presses and clicks there at once (like a real button), pulling
-// it back lets go. The game's menus get the same pointer events a mouse or a touch screen gives them (the game
-// also runs on phones, so its menus take touches): enter / exit for the highlight, down / click / up, and drag
-// (sliding a held finger 3 cm scrolls lists).
-// The point on the screen is the texture pixel, which is a pixel of the game's own layout (VrScreen draws it at
-// the window's size), so the game's raycasters find what is under it.
+// The fingertip is the drawn index finger's tip, or a point a little in front of each controller (FingerPoint). Near
+// the screen a dot shows where it is over; touching the screen's surface presses and clicks there at once (like a
+// real button), pulling it back lets go. The game's menus get the same pointer events a mouse or a touch screen gives
+// them (the game also runs on phones, so its menus take touches): enter / exit for the highlight, down / click / up,
+// and drag (sliding a held finger 3 cm scrolls lists). The point on the screen is the texture pixel, which is a pixel
+// of the game's own layout (VrScreen draws it at the window's size), so the game's raycasters find what is under it.
 internal static class FingerTouch
 {
 	private sealed class Finger
@@ -92,9 +91,7 @@ internal static class FingerTouch
 			ShowDot(f, false, Vector3.zero, false);
 			return;
 		}
-		Transform aim = f.Hand == Hand.Main ? rig.MainAim : rig.OffAim;
-		// the aim's scale is the view's scale: the offset stays real metres
-		Vector3 tip = aim.TransformPoint(Plugin.Vec(Plugin.FingerTip.Value));
+		Vector3 tip = FingerPoint.Of(f.Hand);
 		bool over = VrScreen.Main.Over(tip, out float front, out Vector2 uv);
 		front /= Mathf.Max(1e-4f, VRRig.S);
 		if (!over || front > Near || front < -0.08f)
