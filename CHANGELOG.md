@@ -189,7 +189,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   stays on that point until you let go; take it again somewhere else to move your hand. On the handle the hand only
   turns round it (your wrist's roll), never off it or into it, and the middle of the fist is where the game's own
   hold puts the handle. Both hands can hold it at once, each at its own point: the tool aims between your hands
-  and stays aimed when the second lets go; let go with the first hand and the second one holds it where it is.
+  and stays aimed when the second lets go; when one hand is left holding it, the tool eases into that hand as
+  you hold it (the hand isn't left bent onto the handle).
   Tools are held the same way in either hand, except the fishing rod, which is mirrored in the right hand so its
   reel is on the other side. With the rod the other hand takes the reel's crank: the hand closes on the crank's
   knob and stays on it while you crank. The fingers curl round the handle (or the knob) until their tips meet it,

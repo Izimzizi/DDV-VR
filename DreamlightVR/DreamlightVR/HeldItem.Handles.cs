@@ -33,13 +33,11 @@ internal static partial class HeldItem
 		public string Part;
 		// the handle's centre line, in the part's own space
 		public Vector3[] Points;
-		// held only at the game's grip (the point of the line nearest it), else anywhere along the line
-		public bool AtGameGrip;
 		// the handle's radius (metres, in the part's scale)
 		public float Radius;
 	}
 
-	private static HandleDef H(string name, string part, bool atGameGrip, float radius, params Vector3[] points) => new HandleDef { Name = name, Part = part, Points = points, AtGameGrip = atGameGrip, Radius = radius };
+	private static HandleDef H(string name, string part, float radius, params Vector3[] points) => new HandleDef { Name = name, Part = part, Points = points, Radius = radius };
 
 	// key: the held item's name (HeldName)
 	private static readonly Dictionary<string, HandleDef[]> Handles = new Dictionary<string, HandleDef[]>
@@ -49,26 +47,26 @@ internal static partial class HeldItem
 		// collars); the D-grip's top bar at y ~1.54, 0.2 m wide in x (its middle, about 2.2 cm round)
 		["acc_gardeningShovel"] = new[]
 		{
-			H("shaft", "acc_gardeningShovel01", false, 0.019f, new Vector3(-0.0048f, 0.60f, -0.0031f), new Vector3(-0.0048f, 1.25f, -0.0031f)),
-			H("dgrip", "acc_gardeningShovel01", false, 0.022f, new Vector3(-0.05f, 1.54f, -0.002f), new Vector3(0.05f, 1.54f, -0.002f))
+			H("shaft", "acc_gardeningShovel01", 0.019f, new Vector3(-0.0048f, 0.60f, -0.0031f), new Vector3(-0.0048f, 1.25f, -0.0031f)),
+			H("dgrip", "acc_gardeningShovel01", 0.022f, new Vector3(-0.05f, 1.54f, -0.002f), new Vector3(0.05f, 1.54f, -0.002f))
 		},
 		// the arched tube (radius 1.5 cm): its straight top (through the mesh's origin, where the game holds it), the
 		// back part down to the knob at its foot (-0.05, -0.07, -0.14), the front part curving down into the body
 		// (join at z 0.17), and the lower handle from the knob back to the body's bottom (rings at x -0.133 / -0.186)
 		["acc_wateringcan"] = new[]
 		{
-			H("top", "WateringCan01", false, 0.0155f, new Vector3(0.004f, -0.020f, -0.04f), new Vector3(-0.006f, 0f, 0.05f)),
-			H("back", "WateringCan01", false, 0.0155f, new Vector3(-0.0069f, -0.0358f, -0.08f), new Vector3(0.0008f, -0.0262f, -0.06f), new Vector3(0.004f, -0.020f, -0.04f)),
-			H("front", "WateringCan01", false, 0.016f, new Vector3(-0.006f, 0f, 0.05f), new Vector3(-0.0179f, 0.0019f, 0.08f), new Vector3(-0.0319f, -0.0008f, 0.10f),
+			H("top", "WateringCan01", 0.0155f, new Vector3(0.004f, -0.020f, -0.04f), new Vector3(-0.006f, 0f, 0.05f)),
+			H("back", "WateringCan01", 0.0155f, new Vector3(-0.0069f, -0.0358f, -0.08f), new Vector3(0.0008f, -0.0262f, -0.06f), new Vector3(0.004f, -0.020f, -0.04f)),
+			H("front", "WateringCan01", 0.016f, new Vector3(-0.006f, 0f, 0.05f), new Vector3(-0.0179f, 0.0019f, 0.08f), new Vector3(-0.0319f, -0.0008f, 0.10f),
 				new Vector3(-0.0452f, -0.0028f, 0.12f), new Vector3(-0.0643f, -0.0075f, 0.14f)),
-			H("lower", "WateringCan01", false, 0.015f, new Vector3(-0.120f, -0.124f, -0.182f), new Vector3(-0.133f, -0.131f, -0.184f), new Vector3(-0.186f, -0.157f, -0.178f),
+			H("lower", "WateringCan01", 0.015f, new Vector3(-0.120f, -0.124f, -0.182f), new Vector3(-0.133f, -0.131f, -0.184f), new Vector3(-0.186f, -0.157f, -0.178f),
 				new Vector3(-0.210f, -0.162f, -0.168f))
 		},
 		// the shaft, straight along z at x = y = 0 (radius 2.5-2.8 cm), from the butt knob (z -0.04) to below the head
-		["acc_pickaxe"] = new[] { H("shaft", "acc_pickaxe", false, 0.026f, new Vector3(0f, 0f, -0.02f), new Vector3(0f, 0f, 0.6f)) },
-		// the butt grip, from the handle bone (the mesh's origin) 0.2 m along its x (radius 1.3-3.3 cm); held at the
-		// game's grip
-		["FishingRod"] = new[] { H("grip", "bn_rod_01", true, 0.02f, Vector3.zero, new Vector3(0.2f, 0f, 0f)) }
+		["acc_pickaxe"] = new[] { H("shaft", "acc_pickaxe", 0.026f, new Vector3(0f, 0f, -0.02f), new Vector3(0f, 0f, 0.6f)) },
+		// the rod's thin grip between the reel seat (mesh x -0.06) and the butt knob (x 0.12), on the rod's axis (y = z =
+		// 0, radius 1.3 cm; FishingRod_lod0 sliced, its bind pose on bn_rod_01 keeps x). The game holds it at x ~0.
+		["FishingRod"] = new[] { H("grip", "bn_rod_01", 0.013f, new Vector3(-0.04f, 0f, 0f), new Vector3(0.10f, 0f, 0f)) }
 	};
 
 	/// <summary>A rigid pose: x -> P + R * x.</summary>
@@ -106,6 +104,9 @@ internal static partial class HeldItem
 	private sealed class ToolLine
 	{
 		public string Name;
+		public HandleDef Def;
+		public Transform Owner;
+		public Transform Part;
 		public Vector3[] P;
 		public float R;
 	}
@@ -120,6 +121,10 @@ internal static partial class HeldItem
 	private static Pose toolX = Pose.Id;
 	// held: the tool's frame relative to the holding controller
 	private static Pose toolOnCtl = Pose.Id;
+	// the tool easing into the holding hand (Resnap): from this frame relative to the controller, 0..1
+	private static Pose blendFrom = Pose.Id;
+	private static float blendT = 1f;
+	private const float BlendTime = 0.15f;
 
 	// Where a hand holds the tool, set when it takes it: its point on a handle's centre line and the way its fist's
 	// line (thumb side) points along the handle there, in the tool's frame.
@@ -147,12 +152,12 @@ internal static partial class HeldItem
 
 	private static bool TwoHanded => holds[1].On;
 
-	// the middle of the fist from the grip point G, in the hand's grip frame: along the knuckles and towards the palm
-	// (where the game's own hold of this tool puts the handle; measured on each pick)
-	private static float fistAlongF;
-	private static float fistToPalm;
-	// at most this far from G (a hold read wrong)
-	private const float FistMax = 0.04f;
+	// the middle of the fist from the grip point G, in the hand's grip frame: along the knuckles and towards the palm.
+	// Where the game's own hold puts the handle, from the holds logged once the tools sat in the game's hand (pickaxe
+	// +1.1 / -1.1 cm, shovel +2.1 / -1.5, watering can 0.0 / -1.7). Measured on every pick it was wrong whenever the
+	// tool was still being taken out (a second pick: -1.5 / -1.3, the can 36 cm off, the rod beyond 4 cm).
+	private const float fistAlongF = 0.011f;
+	private const float fistToPalm = -0.014f;
 
 	// a hand's fist this near a handle takes it
 	private const float TakeReach = 0.12f;
@@ -189,59 +194,55 @@ internal static partial class HeldItem
 	{
 		pickCount++;
 		holds[0].On = holds[1].On = false;
-		fistAlongF = fistToPalm = 0f;
+		blendT = 1f;
 	}
 
-	// The handle lines in the tool's frame (from the parts as the objects carry them and their GrabRels), and where the
-	// game's hold puts the handle in the fist.
+	// The handle lines in the tool's frame, from the parts as the objects carry them and their GrabRels. The parts are
+	// found once per pick; the points are worked out again every frame (while floating each GrabRel is read again
+	// from the game's hand, and a tool taken out again can still be moving into that hand for a while).
 	private static void BuildLines()
 	{
-		if (linesFor == pickCount && (toolLines.Count > 0 || Time.frameCount - linesTriedFrame < 30))
+		if (linesFor != pickCount || (toolLines.Count == 0 && Time.frameCount - linesTriedFrame >= 30))
 		{
-			return;
-		}
-		linesFor = pickCount;
-		linesTriedFrame = Time.frameCount;
-		toolLines.Clear();
-		fistAlongF = fistToPalm = 0f;
-		if (!Handles.TryGetValue(HeldName, out HandleDef[] defs) || grabRel.Count == 0)
-		{
-			return;
-		}
-		GripFrame grip = Grip(itemHand);
-		foreach (HandleDef h in defs)
-		{
-			Vector3[] pts = PartInTool(h, out float scale);
-			if (pts == null || pts.Length < 2)
+			linesFor = pickCount;
+			linesTriedFrame = Time.frameCount;
+			toolLines.Clear();
+			if (!Handles.TryGetValue(HeldName, out HandleDef[] defs) || grabRel.Count == 0)
 			{
+				return;
+			}
+			foreach (HandleDef h in defs)
+			{
+				if (FindPart(h, out Transform owner, out Transform part))
+				{
+					toolLines.Add(new ToolLine { Name = h.Name, Def = h, Owner = owner, Part = part, P = new Vector3[h.Points.Length] });
+				}
+			}
+			Plugin.L.LogInfo("Grab: " + HeldName + " - " + toolLines.Count + " of " + defs.Length + " handle parts found");
+		}
+		for (int k = toolLines.Count - 1; k >= 0; k--)
+		{
+			ToolLine l = toolLines[k];
+			if (!Alive(l.Owner) || !Alive(l.Part) || !grabRel.TryGetValue(l.Owner.Pointer, out GrabRel g))
+			{
+				toolLines.RemoveAt(k);
 				continue;
 			}
-			if (h.AtGameGrip && grip != null && grip.Ok)
+			Vector3 s = l.Owner.lossyScale;
+			s = new Vector3(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z));
+			for (int i = 0; i < l.P.Length; i++)
 			{
-				// held at the game's grip: the point of the line nearest the game hand's grip point (the tool frame is
-				// the game's hand), keeping the line's direction
-				Nearest(pts, grip.G, out Vector3 at, out Vector3 u, out _);
-				pts = new[] { at - u * 0.001f, at + u * 0.001f };
+				l.P[i] = g.P + g.R * Vector3.Scale(s, l.Owner.InverseTransformPoint(l.Part.TransformPoint(l.Def.Points[i])));
 			}
-			toolLines.Add(new ToolLine { Name = h.Name, P = pts, R = h.Radius * scale });
+			Vector3 ps = l.Part.lossyScale;
+			l.R = l.Def.Radius * (Mathf.Abs(ps.x) + Mathf.Abs(ps.y) + Mathf.Abs(ps.z)) / 3f;
 		}
-		string fist = "";
-		if (grip != null && grip.Ok && NearestHandle(grip.G, out Vector3 gameAt, out _, out ToolLine gl))
-		{
-			// the tool frame is the game's hand: the handle point nearest G is where the game's fist holds it
-			Vector3 off = gameAt - grip.G;
-			fistAlongF = Mathf.Clamp(Vector3.Dot(off, grip.F), -FistMax, FistMax);
-			fistToPalm = Mathf.Clamp(Vector3.Dot(off, grip.P), -FistMax, FistMax);
-			fist = "; the game holds its " + gl.Name + " " + (fistAlongF * 100f).ToString("0.0") + " cm along the knuckles and " + (fistToPalm * 100f).ToString("0.0")
-				+ " cm towards the palm from the grip point (" + (Vector3.Dot(off, grip.T) * 100f).ToString("0.0") + " cm along the thumb line)";
-		}
-		Plugin.L.LogInfo("Grab: " + HeldName + " - " + toolLines.Count + " of " + defs.Length + " handle parts found" + fist);
 	}
 
-	// A handle part's points in the tool's frame (and the part's scale), or null when the part isn't carried.
-	private static Vector3[] PartInTool(HandleDef h, out float scale)
+	// The carried object (a GrabRel's) holding a handle's part.
+	private static bool FindPart(HandleDef h, out Transform owner, out Transform part)
 	{
-		scale = 1f;
+		owner = part = null;
 		foreach (GrabRel g in grabRel.Values)
 		{
 			Transform t = g.T;
@@ -249,25 +250,17 @@ internal static partial class HeldItem
 			{
 				continue;
 			}
-			foreach (Transform part in t.GetComponentsInChildren<Transform>(true))
+			foreach (Transform c in t.GetComponentsInChildren<Transform>(true))
 			{
-				if (part == null || part.name != h.Part)
+				if (c != null && c.name == h.Part)
 				{
-					continue;
+					owner = t;
+					part = c;
+					return true;
 				}
-				Vector3 s = t.lossyScale;
-				s = new Vector3(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z));
-				Vector3[] pts = new Vector3[h.Points.Length];
-				for (int i = 0; i < pts.Length; i++)
-				{
-					pts[i] = g.P + g.R * Vector3.Scale(s, t.InverseTransformPoint(part.TransformPoint(h.Points[i])));
-				}
-				Vector3 ps = part.lossyScale;
-				scale = (Mathf.Abs(ps.x) + Mathf.Abs(ps.y) + Mathf.Abs(ps.z)) / 3f;
-				return pts;
 			}
 		}
-		return null;
+		return false;
 	}
 
 	// The point of a polyline nearest p, the line's direction there and the squared distance.
@@ -422,6 +415,7 @@ internal static partial class HeldItem
 			if (TwoHanded && !Controls.Held(ho, Btn.Grip))
 			{
 				holds[1].On = false;
+				Resnap(rig);
 				Plugin.L.LogInfo("Grab: " + HeldName + " - back to one hand");
 			}
 			if (!Controls.Held(HandOf(rig, c), Btn.Grip))
@@ -510,7 +504,9 @@ internal static partial class HeldItem
 		toolOnCtl = new Pose(c).Inverse() * toolX;
 		if (keep != null)
 		{
+			// the hand that held on: the tool eases into its fist as it is now (it isn't left twisted on the handle)
 			holds[0].Set(keep);
+			Resnap(rig);
 		}
 		else
 		{
@@ -519,6 +515,29 @@ internal static partial class HeldItem
 		Controls.Haptic(HandOf(rig, c), 0.6f, 0.08f);
 		Plugin.L.LogInfo("Grab: " + HeldName + " " + why + " - your " + side.ToLowerInvariant() + " hand" + (holds[0].On ? " on its " + holds[0].Part : ""));
 	}
+
+	/// <summary>
+	/// One hand holds the tool (again): the tool turns round that hand's point (the least it must) so the handle lies
+	/// in the hand as it is on its controller now - not the hand bent onto the handle as it was while the other hand
+	/// steered. It eases there (BlendTime).
+	/// </summary>
+	private static void Resnap(VRRig rig)
+	{
+		Transform c = heldLeft ? rig.LeftHand : rig.RightHand;
+		HandOn tmp = resnapOn;
+		if (c == null || !holds[0].On || !HandTarget(itemHand, out Vector3 p, out Quaternion r) || !OnHold(itemHand, holds[0], tmp))
+		{
+			return;
+		}
+		// the hand bent onto the handle (tmp.Hand) goes back to its own place (p, r): the tool with it
+		Pose move = new Pose(p, r) * tmp.Hand.Inverse();
+		Pose inv = new Pose(c).Inverse();
+		blendFrom = inv * toolX;
+		toolOnCtl = inv * (move * toolX);
+		blendT = 0f;
+	}
+
+	private static readonly HandOn resnapOn = new HandOn();
 
 	/// <summary>GrabTick, held: the tool's frame this frame (it moves with the holding hand; aimed at the second hand).</summary>
 	private static Pose HeldFrame(VRRig rig)
@@ -529,7 +548,18 @@ internal static partial class HeldItem
 			return toolX;
 		}
 		Pose ctl = new Pose(c);
-		toolX = ctl * toolOnCtl;
+		Pose rel = toolOnCtl;
+		if (blendT < 1f && !TwoHanded)
+		{
+			blendT = Mathf.Min(1f, blendT + Time.unscaledDeltaTime / BlendTime);
+			float w = Mathf.SmoothStep(0f, 1f, blendT);
+			rel = new Pose(Vector3.Lerp(blendFrom.P, toolOnCtl.P, w), Quaternion.Slerp(blendFrom.R, toolOnCtl.R, w));
+		}
+		else
+		{
+			blendT = 1f;
+		}
+		toolX = ctl * rel;
 		Transform ob = OtherHandBone;
 		if (holds[0].On && TwoHanded && ob != null && HandTarget(ob, out Vector3 p2, out Quaternion r2) && FistIn(ob, out Vector3 fp, out _, out _))
 		{
