@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Mdl.Ui;
 using TMPro;
 using UnityEngine;
 
@@ -19,7 +20,8 @@ namespace DreamlightVR;
 //     - anywhere else: it flies back to its slot.
 //  - Bring it to your mouth (Gestures): food is eaten, an elixir drunk, one per touch (take the hand away from the
 //    mouth for the next). Pull the trigger of the hand holding it: a consumable is used, a present opened (an elixir
-//    drunk too). Anything else gives a "no" buzz. While you hold an item that hand's trigger doesn't reach the game.
+//    drunk too). Anything refused gives the same "no": two short sharp pulses, the game's own "can't drop" sound,
+//    the item shaking before it flies back, and why in a few words by your hand. While you hold an item that hand's trigger doesn't reach the game.
 // The fingertip (FingerPoint) is for the buttons only: page tabs and buying.
 internal static partial class Backpack
 {
@@ -34,6 +36,8 @@ internal static partial class Backpack
 		// still on the slot it was taken from, within the time that takes the whole stack
 		public bool OnSlot;
 		public float At;
+		// a refused use: it shakes in the hand from then
+		public float ShakeAt = -10f;
 	}
 
 	private sealed class Flying
@@ -42,6 +46,8 @@ internal static partial class Backpack
 		public Vector3 From;
 		public int Slot;
 		public float At;
+		// refused: it shakes where it is first, then flies
+		public bool Shake;
 	}
 
 	private static readonly Held[] held = new Held[2];
@@ -219,8 +225,8 @@ internal static partial class Backpack
 		bool whole = from.Amount == hd.Amount;
 		if (sp.Slot.Id != 0 && sp.Slot.Id != hd.Id && !whole)
 		{
-			No(h);
-			FlyBack(h);
+			No(h, "Can't swap part of a stack");
+			FlyBack(h, true);
 			return "not moved (part of a stack onto a different item), back to its slot";
 		}
 		try
@@ -246,8 +252,8 @@ internal static partial class Backpack
 	{
 		if (Content() == null)
 		{
-			No(h);
-			FlyBack(h);
+			No(h, "Not ready");
+			FlyBack(h, true);
 			return "not dropped (the game's inventory isn't loaded), back to its slot";
 		}
 		try
@@ -261,8 +267,8 @@ internal static partial class Backpack
 				int e = FirstEmpty(hd.Slot);
 				if (e < 0)
 				{
-					No(h);
-					FlyBack(h);
+					No(h, "Bag full");
+					FlyBack(h, true);
 					return "not dropped: the game only drops whole slots (DropContainerInventoryStack has no amount), and part of a stack needs an empty slot to split into first; the bag is full; back to its slot";
 				}
 				MoveInBag(hd.Slot, e, hd.Amount);
@@ -352,7 +358,11 @@ internal static partial class Backpack
 		}
 		if (!done)
 		{
-			No(h);
+			string why = what == "the game's inventory isn't loaded" ? "Not ready"
+				: mouth ? (what.StartsWith("consumable") || what.StartsWith("present") ? "Use it with the trigger" : "Not food")
+				: what.StartsWith("eat") ? "Eat it" : "Can't be used";
+			No(h, why);
+			hd.ShakeAt = Time.unscaledTime;
 			Plugin.L.LogInfo("Backpack: item " + hd.Id + how + what);
 			return;
 		}
@@ -365,7 +375,109 @@ internal static partial class Backpack
 		}
 	}
 
-	private static void No(Hand h) => Controls.Haptic(h, 0.6f, 0.15f);
+	// ---- "no": the same for everything refused ----
+
+	// the second pulse of a "no", per hand (two short sharp pulses; nothing else buzzes like that)
+	private static readonly float[] noPulseAt = { -1f, -1f };
+	private static Transform noLabel;
+	private static TextMeshPro noText;
+	private static float noUntil;
+	private static bool noSoundLogged;
+	private const float NoPulse = 0.06f, NoGap = 0.08f, NoLabelTime = 1.5f, ShakeTime = 0.3f;
+
+	// refused: two short pulses, the game's own "can't drop" sound (BackpackContent.failDropOnClickSfx), and why, in
+	// words, by your hand for a moment
+	private static void No(Hand h, string why)
+	{
+		Controls.Haptic(h, 0.8f, NoPulse);
+		noPulseAt[(int)h] = Time.unscaledTime + NoPulse + NoGap;
+		NoSound();
+		NoLabel(h, why);
+	}
+
+	private static void NoSound()
+	{
+		try
+		{
+			BackpackContent c = Content();
+			var e = c?.failDropOnClickSfx;
+			if (e == null)
+			{
+				return;
+			}
+			GameObject on = Game.LocalPlayer != null && !Game.LocalPlayer.WasCollected ? Game.LocalPlayer.gameObject : c.gameObject;
+			e.Post(on);
+			if (!noSoundLogged)
+			{
+				noSoundLogged = true;
+				Plugin.L.LogInfo("Backpack: \"no\" sound: the game's BackpackContent.failDropOnClickSfx (" + e.Name + ") on " + on.name);
+			}
+		}
+		catch (Exception ex)
+		{
+			Warn("no sound", ex);
+		}
+	}
+
+	private static void NoLabel(Hand h, string why)
+	{
+		if (noLabel == null || noLabel.WasCollected)
+		{
+			GameObject g = new GameObject("VR_BackpackNo");
+			g.layer = UiPass.Layer;
+			noLabel = g.transform;
+			noText = Text(noLabel, "", 0.2f, new Vector2(0.4f, 0.06f), Vector3.zero);
+			noText.color = new Color(1f, 0.55f, 0.45f);
+		}
+		noLabel.gameObject.SetActive(true);
+		noText.text = why;
+		noLabel.position = HandT(h).position + Vector3.up * (0.08f * VRRig.S);
+		noUntil = Time.unscaledTime + NoLabelTime;
+	}
+
+	// each frame (UsePlace): the second pulses, the label facing you and fading
+	private static void NoTick()
+	{
+		float now = Time.unscaledTime;
+		for (int i = 0; i < 2; i++)
+		{
+			if (noPulseAt[i] >= 0f && now >= noPulseAt[i])
+			{
+				noPulseAt[i] = -1f;
+				Controls.Haptic((Hand)i, 0.8f, NoPulse);
+			}
+		}
+		if (noLabel == null || noLabel.WasCollected || !noLabel.gameObject.activeSelf)
+		{
+			return;
+		}
+		if (now > noUntil || state == State.Away)
+		{
+			noLabel.gameObject.SetActive(false);
+			return;
+		}
+		float s = VRRig.S;
+		noLabel.localScale = new Vector3(s, s, s);
+		Vector3 look = noLabel.position - VRRig.I.Head.position;
+		if (look.sqrMagnitude > 1e-6f)
+		{
+			noLabel.rotation = Quaternion.LookRotation(look, Vector3.up);
+		}
+		Color c = noText.color;
+		c.a = Mathf.Clamp01((noUntil - now) / 0.4f);
+		noText.color = c;
+	}
+
+	// a quick side-to-side shake (real metres, along the view's right)
+	private static Vector3 Shake(float since)
+	{
+		if (since < 0f || since > ShakeTime)
+		{
+			return Vector3.zero;
+		}
+		float k = 1f - since / ShakeTime;
+		return VRRig.I.Head.right * (Mathf.Sin(since * 60f) * 0.012f * k * VRRig.S);
+	}
 
 	// ---- the hand's speed ----
 
@@ -436,7 +548,7 @@ internal static partial class Backpack
 	}
 
 	// the held item flies back to its slot
-	private static void FlyBack(Hand h)
+	private static void FlyBack(Hand h, bool shake = false)
 	{
 		Held hd = held[(int)h];
 		held[(int)h] = null;
@@ -444,12 +556,13 @@ internal static partial class Backpack
 		{
 			return;
 		}
-		flying.Add(new Flying { T = hd.T, From = hd.T.position, Slot = hd.Slot, At = Time.unscaledTime });
+		flying.Add(new Flying { T = hd.T, From = hd.T.position, Slot = hd.Slot, At = Time.unscaledTime, Shake = shake });
 	}
 
 	// just before drawing: the held items in the hands, the ones flying back, what is left in each slot
 	private static void UsePlace()
 	{
+		NoTick();
 		VRRig rig = VRRig.I;
 		float s = VRRig.S;
 		Vector3 head = rig.Head.position;
@@ -462,7 +575,7 @@ internal static partial class Backpack
 			}
 			Transform hand = HandT(h);
 			Vector3 at = hand.position + hand.forward * (0.03f * s);
-			hd.T.position = at;
+			hd.T.position = at + Shake(Time.unscaledTime - hd.ShakeAt);
 			hd.T.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(at - head, Vector3.up).normalized + Vector3.up * 1e-4f, Vector3.up);
 			hd.T.localScale = new Vector3(s, s, s);
 			if (hd.Shown != hd.Amount)
@@ -474,7 +587,13 @@ internal static partial class Backpack
 		for (int i = flying.Count - 1; i >= 0; i--)
 		{
 			Flying f = flying[i];
-			float t = (Time.unscaledTime - f.At) / FlyTime;
+			float since = Time.unscaledTime - f.At;
+			if (f.Shake && since < ShakeTime && f.T != null && !f.T.WasCollected)
+			{
+				f.T.position = f.From + Shake(since);
+				continue;
+			}
+			float t = (since - (f.Shake ? ShakeTime : 0f)) / FlyTime;
 			Spot to = spots.Find(sp => sp.Slot.Index == f.Slot);
 			if (t >= 1f || to == null || f.T == null || f.T.WasCollected)
 			{
@@ -545,6 +664,10 @@ internal static partial class Backpack
 	// the bag is put away: anything held goes back
 	private static void UseClose()
 	{
+		if (noLabel != null && !noLabel.WasCollected)
+		{
+			noLabel.gameObject.SetActive(false);
+		}
 		for (int i = 0; i < 2; i++)
 		{
 			Release((Hand)i);

@@ -90,6 +90,9 @@
     <Reference Include="AK.Wwise.Unity.MonoBehaviour">
       <HintPath>$(GameDir)\BepInEx\interop\AK.Wwise.Unity.MonoBehaviour.dll</HintPath>
     </Reference>
+    <Reference Include="AK.Wwise.Unity.API.WwiseTypes">
+      <HintPath>$(GameDir)\BepInEx\interop\AK.Wwise.Unity.API.WwiseTypes.dll</HintPath>
+    </Reference>
     <Reference Include="AK.Wwise.Unity.API">
       <HintPath>$(GameDir)\BepInEx\interop\AK.Wwise.Unity.API.dll</HintPath>
     </Reference>

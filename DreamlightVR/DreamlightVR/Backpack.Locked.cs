@@ -185,7 +185,7 @@ internal static partial class Backpack
 		{
 			Plugin.L.LogInfo("Backpack: buy: no game expand button set up for set " + buyId
 				+ " (the game's inventory menu sets it up when it opens), nothing bought");
-			Controls.Haptic(h, 0.1f, 0.02f);
+			No(h, "Not ready");
 			return;
 		}
 		Plugin.L.LogInfo("Backpack: buy: the game's expand button for set " + buyId + " (active " + game.isActiveAndEnabled + ") pressed: its confirmation popup");
