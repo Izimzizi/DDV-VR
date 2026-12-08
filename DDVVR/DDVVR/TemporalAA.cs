@@ -25,11 +25,11 @@ internal static class TemporalAA
 	// what was last logged for each eye (0 = left, 1 = right), so a change is logged once
 	private static readonly string[] lastState = new string[2];
 
-	public static void Install(Harmony h)
+	public static void ApplyPatches(Harmony harmony)
 	{
 		try
 		{
-			h.Patch(AccessTools.Method(typeof(ScriptableRenderer), "SetCameraMatrices"), postfix: new HarmonyMethod(typeof(TemporalAA), nameof(CameraMatricesPost)));
+			harmony.Patch(AccessTools.Method(typeof(ScriptableRenderer), "SetCameraMatrices"), postfix: new HarmonyMethod(typeof(TemporalAA), nameof(CameraMatricesPost)));
 		}
 		catch (Exception ex)
 		{

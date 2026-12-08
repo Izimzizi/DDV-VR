@@ -50,10 +50,10 @@ internal static class FingerTouch
 
 	public static void Tick()
 	{
-		if (!hooked && VRRig.I != null)
+		if (VRRig.I != null && !hooked)
 		{
 			hooked = true;
-			VRRig.OnPoseUpdated += Update;
+			VRRig.PoseUpdated += Update;
 		}
 	}
 
@@ -320,7 +320,7 @@ internal static class FingerTouch
 		}
 		Canvas root = c.rootCanvas;
 		Camera cam = root.worldCamera;
-		if (cam == null || (cam.Pointer != VrScreen.Cam.Pointer && !VrScreen.IsMenuCam(cam)))
+		if (cam == null || (cam.Pointer != VrScreen.Cam.Pointer && !VrScreen.IsMenuCamera(cam)))
 		{
 			return;
 		}

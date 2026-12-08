@@ -10,9 +10,9 @@ internal static class ControllerMarkers
 {
 	private static readonly GameObject[] markers = new GameObject[2];
 
-	public static void Create(Transform leftAim, Transform rightAim)
+	public static void Create(Transform aimL, Transform rightAim)
 	{
-		markers[0] = Make(leftAim, "VR_LeftMarker", new Color(0.2f, 0.85f, 0.8f, 1f));
+		markers[0] = Make(aimL, "VR_LeftMarker", new Color(0.2f, 0.85f, 0.8f, 1f));
 		markers[1] = Make(rightAim, "VR_RightMarker", new Color(1f, 0.55f, 0.15f, 1f));
 	}
 
@@ -43,7 +43,7 @@ internal static class ControllerMarkers
 	private static void Part(Transform parent, PrimitiveType type, Vector3 pos, Vector3 euler, Vector3 scale, Color color)
 	{
 		GameObject go = GameObject.CreatePrimitive(type);
-		Object.Destroy(go.GetComponent<Collider>());
+		UnityEngine.Object.Destroy(go.GetComponent<Collider>());
 		go.transform.SetParent(parent, worldPositionStays: false);
 		go.transform.localPosition = pos;
 		go.transform.localRotation = Quaternion.Euler(euler);

@@ -129,7 +129,7 @@ internal static partial class RenderFix
 		{
 			if (pictureLogs++ < 10)
 			{
-				Plugin.L.LogWarning("Depth of field switch: " + ex.Message);
+				Plugin.L.LogWarning("Switching depth of field failed: " + ex.Message);
 			}
 		}
 	}
@@ -175,14 +175,14 @@ internal static partial class RenderFix
 				{
 					RenderSettings.fog = false;
 					sceneFogTaken = true;
-					Plugin.L.LogInfo("Scene fog off");
+					Plugin.L.LogInfo("Scene fog: off");
 				}
 			}
 			else if (sceneFogTaken)
 			{
 				RenderSettings.fog = true;
 				sceneFogTaken = false;
-				Plugin.L.LogInfo("Scene fog back on");
+				Plugin.L.LogInfo("Scene fog: on again");
 			}
 		}
 		catch (Exception)

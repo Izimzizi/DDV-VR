@@ -300,7 +300,7 @@ internal sealed class EyeCameras
 	public static void FollowGameCamera(bool full)
 	{
 		VRRig rig = VRRig.I;
-		Camera game = Game.MainCam;
+		Camera game = Game.GameCam;
 		if (rig?.Eyes == null || game == null || MenuTheater.Active)
 		{
 			return;
@@ -431,14 +431,14 @@ internal sealed class EyeCameras
 
 	/// <summary>The game applying its graphics settings (preset, post-processing switch, scene change) is when the
 	/// game camera's look changes: the eyes copy it then.</summary>
-	public static void Install(Harmony h)
+	public static void ApplyPatches(Harmony harmony)
 	{
 		var after = new HarmonyMethod(typeof(EyeCameras), nameof(GraphicsApplied));
 		foreach (string name in new[] { "ApplyGraphicQualitySettings", "set_CurrentGraphicSettingsData", "set_EnablePostProcess", "ChangeScene" })
 		{
 			try
 			{
-				h.Patch(AccessTools.Method(typeof(GraphicSettings), name), postfix: after);
+				harmony.Patch(AccessTools.Method(typeof(GraphicSettings), name), postfix: after);
 			}
 			catch (System.Exception ex)
 			{

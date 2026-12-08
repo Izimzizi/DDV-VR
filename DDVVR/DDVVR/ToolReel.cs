@@ -53,7 +53,7 @@ internal static class ToolReel
 
 	private static bool align;
 
-	private static Transform hand;
+	private static Transform gripHand;
 
 	// The rod is held (with or without a hand on the reel).
 	public static bool RodHeld => haveFrame && Time.frameCount - tickFrame <= 2;
@@ -62,7 +62,7 @@ internal static class ToolReel
 	public static int HoldId;
 
 	// The controller cranking the reel (null when nobody is).
-	public static Transform Hand => Held ? hand : null;
+	public static Transform Hand => Held ? gripHand : null;
 
 	private static GameObject marker;
 
@@ -125,7 +125,7 @@ internal static class ToolReel
 			return false;
 		}
 		held = true;
-		hand = c;
+		gripHand = c;
 		HoldId++;
 		havePrev = false;
 		align = true;

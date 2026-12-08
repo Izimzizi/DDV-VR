@@ -21,7 +21,7 @@ internal class VRRig
 	/// <summary>OpenXR is running and the eye textures exist.</summary>
 	public static bool Ready;
 
-	public VRBehaviour Host;
+	public VrHost Host;
 
 	public Transform Root;
 	public Transform Holder;
@@ -43,14 +43,14 @@ internal class VRRig
 	public bool TrackingValid;
 
 	/// <summary>Raised every frame once the eyes and hands are placed (before the frame is drawn).</summary>
-	public static event System.Action OnPoseUpdated;
+	public static event System.Action PoseUpdated;
 
 	public Transform MainHand => RightHand;
 	public Transform OffHand => LeftHand;
 	public Transform MainAim => RightAim;
 	public Transform OffAim => LeftAim;
 
-	public float HeadWorldYaw => Head.eulerAngles.y;
+	public float HeadYaw => Head.eulerAngles.y;
 
 	/// <summary>Your standing eye height above the real floor (metres): [View] YourEyeHeight, 1.60 until measured.</summary>
 	public static float UserEyeHeight => Plugin.YourEyeHeight.Value > 0.5f ? Plugin.YourEyeHeight.Value : 1.6f;
@@ -81,7 +81,7 @@ internal class VRRig
 	private readonly float[] pos = new float[3];
 	private readonly float[] rot = new float[4];
 
-	public static void Create(VRBehaviour host)
+	public static void Create(VrHost host)
 	{
 		I = new VRRig { Host = host };
 		I.Build();
@@ -130,7 +130,7 @@ internal class VRRig
 		RightAim.localRotation = aimTilt;
 	}
 
-	public bool TryStartOpenXR(int attempt)
+	public bool OpenXrStart(int attempt)
 	{
 		Plugin.L.LogInfo("Starting OpenXR (try " + attempt + ")");
 		if (!XR.Start() || !Eyes.CreateTextures())
@@ -226,13 +226,13 @@ internal class VRRig
 	/// <summary>Once a frame: snap / smooth turning with the main stick in first person.</summary>
 	public void Turn()
 	{
-		bool allowed = Ready && Game.FirstPerson && Game.Driving && !Game.MenuContext && !Plugin.RightStickInGameplay.Value && !Controls.Held(Hand.Off, Btn.Grip);
+		bool allowed = Ready && Game.FirstPerson && Game.Driving && !Game.InMenu && !Plugin.RightStickInGameplay.Value && !Controls.Held(Hand.Off, Btn.Grip);
 		float x = allowed ? Controls.Stick(Hand.Main).x : 0f;
 		if (!Plugin.SnapTurn.Value)
 		{
 			if (Mathf.Abs(x) > 0.1f)
 			{
-				RootYaw += x * Plugin.SmoothTurnSpeed.Value * Time.unscaledDeltaTime;
+				RootYaw += Plugin.SmoothTurnSpeed.Value * x * Time.unscaledDeltaTime;
 				TurnVignette.Turning();
 			}
 			return;
@@ -271,7 +271,7 @@ internal class VRRig
 			}
 			t = PerfDiag.Now;
 			Eyes.Check();
-			FlatCamera.Silence(Game.MainCam);
+			FlatCamera.Silence(Game.GameCam);
 			Eyes.SetCullingMask(UiPass.EyeMask(this, FlatCamera.SceneMask()));
 			MenuTheater.ApplyEyes(this);
 			PerfDiag.Named("pose: eye cameras", t);
@@ -301,7 +301,7 @@ internal class VRRig
 
 	private static void RaisePoseUpdated()
 	{
-		System.Action handlers = OnPoseUpdated;
+		System.Action handlers = PoseUpdated;
 		if (handlers == null)
 		{
 			return;

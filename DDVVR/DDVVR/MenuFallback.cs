@@ -18,8 +18,8 @@ internal static class MenuFallback
 	private const uint BitDown = 4u;
 
 	private static GameObject startMenu;
-	private static float nextFind;
-	private static float nextDiag;
+	private static float findAt;
+	private static float diagAt;
 	private static int diagCount;
 	private static uint prevButtons;
 	private static float lastClick = -10f;
@@ -48,9 +48,9 @@ internal static class MenuFallback
 	private static void TickInner()
 	{
 		float now = Time.unscaledTime;
-		if (now > nextFind)
+		if (now > findAt)
 		{
-			nextFind = now + 1f;
+			findAt = now + 1f;
 			FocusFix();
 			startMenu = GameObject.Find("NewStartMenu(Clone)");
 			if (startMenu != null && !startMenu.activeInHierarchy)
@@ -97,9 +97,9 @@ internal static class MenuFallback
 		{
 		}
 		EventSystem es = EventSystem.current;
-		if (now > nextDiag && diagCount < 40)
+		if (now > diagAt && diagCount < 40)
 		{
-			nextDiag = now + 3f;
+			diagAt = now + 3f;
 			diagCount++;
 			Diag(es);
 		}
@@ -260,7 +260,7 @@ internal static class MenuFallback
 			{
 				sb.Append(" nothing that looks like a button");
 			}
-			Plugin.L.LogInfo(sb.ToString());
+			Plugin.L.LogInfo(sb);
 		}
 		catch (Exception ex)
 		{
@@ -345,6 +345,6 @@ internal static class MenuFallback
 		sb.Append(", since last report: VR presses ").Append(vrPresses).Append(", presses the game saw on the Xbox pad ").Append(padPresses);
 		vrPresses = 0;
 		padPresses = 0;
-		Plugin.L.LogInfo(sb.ToString());
+		Plugin.L.LogInfo(sb);
 	}
 }

@@ -61,8 +61,8 @@ internal static partial class HeldItem
 	{
 		get
 		{
-			Transform other = (hand != null && lHand != null && hand.Pointer == lHand.Pointer) ? rHand : lHand;
-			if (other == null || other.WasCollected || (hand != null && other.Pointer == hand.Pointer))
+			Transform other = (itemHand != null && leftBone != null && itemHand.Pointer == leftBone.Pointer) ? rightBone : leftBone;
+			if (other == null || other.WasCollected || (itemHand != null && other.Pointer == itemHand.Pointer))
 			{
 				return null;
 			}
@@ -72,14 +72,14 @@ internal static partial class HeldItem
 
 	internal static bool IsLeftBone(Transform bone)
 	{
-		return bone != null && lHand != null && !lHand.WasCollected && bone.Pointer == lHand.Pointer;
+		return bone != null && leftBone != null && !leftBone.WasCollected && bone.Pointer == leftBone.Pointer;
 	}
 
 	/// <summary>Which controller a hand bone follows (left = true).</summary>
 	internal static bool OnLeftController(Transform bone)
 	{
 		bool toolsLeft = Plugin.ToolsHand.Value == "Left";
-		bool itemLeft = IsLeftBone(hand);
+		bool itemLeft = IsLeftBone(itemHand);
 		bool swap = itemLeft != toolsLeft;
 		bool boneLeft = IsLeftBone(bone);
 		return swap ? !boneLeft : boneLeft;
@@ -105,9 +105,9 @@ internal static partial class HeldItem
 	internal static Transform BoneOn(bool leftController)
 	{
 		Transform other = OtherHandBone;
-		if (hand != null && !hand.WasCollected && OnLeftController(hand) == leftController)
+		if (itemHand != null && !itemHand.WasCollected && OnLeftController(itemHand) == leftController)
 		{
-			return hand;
+			return itemHand;
 		}
 		if (other != null && OnLeftController(other) == leftController)
 		{
@@ -320,14 +320,14 @@ internal static partial class HeldItem
 
 	private static void MirrorHeld()
 	{
-		Vector3 p = hand.position;
-		Vector3 n = HandleAxis(hand).normalized;
+		Vector3 p = itemHand.position;
+		Vector3 n = HandleAxis(itemHand).normalized;
 		mirrorList.Clear();
 		mirrorList.AddRange(looseT);
 		// items on the hand bone itself (not the fingers)
-		for (int c = 0; c < hand.childCount; c++)
+		for (int c = 0; c < itemHand.childCount; c++)
 		{
-			Transform ch = hand.GetChild(c);
+			Transform ch = itemHand.GetChild(c);
 			if (IsCarried(ch) && ch.GetComponentInChildren<Renderer>() != null)
 			{
 				mirrorList.Add(ch);

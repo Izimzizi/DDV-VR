@@ -92,7 +92,7 @@ internal static partial class SettingsMenu
 		Slider("Snap turn angle", Plugin.SnapTurnAngle, 15f, 15f, 90f, "0");
 		Slider("Smooth turn speed", Plugin.SmoothTurnSpeed, 15f, 30f, 360f, "0");
 		Options("Turn vignette", Plugin.TurnVignette, "First person: the edges of the view darken while you turn with the stick.");
-		Options("Walk direction", Plugin.MovementDirection,
+		Options("Walk direction", Plugin.MoveDirection,
 			"Head = where you look, OffHand = where the left controller points, Aim = where the right controller points.");
 		Heading("Buttons");
 		Toggle("Gestures", Plugin.GesturesOn,
@@ -209,19 +209,19 @@ internal static partial class SettingsMenu
 	{
 		Heading("Game effects");
 		HashSet<string> listed = new HashSet<string>();
-		foreach (ScriptableRendererFeature feature in RenderFix.Features)
+		foreach (var feature in RenderFix.Features)
 		{
 			if (feature == null || feature.WasCollected || !listed.Add(feature.name))
 			{
 				continue;
 			}
 			ScriptableRendererFeature pass = feature;
-			Action flip = () => Apply(() => RenderFix.Toggle(pass));
+			Action flip = () => Apply(() => RenderFix.Flip(pass));
 			Add(new Row
 			{
 				Label = "  " + pass.name,
 				Help = "One of the game's own render effects (weather / haze, film look, painterly look, SSAO...). Off = skipped in the headset. Saved.",
-				Shows = () => RenderFix.IsOff(pass) ? "off" : "ON",
+				Shows = () => RenderFix.IsSwitchedOff(pass) ? "off" : "ON",
 				Step = _ => flip(),
 				Press = flip,
 			});
@@ -342,7 +342,7 @@ internal static partial class SettingsMenu
 		try
 		{
 			change();
-			Plugin.NoteOwnSave();
+			Plugin.MarkOwnSave();
 			string picked = Current?.Label;
 			BuildPages();
 			int again = pages[page].Rows.FindIndex(r => r.Heading == null && r.Label == picked);

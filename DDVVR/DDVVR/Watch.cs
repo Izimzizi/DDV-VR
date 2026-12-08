@@ -36,9 +36,9 @@ internal static class Watch
 	private static RectTransform questHolder;
 	private static RectTransform popupHolder;
 	private static TextMeshProUGUI clock;
-	private static HudMenu hud;
+	private static HudMenu hudRoot;
 	private static readonly Dictionary<string, Piece> pieces = new Dictionary<string, Piece>();
-	private static float nextLook;
+	private static float lookAt;
 	private static bool hooked;
 	private static float shown;
 	private static float rise = 1f;
@@ -93,9 +93,9 @@ internal static class Watch
 			clock.text = DateTime.Now.ToString("HH:mm");
 		}
 
-		if (Time.unscaledTime >= nextLook)
+		if (Time.unscaledTime >= lookAt)
 		{
-			nextLook = Time.unscaledTime + 1f;
+			lookAt = Time.unscaledTime + 1f;
 			try
 			{
 				TakePieces();
@@ -127,11 +127,11 @@ internal static class Watch
 		alpha = 0f;
 		try
 		{
-			if (hud == null || hud.WasCollected || !hud.isActiveAndEnabled || Game.Paused || Game.PlayerT == null)
+			if (hudRoot == null || hudRoot.WasCollected || !hudRoot.isActiveAndEnabled || Game.Paused || Game.PlayerRoot == null)
 			{
 				return false;
 			}
-			CanvasGroup g = hud._contentCanvasGroup;
+			CanvasGroup g = hudRoot._contentCanvasGroup;
 			alpha = g != null ? g.alpha : 1f;
 			return alpha > 0.05f;
 		}
@@ -223,24 +223,24 @@ internal static class Watch
 		if (!hooked)
 		{
 			hooked = true;
-			VRRig.OnPoseUpdated += Place;
+			VRRig.PoseUpdated += Place;
 		}
 	}
 
 	private static void TakePieces()
 	{
-		if (hud == null || hud.WasCollected)
+		if (hudRoot == null || hudRoot.WasCollected)
 		{
-			hud = null;
+			hudRoot = null;
 			foreach (HudMenu h in UnityEngine.Object.FindObjectsByType<HudMenu>(FindObjectsSortMode.None))
 			{
 				if (h != null)
 				{
-					hud = h;
+					hudRoot = h;
 					break;
 				}
 			}
-			if (hud == null)
+			if (hudRoot == null)
 			{
 				return;
 			}
@@ -248,19 +248,19 @@ internal static class Watch
 		}
 		if (clock.font == null || !fontSet)
 		{
-			TMP_Text any = hud.GetComponentInChildren<TMP_Text>(true);
+			TMP_Text any = hudRoot.GetComponentInChildren<TMP_Text>(true);
 			if (any != null && any.font != null)
 			{
 				clock.font = any.font;
 				fontSet = true;
 			}
 		}
-		Take("energy", hud._manaBar, faceStack);
-		Take("currency", hud._currencyItems, faceStack);
-		Take("quest", hud._questTracker, questHolder);
-		Take("item", hud._hudItemNotif, popupHolder);
-		Take("notes", hud._hudNotifications, popupHolder);
-		Take("coins", hud._currencyNotification, popupHolder);
+		Take("energy", hudRoot._manaBar, faceStack);
+		Take("currency", hudRoot._currencyItems, faceStack);
+		Take("quest", hudRoot._questTracker, questHolder);
+		Take("item", hudRoot._hudItemNotif, popupHolder);
+		Take("notes", hudRoot._hudNotifications, popupHolder);
+		Take("coins", hudRoot._currencyNotification, popupHolder);
 	}
 
 	private static void Take(string key, Component c, RectTransform into)

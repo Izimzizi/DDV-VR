@@ -15,7 +15,7 @@ internal static class FirstPersonBody
 {
 	// each hidden renderer and how it cast shadows before
 	private static readonly Dictionary<IntPtr, (Renderer r, ShadowCastingMode was)> hidden = new Dictionary<IntPtr, (Renderer, ShadowCastingMode)>();
-	private static float nextLook;
+	private static float lookAt;
 	private static IntPtr lookedAt;
 
 	/// <summary>Once a frame: hide the body while on is true, show it again when it turns false.</summary>
@@ -26,7 +26,7 @@ internal static class FirstPersonBody
 			ShowAll();
 			return;
 		}
-		Transform body = Game.PlayerT;
+		Transform body = Game.PlayerRoot;
 		if (body == null)
 		{
 			ShowAll();
@@ -37,13 +37,13 @@ internal static class FirstPersonBody
 			// another character (a new scene): forget the old one
 			ShowAll();
 			lookedAt = body.Pointer;
-			nextLook = 0f;
+			lookAt = 0f;
 		}
-		if (Time.unscaledTime < nextLook)
+		if (Time.unscaledTime < lookAt)
 		{
 			return;
 		}
-		nextLook = Time.unscaledTime + 1f;
+		lookAt = Time.unscaledTime + 1f;
 		try
 		{
 			foreach (Renderer r in body.GetComponentsInChildren<Renderer>(true))

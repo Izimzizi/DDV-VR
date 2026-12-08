@@ -34,7 +34,7 @@ internal static class LoopStats
 	// keeps the converted delegates alive
 	private static readonly List<PlayerLoopSystem.UpdateFunction> keep = new List<PlayerLoopSystem.UpdateFunction>();
 
-	public static void Install()
+	public static void ApplyPatches()
 	{
 		if (installed)
 		{

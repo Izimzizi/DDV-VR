@@ -16,7 +16,7 @@ public partial class Plugin
 	// [General]
 	internal static ConfigEntry<bool> MirrorToDesktop, SnapTurn, SkipIntros, VerboseLogging, Haptics;
 	internal static ConfigEntry<float> SnapTurnAngle, SmoothTurnSpeed;
-	internal static ConfigEntry<string> MovementDirection;
+	internal static ConfigEntry<string> MoveDirection;
 
 	// [Camera]: what the eyes draw and how
 	internal static ConfigEntry<string> SmartCull, DisabledRenderFeatures, AntiAliasing, UiAntiAliasing, DlssPreset, DlssSigns;
@@ -43,7 +43,7 @@ public partial class Plugin
 
 	// [Hands]: hands, tools and what the character holds
 	internal static ConfigEntry<bool> FingerTouch, GrabTools, PhysicalSwing, AimWithTool, PhysicalPour, PhysicalCast, TwoHandedReel;
-	internal static ConfigEntry<bool> RodInHand, RewardsInHand, RewardFollowHand, ItemAnimDetach;
+	internal static ConfigEntry<bool> RodInHand, RewardsInHand, RewardFollowsHand, ItemAnimDetach;
 	internal static ConfigEntry<float> LooseToolReach, SwingSpeed, CastSpeed, YankSpeed, ReelCrankDegrees, RewardHeight, RewardScale;
 	internal static ConfigEntry<string> ToolsHand, ToolHeadEnds, HandOffsets, RewardRotation, HeldItemOffsets;
 	internal static ConfigEntry<string> WeaponPositionOffset /* HeldItemPosition */, WeaponRotationOffset /* HeldItemRotation */;
@@ -131,7 +131,7 @@ public partial class Plugin
 			"First person: the right stick turns in steps (off = it turns smoothly). Applies with AimWithHand on and RightStickInGameplay off.");
 		SnapTurnAngle = general.Number("SnapTurnAngle", 30f, "Snap turn: degrees per step.");
 		SmoothTurnSpeed = general.Number("SmoothTurnSpeed", 120f, "Smooth turn: degrees per second.");
-		MovementDirection = general.Choice("MovementDirection", "Head",
+		MoveDirection = general.Choice("MovementDirection", "Head",
 			"First person: what 'forward' on the move stick follows. Head = where you look, OffHand = where the left controller points, Aim = where the right controller points.",
 			"Head", "OffHand", "Aim");
 		SkipIntros = general.Flag("SkipIntros", false, "Go straight past the startup logos, notices and the intro video to the main menu.");
@@ -282,7 +282,7 @@ public partial class Plugin
 		RewardsInHand = hands.Flag("RewardsInHand", true,
 			"First person: things the character holds up to show (a caught fish, rewards, recipe books, food) float over your free controller, the one without a tool such as the rod.");
 		RewardHeight = hands.Number("RewardHeight", 0.15f, "Height of those above the controller (metres).");
-		RewardFollowHand = hands.Flag("RewardFollowHand", true, "The fish or reward turns with your controller, so you can twist your hand to see it from all sides.");
+		RewardFollowsHand = hands.Flag("RewardFollowHand", true, "The fish or reward turns with your controller, so you can twist your hand to see it from all sides.");
 		RewardRotation = hands.Text("RewardRotation", "0,0,0", "An extra turn for the fish or reward in your hand (degrees x,y,z).");
 		RewardScale = hands.Number("RewardScale", 0.5f, "Size of a fish or reward shown over the controller (1 = the game's own size).");
 		ItemAnimDetach = hands.Flag("ItemAnimDetach", true,
@@ -412,7 +412,7 @@ public partial class Plugin
 	}
 
 	// ---- Live reload: an edit to ddv.vr.cfg takes effect without a restart ----
-	// A file watcher flags the change (on its own thread); the main thread reloads in CheckConfigReload. The
+	// A file watcher flags the change (on its own thread); the main thread reloads in ConfigTick. The
 	// file's write time tells our own saves (from the settings menu) apart from edits made outside the game.
 
 	private static FileSystemWatcher cfgWatcher;
@@ -423,7 +423,7 @@ public partial class Plugin
 
 	private void WatchConfigFile()
 	{
-		NoteOwnSave();
+		MarkOwnSave();
 		try
 		{
 			string path = Config.ConfigFilePath;
@@ -449,21 +449,21 @@ public partial class Plugin
 	}
 
 	/// <summary>Main thread, every frame: reloads the config if the file was changed outside the game.</summary>
-	internal static void CheckConfigReload()
+	internal static void ConfigTick()
 	{
 		if (Interlocked.Exchange(ref cfgTouched, 0) == 1)
 		{
-			ReloadIfChanged();
+			ReloadIfEdited();
 		}
 	}
 
 	/// <summary>Called after the mod saved the config itself, so that save is not reloaded.</summary>
-	internal static void NoteOwnSave()
+	internal static void MarkOwnSave()
 	{
 		cfgSavedAt = ConfigWriteTime();
 	}
 
-	internal static void ReloadIfChanged()
+	internal static void ReloadIfEdited()
 	{
 		if (Instance == null)
 		{
@@ -480,11 +480,11 @@ public partial class Plugin
 		try
 		{
 			cfg.Reload();
-			L.LogInfo("Config reloaded (live).");
+			L.LogInfo("Config file changed: settings reloaded.");
 		}
 		catch (Exception ex)
 		{
-			L.LogWarning("Config reload failed: " + ex.Message);
+			L.LogWarning("Reloading the config failed: " + ex.Message);
 		}
 		finally
 		{

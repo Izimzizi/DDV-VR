@@ -51,7 +51,7 @@ internal static class VrScreen
 	private static readonly HashSet<IntPtr> plain = new HashSet<IntPtr>();
 	private static readonly List<ScriptableRendererFeature> paused = new List<ScriptableRendererFeature>();
 
-	private static float nextScan;
+	private static float scanAt;
 
 	/// <summary>A canvas of the mod: the screen leaves it where it is.</summary>
 	public static void Own(Canvas c)
@@ -82,7 +82,7 @@ internal static class VrScreen
 	}
 
 	/// <summary>One of the game's menu cameras (drawing into the screen texture right now).</summary>
-	public static bool IsMenuCam(Camera c) => c != null && menuCams.ContainsKey(c.Pointer);
+	public static bool IsMenuCamera(Camera c) => c != null && menuCams.ContainsKey(c.Pointer);
 
 	/// <summary>A game menu camera is drawing (a 3D preview under the menu).</summary>
 	public static bool MenuCamOn { get; private set; }
@@ -127,7 +127,7 @@ internal static class VrScreen
 		go.transform.position = CamSpot;
 		Cam = go.AddComponent<Camera>();
 		Cam.clearFlags = CameraClearFlags.SolidColor;
-		Cam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+		Cam.backgroundColor = Color.clear;
 		Cam.cullingMask = 1 << 5;
 		Cam.nearClipPlane = 0.01f;
 		Cam.farClipPlane = 10f;
@@ -156,7 +156,7 @@ internal static class VrScreen
 		Plain(Cam);
 		// canvases that pointed at the lost camera point at nothing now: move them all again
 		moved.Clear();
-		nextScan = 0f;
+		scanAt = 0f;
 	}
 
 	// ---- the game's render effects off for plain cameras ----
@@ -264,10 +264,10 @@ internal static class VrScreen
 		{
 			Cam.clearFlags = clear;
 		}
-		if (Time.unscaledTime >= nextScan)
+		if (Time.unscaledTime >= scanAt)
 		{
-			nextScan = Time.unscaledTime + 0.25f;
-			ScanCanvases();
+			scanAt = Time.unscaledTime + 0.25f;
+			FindCanvases();
 		}
 	}
 
@@ -330,7 +330,7 @@ internal static class VrScreen
 		MenuCamOn = on;
 	}
 
-	private static void ScanCanvases()
+	private static void FindCanvases()
 	{
 		int mask = 1 << 5;
 		foreach (Canvas c in UnityEngine.Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
@@ -365,7 +365,7 @@ internal static class VrScreen
 					}
 					Point(c, "HUD canvas from the game camera");
 				}
-				else if (c.renderMode == RenderMode.ScreenSpaceCamera && wc != null && wc.Pointer != Cam.Pointer && Game.IsMenuCam(wc))
+				else if (c.renderMode == RenderMode.ScreenSpaceCamera && wc != null && wc.Pointer != Cam.Pointer && Game.IsMenuCamera(wc))
 				{
 					// a menu with its own camera: that camera draws it (and its 3D preview) into the texture
 					if (!menuCams.ContainsKey(wc.Pointer))
@@ -410,8 +410,8 @@ internal static class VrScreen
 			return false;
 		}
 		Transform t = c.transform;
-		Camera main = Game.MainCam;
-		return (main != null && t.IsChildOf(main.transform)) || (Game.PlayerT != null && t.IsChildOf(Game.PlayerT)) || (Game.Ply != null && t.IsChildOf(Game.Ply.transform));
+		Camera main = Game.GameCam;
+		return (main != null && t.IsChildOf(main.transform)) || (Game.PlayerRoot != null && t.IsChildOf(Game.PlayerRoot)) || (Game.LocalPlayer != null && t.IsChildOf(Game.LocalPlayer.transform));
 	}
 
 	/// <summary>The texture part (0..1) a RectTransform of a canvas on our camera covers; empty when it is off.</summary>

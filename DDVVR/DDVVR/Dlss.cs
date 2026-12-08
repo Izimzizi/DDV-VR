@@ -143,7 +143,7 @@ internal static class Dlss
 	private static readonly Dictionary<IntPtr, (IntPtr ptr, int w, int h)> nativePtrs = new Dictionary<IntPtr, (IntPtr, int, int)>();
 
 	private static int depthId, motionId;
-	private static Il2CppSystem.Action<ScriptableRenderContext, Camera> endCam;
+	private static Il2CppSystem.Action<ScriptableRenderContext, Camera> camEndHook;
 	private static string lastProblem;
 
 	// The depth and motion vector textures of the eye being drawn, caught as URP's TAA pass puts them on its
@@ -157,21 +157,21 @@ internal static class Dlss
 	// the eye URP is drawing now (between begin- and endCameraRendering), -1 = none
 	private static int drawingEye = -1;
 
-	private static Il2CppSystem.Action<ScriptableRenderContext, Camera> beginCam;
+	private static Il2CppSystem.Action<ScriptableRenderContext, Camera> camStartHook;
 
-	public static void Install(Harmony h)
+	public static void ApplyPatches(Harmony harmony)
 	{
 		try
 		{
 			depthId = Shader.PropertyToID("_CameraDepthTexture");
 			motionId = Shader.PropertyToID("_TaaMotionVectorTex");
-			h.Patch(AccessTools.Method(typeof(Material), "SetTextureImpl", new Type[] { typeof(int), typeof(Texture) }), prefix: new HarmonyMethod(typeof(Dlss), nameof(SetTexturePre)));
-			beginCam = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<ScriptableRenderContext, Camera>>((Action<ScriptableRenderContext, Camera>)((ScriptableRenderContext ctx, Camera cam) => drawingEye = Wanted ? EyeOf(cam) : -1));
+			harmony.Patch(AccessTools.Method(typeof(Material), "SetTextureImpl", new Type[] { typeof(int), typeof(Texture) }), prefix: new HarmonyMethod(typeof(Dlss), nameof(SetTexturePre)));
+			camStartHook = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<ScriptableRenderContext, Camera>>((Action<ScriptableRenderContext, Camera>)((ScriptableRenderContext ctx, Camera cam) => drawingEye = Wanted ? EyeOf(cam) : -1));
 			Il2CppSystem.Action<ScriptableRenderContext, Camera> b = RenderPipelineManager.beginCameraRendering;
-			RenderPipelineManager.beginCameraRendering = (b == null) ? beginCam : Il2CppSystem.Delegate.Combine(b, beginCam).Cast<Il2CppSystem.Action<ScriptableRenderContext, Camera>>();
-			endCam = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<ScriptableRenderContext, Camera>>((Action<ScriptableRenderContext, Camera>)((ScriptableRenderContext ctx, Camera cam) => OnEndCamera(cam)));
+			RenderPipelineManager.beginCameraRendering = (b == null) ? camStartHook : Il2CppSystem.Delegate.Combine(b, camStartHook).Cast<Il2CppSystem.Action<ScriptableRenderContext, Camera>>();
+			camEndHook = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<ScriptableRenderContext, Camera>>((Action<ScriptableRenderContext, Camera>)((ScriptableRenderContext ctx, Camera cam) => AfterCamera(cam)));
 			Il2CppSystem.Action<ScriptableRenderContext, Camera> e = RenderPipelineManager.endCameraRendering;
-			RenderPipelineManager.endCameraRendering = (e == null) ? endCam : Il2CppSystem.Delegate.Combine(e, endCam).Cast<Il2CppSystem.Action<ScriptableRenderContext, Camera>>();
+			RenderPipelineManager.endCameraRendering = (e == null) ? camEndHook : Il2CppSystem.Delegate.Combine(e, camEndHook).Cast<Il2CppSystem.Action<ScriptableRenderContext, Camera>>();
 		}
 		catch (Exception ex)
 		{
@@ -358,7 +358,7 @@ internal static class Dlss
 		Graphics.ExecuteCommandBuffer(compCmd);
 	}
 
-	private static void OnEndCamera(Camera cam)
+	private static void AfterCamera(Camera cam)
 	{
 		try
 		{

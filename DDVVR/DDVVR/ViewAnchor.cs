@@ -27,7 +27,7 @@ internal static class ViewAnchor
 	private static bool eyeKnown;
 	private static bool fromEyes;
 	private static Transform gameAnchor;
-	private static Transform headBone;
+	private static Transform headT;
 
 	private static Vector3 smoothed;
 	private static bool smoothing;
@@ -53,7 +53,7 @@ internal static class ViewAnchor
 	public static void PlayerChanged(Transform player)
 	{
 		gameAnchor = null;
-		headBone = null;
+		headT = null;
 		eyeKnown = false;
 		if (player == null)
 		{
@@ -68,8 +68,8 @@ internal static class ViewAnchor
 		catch
 		{
 		}
-		headBone = HeadBone(player);
-		Plugin.L.LogInfo("Player: " + Util.Path(player) + ", first-person spot " + (gameAnchor != null ? Util.Path(gameAnchor) : "not found") + ", head " + (headBone != null ? Util.Path(headBone) : "not found"));
+		headT = HeadBone(player);
+		Plugin.L.LogInfo("Player: " + Util.Path(player) + ", first-person spot " + (gameAnchor != null ? Util.Path(gameAnchor) : "not found") + ", head " + (headT != null ? Util.Path(headT) : "not found"));
 	}
 
 	private static Transform HeadBone(Transform player)
@@ -105,7 +105,7 @@ internal static class ViewAnchor
 	// only while the character stands normally, so sitting, digging or emotes don't change the world's scale.
 	private static void ReadCharacterEye()
 	{
-		Transform player = Game.PlayerT;
+		Transform player = Game.PlayerRoot;
 		if (player == null)
 		{
 			return;
@@ -131,9 +131,9 @@ internal static class ViewAnchor
 		{
 			h = gameAnchor.position.y - player.position.y - 0.1f;
 		}
-		else if (headBone != null && !headBone.WasCollected)
+		else if (headT != null && !headT.WasCollected)
 		{
-			h = headBone.position.y - player.position.y + 0.08f;
+			h = headT.position.y - player.position.y + 0.08f;
 		}
 		else
 		{
@@ -169,18 +169,18 @@ internal static class ViewAnchor
 			Yaw = 0f;
 			smoothing = false;
 			break;
-		case Game.ViewKind.FirstPerson when Game.PlayerT != null:
+		case Game.ViewKind.FirstPerson when Game.PlayerRoot != null:
 			ReadCharacterEye();
 			Scale = FirstPersonScale;
 			Point = Kind.Feet;
-			Position = Smooth(Game.PlayerT.position);
+			Position = Smooth(Game.PlayerRoot.position);
 			break;
 		case Game.ViewKind.Diorama:
 			Scale = Diorama.Scale;
 			Point = Kind.Table;
 			Position = Smooth(Diorama.Pivot);
 			break;
-		case Game.ViewKind.BuildDiorama when Game.HasGameYaw:
+		case Game.ViewKind.BuildDiorama when Game.GameYawKnown:
 			// the table turns with the game's build camera, so the stick moves the cursor away from you
 			Scale = Diorama.Scale;
 			Point = Kind.Table;
@@ -189,7 +189,7 @@ internal static class ViewAnchor
 			Position = Smooth(BuildFocus() + Diorama.Pan);
 			break;
 		default:
-			if (Game.HasGameYaw)
+			if (Game.GameYawKnown)
 			{
 				// from the game's camera, life size
 				FollowYaw = true;
@@ -217,7 +217,7 @@ internal static class ViewAnchor
 		else
 		{
 			// nothing hit: the floor at the last height (or the character's)
-			float y = buildFocusKnown ? buildFocus.y : (Game.PlayerT != null ? Game.PlayerT.position.y : from.y - 10f);
+			float y = buildFocusKnown ? buildFocus.y : (Game.PlayerRoot != null ? Game.PlayerRoot.position.y : from.y - 10f);
 			float down = -dir.y;
 			hitPoint = down > 0.05f ? from + dir * ((from.y - y) / down) : new Vector3(from.x, y, from.z) + new Vector3(dir.x, 0f, dir.z).normalized * 10f;
 		}
@@ -236,16 +236,16 @@ internal static class ViewAnchor
 	}
 
 	// [Camera] AnchorSmoothing: eases out bumps of the anchor (0 = off); a jump of 2 m or more is taken at once.
-	private static Vector3 Smooth(Vector3 p)
+	private static Vector3 Smooth(Vector3 target)
 	{
 		float rate = Plugin.AnchorSmoothing.Value;
-		if (rate > 0f && smoothing && (p - smoothed).sqrMagnitude < 4f)
+		if (rate > 0f && smoothing && (target - smoothed).sqrMagnitude < 4f)
 		{
-			smoothed = Vector3.Lerp(smoothed, p, 1f - Mathf.Exp(-rate * Time.unscaledDeltaTime));
+			smoothed = Vector3.Lerp(smoothed, target, 1f - Mathf.Exp(-rate * Time.unscaledDeltaTime));
 		}
 		else
 		{
-			smoothed = p;
+			smoothed = target;
 		}
 		smoothing = true;
 		return smoothed;

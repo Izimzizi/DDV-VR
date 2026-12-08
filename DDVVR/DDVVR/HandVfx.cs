@@ -23,13 +23,13 @@ internal static class HandVfx
 
 	private static IntPtr nodesRead;
 	private static Transform cloud, footL, footR;
-	private static bool cloudLogged;
+	private static bool cloudSeen;
 	private static readonly HashSet<IntPtr> particlesSet = new HashSet<IntPtr>();
 
-	/// <summary>Pose handler (VRRig.OnPoseUpdated).</summary>
+	/// <summary>Pose handler (VRRig.PoseUpdated).</summary>
 	public static void Pose()
 	{
-		if (!VRRig.Ready || !Game.FirstPerson || Game.PlayerT == null)
+		if (!VRRig.Ready || !Game.FirstPerson || Game.PlayerRoot == null)
 		{
 			return;
 		}
@@ -37,7 +37,7 @@ internal static class HandVfx
 		try
 		{
 			CloudToRing();
-			FeetToGround();
+			PinToFeet();
 		}
 		catch
 		{
@@ -69,10 +69,10 @@ internal static class HandVfx
 		catch
 		{
 		}
-		if (cloud != null && !cloudLogged)
+		if (cloud != null && !cloudSeen)
 		{
-			cloudLogged = true;
-			Plugin.L.LogInfo("Tool cloud: " + Util.Path(cloud));
+			cloudSeen = true;
+			Plugin.L.LogInfo("Tool effect cloud: " + Util.Path(cloud));
 		}
 	}
 
@@ -109,9 +109,9 @@ internal static class HandVfx
 		}
 	}
 
-	private static void FeetToGround()
+	private static void PinToFeet()
 	{
-		float y = Game.PlayerT.position.y + FootLift;
+		float y = Game.PlayerRoot.position.y + FootLift;
 		ToHeight(footL, y);
 		ToHeight(footR, y);
 	}

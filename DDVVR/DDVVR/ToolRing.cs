@@ -28,8 +28,8 @@ internal static class ToolRing
 		public float Grow;
 	}
 
-	private static HudMenu hud;
-	private static float nextFind;
+	private static HudMenu hudRoot;
+	private static float findAt;
 	private static RadialToolMenu tools;
 	private static RadialEmoteMenu emotes;
 	private static Transform ring;
@@ -72,10 +72,10 @@ internal static class ToolRing
 
 	public static void Tick()
 	{
-		if (!hooked && VRRig.I != null)
+		if (VRRig.I != null && !hooked)
 		{
 			hooked = true;
-			VRRig.OnPoseUpdated += Place;
+			VRRig.PoseUpdated += Place;
 		}
 		Find();
 		bool want = Active && Visible(tools) && !tools._isHiding;
@@ -107,22 +107,22 @@ internal static class ToolRing
 	// the HUD's wheels: looked for while there is none (at most once a second)
 	private static void Find()
 	{
-		if (hud != null && !hud.WasCollected)
+		if (hudRoot != null && !hudRoot.WasCollected)
 		{
 			return;
 		}
 		tools = null;
 		emotes = null;
-		if (Time.unscaledTime < nextFind)
+		if (Time.unscaledTime < findAt)
 		{
 			return;
 		}
-		nextFind = Time.unscaledTime + 1f;
+		findAt = Time.unscaledTime + 1f;
 		foreach (HudMenu h in UnityEngine.Object.FindObjectsByType<HudMenu>(FindObjectsSortMode.None))
 		{
 			if (h != null)
 			{
-				hud = h;
+				hudRoot = h;
 				tools = h._radialToolMenu;
 				emotes = h._radialEmoteMenu;
 				return;
@@ -150,7 +150,7 @@ internal static class ToolRing
 		ring.rotation = Quaternion.LookRotation(look.sqrMagnitude > 1e-6f ? look : rig.Head.forward, Vector3.up);
 		ring.localScale = Vector3.one;
 
-		Toolbox box = Game.Ply?.Toolbox;
+		Toolbox box = Game.LocalPlayer?.Toolbox;
 		var slots = tools._slots;
 		float radius = Plugin.ToolRingRadius.Value;
 		float size = Plugin.ToolRingModelSize.Value;

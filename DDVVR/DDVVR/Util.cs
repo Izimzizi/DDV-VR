@@ -44,14 +44,14 @@ internal static class Util
 	}
 
 	/// <summary>The object's place in the scene, "Root/Child/Grandchild" (for the log).</summary>
-	public static string Path(Transform t)
+	public static string Path(Transform node)
 	{
-		if (t == null)
+		if (node == null)
 		{
 			return "<null>";
 		}
-		string path = t.name;
-		for (Transform p = t.parent; p != null; p = p.parent)
+		string path = node.name;
+		for (Transform p = node.parent; p != null; p = p.parent)
 		{
 			path = p.name + "/" + path;
 		}

@@ -66,7 +66,7 @@ internal static partial class HeldItem
 	/// <summary>A drawn-or-not child of the held tool whose name contains part (e.g. the watering can's spout emitter).</summary>
 	internal static Transform FindHeld(string part)
 	{
-		if (hand == null)
+		if (itemHand == null)
 		{
 			return null;
 		}
@@ -94,9 +94,9 @@ internal static partial class HeldItem
 	{
 		list.Clear();
 		list.AddRange(looseG);
-		for (int c = 0; c < hand.childCount; c++)
+		for (int c = 0; c < itemHand.childCount; c++)
 		{
-			Transform ch = hand.GetChild(c);
+			Transform ch = itemHand.GetChild(c);
 			if (IsCarried(ch) && Shows(ch))
 			{
 				list.Add(ch);
@@ -142,10 +142,10 @@ internal static partial class HeldItem
 		{
 			Remember(grabObjs[k]);
 		}
-		if (grabState == GrabState.None || CurrentItem != grabKey)
+		if (grabState == GrabState.None || HeldName != grabKey)
 		{
 			// a new tool: float it in front of you, about 35 cm ahead and 30 cm below your eyes
-			grabKey = CurrentItem;
+			grabKey = HeldName;
 			grabState = GrabState.Float;
 			grabRel.Clear();
 			GrabVersion++;
@@ -160,14 +160,14 @@ internal static partial class HeldItem
 			Vector3 at = head.position + fwd * FloatAhead + Vector3.down * FloatBelow;
 			floatP = rig.Root.InverseTransformPoint(at);
 			floatR = Quaternion.Inverse(rig.Root.rotation) * Quaternion.LookRotation(fwd);
-			Plugin.L.LogInfo("Grab: " + CurrentItem + " floats in front of you - grip near it to take it");
+			Plugin.L.LogInfo("Grab: " + HeldName + " floats in front of you - grip near it to take it");
 		}
 		Vector3 hp;
 		Quaternion hr;
 		if (grabState == GrabState.Float)
 		{
 			// where an (unmirrored) hand holding it upright at that spot would be
-			if (!HandTargetAt(hand, rig.Root.TransformPoint(floatP), rig.Root.rotation * floatR, drawnMirrored: false, out hp, out hr))
+			if (!HandTargetAt(itemHand, rig.Root.TransformPoint(floatP), rig.Root.rotation * floatR, drawnMirrored: false, out hp, out hr))
 			{
 				return;
 			}
@@ -180,12 +180,12 @@ internal static partial class HeldItem
 			hp = c.position + c.rotation * grabP;
 			hr = c.rotation * grabR;
 		}
-		Quaternion inv = Quaternion.Inverse(hand.rotation);
+		Quaternion inv = Quaternion.Inverse(itemHand.rotation);
 		foreach (Transform t in grabObjs)
 		{
 			if (grabState == GrabState.Float || !grabRel.ContainsKey(t.Pointer))
 			{
-				Vector3 p = inv * (t.position - hand.position);
+				Vector3 p = inv * (t.position - itemHand.position);
 				Quaternion r = inv * t.rotation;
 				if (grabState == GrabState.Float)
 				{
@@ -274,15 +274,15 @@ internal static partial class HeldItem
 
 	private static void CaptureAnimatedHand()
 	{
-		Transform pl = Game.PlayerT;
-		if (pl == null || hand == null)
+		Transform pl = Game.PlayerRoot;
+		if (pl == null || itemHand == null)
 		{
 			haveRest = false;
 			return;
 		}
 		Quaternion inv = Quaternion.Inverse(pl.rotation);
-		animP = inv * (hand.position - pl.position);
-		animR = inv * hand.rotation;
+		animP = inv * (itemHand.position - pl.position);
+		animR = inv * itemHand.rotation;
 		if (!Using())
 		{
 			restP = animP;
@@ -295,7 +295,7 @@ internal static partial class HeldItem
 	// swings / digs / pours in front of you as if worked by magic.
 	private static void AddHandAnimation(ref Vector3 hp, ref Quaternion hr)
 	{
-		Transform pl = Game.PlayerT;
+		Transform pl = Game.PlayerRoot;
 		float target = (haveRest && usingNow && pl != null) ? 1f : 0f;
 		animBlend = Mathf.MoveTowards(animBlend, target, Time.unscaledDeltaTime * AnimBlendPerSecond);
 		if (animBlend <= 0f || pl == null || !haveRest)
@@ -315,7 +315,7 @@ internal static partial class HeldItem
 		get
 		{
 			VRRig rig = VRRig.I;
-			if (rig == null || hand == null)
+			if (rig == null || itemHand == null)
 			{
 				return null;
 			}
@@ -327,7 +327,7 @@ internal static partial class HeldItem
 				}
 				return heldLeft ? rig.LeftHand : rig.RightHand;
 			}
-			return FullBody.HandsOn ? ControllerFor(hand) : rig.MainHand;
+			return FullBody.HandsOn ? ControllerFor(itemHand) : rig.MainHand;
 		}
 	}
 
@@ -341,7 +341,7 @@ internal static partial class HeldItem
 	{
 		obj = null;
 		endA = endB = default(Vector3);
-		if (hand == null)
+		if (itemHand == null)
 		{
 			return false;
 		}
@@ -417,7 +417,7 @@ internal static partial class HeldItem
 	internal static void LearnHead(bool isB)
 	{
 		LoadHeads();
-		string key = CurrentItem;
+		string key = HeldName;
 		if (key.Length == 0 || (headIsB.TryGetValue(key, out bool was) && was == isB))
 		{
 			return;
@@ -447,14 +447,14 @@ internal static partial class HeldItem
 		}
 		LoadHeads();
 		bool isB;
-		if (headIsB.TryGetValue(CurrentItem, out bool l))
+		if (headIsB.TryGetValue(HeldName, out bool l))
 		{
 			isB = l;
 			learned = true;
 		}
 		else
 		{
-			Vector3 handIn = obj.InverseTransformPoint(hand.position);
+			Vector3 handIn = obj.InverseTransformPoint(itemHand.position);
 			isB = (b - handIn).sqrMagnitude > (a - handIn).sqrMagnitude;
 		}
 		Vector3 mid = (a + b) * 0.5f;
@@ -495,7 +495,7 @@ internal static partial class HeldItem
 			Plugin.ToolsHand.Value = side;
 		}
 		Controls.Haptic(main ? global::DDVVR.Hand.Main : global::DDVVR.Hand.Off, 0.6f, 0.08f);
-		Plugin.L.LogInfo("Grab: " + CurrentItem + " in your " + side.ToLowerInvariant() + " hand");
+		Plugin.L.LogInfo("Grab: " + HeldName + " in your " + side.ToLowerInvariant() + " hand");
 	}
 
 	// Close enough to grab: near a drawn part of the tool (the whole tool, not just its grip - the rod's mesh

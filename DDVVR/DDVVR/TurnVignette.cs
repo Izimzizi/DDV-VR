@@ -29,7 +29,7 @@ internal static class TurnVignette
 		tex = new Texture2D(64, 64, TextureFormat.RGBA32, false);
 		tex.wrapMode = TextureWrapMode.Clamp;
 		GameObject go = GameObject.CreatePrimitive(PrimitiveType.Quad);
-		Object.Destroy(go.GetComponent<Collider>());
+		UnityEngine.Object.Destroy(go.GetComponent<Collider>());
 		go.name = "VR_TurnVignette";
 		go.layer = 0;
 		quad = go.transform;

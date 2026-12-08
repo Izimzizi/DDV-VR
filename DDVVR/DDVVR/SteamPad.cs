@@ -41,8 +41,8 @@ public static class SteamPad
 
 	private static int api;
 	private static readonly bool[] connected = new bool[4];
-	private static float nextScan;
-	private static int lastFrame = -1;
+	private static float scanAt;
+	private static int seenFrame = -1;
 	private static int raw, prevRaw;
 	private static int take = -1;
 	private static string takeCfg;
@@ -115,18 +115,18 @@ public static class SteamPad
 
 	private static void Poll()
 	{
-		if (Time.frameCount == lastFrame)
+		if (Time.frameCount == seenFrame)
 		{
 			return;
 		}
-		lastFrame = Time.frameCount;
+		seenFrame = Time.frameCount;
 		prevRaw = raw;
 		raw = 0;
 		Connected = false;
-		bool rescan = Time.unscaledTime >= nextScan;
+		bool rescan = Time.unscaledTime >= scanAt;
 		if (rescan)
 		{
-			nextScan = Time.unscaledTime + 2f;
+			scanAt = Time.unscaledTime + 2f;
 		}
 		try
 		{

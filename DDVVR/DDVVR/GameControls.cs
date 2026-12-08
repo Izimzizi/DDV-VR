@@ -33,7 +33,7 @@ internal static class GameControls
 	private static bool built;
 	private static bool builtForFrame;
 	private static bool failed;
-	private static float nextTry;
+	private static float tryAt;
 	private static Il2CppSystem.Action feedDelegate;
 	private static int madeOnReInput = -1;
 	private static int droppedReInput = -1;
@@ -63,18 +63,18 @@ internal static class GameControls
 	/// <summary>Something on our controller went down this frame.</summary>
 	public static bool AnyButtonDown { get { Compute(); return anyDown; } }
 
-	public static void Install(Harmony h)
+	public static void ApplyPatches(Harmony harmony)
 	{
 		Type t = typeof(InputDetectionHelper);
-		Post(h, t, "GetController", nameof(ControllerPost));
-		Post(h, t, "GetLastControllerType", nameof(LastTypePost));
-		Post(h, t, "IsGamepadController", nameof(TruePost));
-		Post(h, t, "IsKeyboard", nameof(FalsePost));
+		Post(harmony, t, "GetController", nameof(ControllerPost));
+		Post(harmony, t, "GetLastControllerType", nameof(LastControllerTypePost));
+		Post(harmony, t, "IsGamepadController", nameof(TruePost));
+		Post(harmony, t, "IsKeyboard", nameof(FalsePost));
 		try
 		{
 			// the game's own Input wrapper (Imported.dll): the start menu's "press any button" asks it, and its
 			// original throws in some states while VR runs
-			h.Patch(AccessTools.PropertyGetter(typeof(global::Input), "anyKeyDown"), new HarmonyMethod(typeof(GameControls), nameof(AnyKeyDownPre)));
+			harmony.Patch(AccessTools.PropertyGetter(typeof(global::Input), "anyKeyDown"), new HarmonyMethod(typeof(GameControls), nameof(AnyKeyDownPre)));
 		}
 		catch (Exception ex)
 		{
@@ -103,7 +103,7 @@ internal static class GameControls
 		}
 	}
 
-	private static void LastTypePost(ref ControllerType __result)
+	private static void LastControllerTypePost(ref ControllerType __result)
 	{
 		if (VRRig.Ready && __result != ControllerType.Joystick)
 		{
@@ -155,11 +155,11 @@ internal static class GameControls
 		}
 		if (pad == null)
 		{
-			if (Time.unscaledTime < nextTry)
+			if (Time.unscaledTime < tryAt)
 			{
 				return;
 			}
-			nextTry = Time.unscaledTime + 2f;
+			tryAt = Time.unscaledTime + 2f;
 			if (!Create())
 			{
 				return;
@@ -421,7 +421,7 @@ internal static class GameControls
 		actionIds.Clear();
 		contextIds.Clear();
 		droppedReInput = madeOnReInput;
-		nextTry = 0f;
+		tryAt = 0f;
 		Plugin.L.LogInfo("Game input: the game resets - the VR controller is made again with the new Rewired");
 	}
 
@@ -475,7 +475,7 @@ internal static class GameControls
 		ComputeInto();
 		// A button still held from a menu (e.g. the one that picked a tool on the wheel) must not reach the
 		// gameplay controls when the menu closes, or the other way round: it counts only after it is let go.
-		bool menuNow = VRRig.Ready && Game.MenuContext;
+		bool menuNow = VRRig.Ready && Game.InMenu;
 		if (menuNow != wasMenu)
 		{
 			wasMenu = menuNow;
@@ -503,12 +503,12 @@ internal static class GameControls
 			return;
 		}
 		float now = Time.unscaledTime;
-		bool calibrating = ItemCalibration.Active || ItemCalibration.WaitRelease || FingerEditor.WaitRelease;
-		if (SettingsMenu.Open || SettingsMenu.WaitRelease || ItemCalibration.Active || BodyCalibration.Active || FingerEditor.Active)
+		bool calibrating = ItemCalibration.Active || ItemCalibration.HoldUntilRelease || FingerEditor.HoldUntilRelease;
+		if (SettingsMenu.Open || SettingsMenu.HoldUntilRelease || ItemCalibration.Active || BodyCalibration.Active || FingerEditor.Active)
 		{
 			return;
 		}
-		bool menu = Game.MenuContext;
+		bool menu = Game.InMenu;
 		bool frame = Controls.Frame;
 
 		// sticks
@@ -533,7 +533,7 @@ internal static class GameControls
 		}
 		else if (Game.Driving && Plugin.AimWithHand.Value && (Plugin.AimStickWhen.Value == "Always" || Controls.Held(Hand.Main, Btn.Trigger) || Controls.Held(Hand.Off, Btn.Trigger)))
 		{
-			right = Game.AimStick;
+			right = Game.AimStickValue;
 		}
 		axis[0] = move.x;
 		axis[1] = move.y;
@@ -634,7 +634,7 @@ internal static class GameControls
 	}
 
 	// Menus: the stick moves one item, then repeats slowly while held
-	private static float Step(float v, ref int dir, ref float next, float now)
+	private static float Step(float v, ref int dir, ref float due, float now)
 	{
 		int d = v > 0.6f ? 1 : v < -0.6f ? -1 : Mathf.Abs(v) < 0.4f ? 0 : dir;
 		if (d == 0)
@@ -645,12 +645,12 @@ internal static class GameControls
 		if (d != dir)
 		{
 			dir = d;
-			next = now + Plugin.MenuRepeatDelay.Value;
+			due = now + Plugin.MenuRepeatDelay.Value;
 			return d;
 		}
-		if (now >= next)
+		if (now >= due)
 		{
-			next = now + Plugin.MenuRepeatRate.Value;
+			due = now + Plugin.MenuRepeatRate.Value;
 			return d;
 		}
 		return 0f;
@@ -661,12 +661,12 @@ internal static class GameControls
 	private static Vector2 TowardsView(Vector2 stick)
 	{
 		VRRig rig = VRRig.I;
-		if (rig == null || !rig.TrackingValid || !Game.HasGameYaw || stick == Vector2.zero)
+		if (rig == null || !rig.TrackingValid || !Game.GameYawKnown || stick == Vector2.zero)
 		{
 			return stick;
 		}
-		string mode = Plugin.MovementDirection.Value;
-		float yaw = mode == "OffHand" ? rig.OffAim.eulerAngles.y : mode == "Aim" ? rig.MainAim.eulerAngles.y : rig.HeadWorldYaw;
+		string mode = Plugin.MoveDirection.Value;
+		float yaw = mode == "OffHand" ? rig.OffAim.eulerAngles.y : mode == "Aim" ? rig.MainAim.eulerAngles.y : rig.HeadYaw;
 		float a = Mathf.DeltaAngle(Game.GameYaw, yaw) * Mathf.Deg2Rad;
 		float c = Mathf.Cos(a);
 		float s = Mathf.Sin(a);

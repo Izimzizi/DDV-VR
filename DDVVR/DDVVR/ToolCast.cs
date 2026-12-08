@@ -76,7 +76,7 @@ internal static class ToolCast
 
 	private static FishingMiniGame minigame;
 
-	private static float nextFind;
+	private static float findAt;
 
 	private static int logs;
 
@@ -133,9 +133,9 @@ internal static class ToolCast
 			return;
 		}
 		float now = Time.unscaledTime;
-		if (now > nextFind && (minigame == null || minigame.WasCollected))
+		if (now > findAt && (minigame == null || minigame.WasCollected))
 		{
-			nextFind = now + 2f;
+			findAt = now + 2f;
 			minigame = UnityEngine.Object.FindObjectOfType<FishingMiniGame>();
 		}
 		// Where the rod tip is on your controller: taken once from the rod in your hand (again when you grab it

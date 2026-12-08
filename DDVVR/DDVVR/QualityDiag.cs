@@ -13,17 +13,17 @@ internal static class QualityDiag
 {
 	private static int level = -1;
 
-	private static float nextCheck;
+	private static float checkAt;
 
 	private static int logs;
 
 	public static void Tick()
 	{
-		if (!PerfDiag.On || logs >= 20 || Time.unscaledTime < nextCheck)
+		if (!PerfDiag.On || logs >= 20 || Time.unscaledTime < checkAt)
 		{
 			return;
 		}
-		nextCheck = Time.unscaledTime + 2f;
+		checkAt = Time.unscaledTime + 2f;
 		int l = QualitySettings.GetQualityLevel();
 		if (l == level)
 		{
@@ -90,6 +90,6 @@ internal static class QualityDiag
 		{
 			sb.Append("\n  game settings: ").Append(ex.Message);
 		}
-		Plugin.L.LogInfo(sb.ToString());
+		Plugin.L.LogInfo(sb);
 	}
 }

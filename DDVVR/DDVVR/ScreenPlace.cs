@@ -72,7 +72,7 @@ internal static class ScreenPlace
 
 	public static void Init()
 	{
-		VRRig.OnPoseUpdated += Update;
+		VRRig.PoseUpdated += Update;
 	}
 
 	/// <summary>Put the screen in front of you again (a menu opened, the view was recentred).</summary>
@@ -169,7 +169,7 @@ internal static class ScreenPlace
 		if (top == null)
 		{
 			// an item picker (seeds...) of the game is up: within reach, so it can be pressed
-			return (Game.MenuContext && !Game.InWorld) || WorldPrompts.PickerUp ? Spot.Panel : Spot.Hud;
+			return (Game.InMenu && !Game.InWorld) || WorldPrompts.PickerUp ? Spot.Panel : Spot.Hud;
 		}
 		if (topName == "DialogueMenu")
 		{
@@ -328,7 +328,7 @@ internal static class ScreenPlace
 	// The thing the player is using: the nearest interaction collider within 3 m of the character.
 	private static Vector3? StationPoint()
 	{
-		Transform ply = Game.PlayerT;
+		Transform ply = Game.PlayerRoot;
 		if (ply == null)
 		{
 			return null;

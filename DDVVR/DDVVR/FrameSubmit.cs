@@ -9,7 +9,7 @@ namespace DDVVR;
 /// <summary>
 /// Getting each frame to the headset:
 ///  - Application.onBeforeRender runs the rig's pose update (VRRig.BeforeRender) right before Unity draws;
-///  - at the end of the frame (VRBehaviour's WaitForEndOfFrame loop) both eye pictures are copied, flipped
+///  - at the end of the frame (VrHost's WaitForEndOfFrame loop) both eye pictures are copied, flipped
 ///    upright for OpenXR, into the output textures (from DLSS's upscaled picture when it made one), the VR UI is laid
 ///    over them, and XR.Submit hands them to the render thread;
 ///  - [Camera] MirrorToDesktop shows the left eye in the game window;
@@ -81,14 +81,14 @@ internal static class FrameSubmit
 		}
 	}
 
-	public static void Install(Harmony h)
+	public static void ApplyPatches(Harmony harmony)
 	{
 		var after = new HarmonyMethod(typeof(FrameSubmit), nameof(GameSetFrameRate));
 		foreach (string name in new[] { "ApplyTargetFrameRateSetting", "ApplyVSyncSetting" })
 		{
 			try
 			{
-				h.Patch(AccessTools.Method(typeof(SettingScope), name), postfix: after);
+				harmony.Patch(AccessTools.Method(typeof(SettingScope), name), postfix: after);
 			}
 			catch (System.Exception ex)
 			{
@@ -141,7 +141,7 @@ internal static class FrameSubmit
 		}
 		catch (System.Exception ex)
 		{
-			Plugin.L.LogError("Frame submit failed: " + ex.Message);
+			Plugin.L.LogError("Submitting the frame failed: " + ex.Message);
 		}
 		if (Plugin.MirrorToDesktop.Value)
 		{

@@ -45,7 +45,7 @@ internal static class Diorama
 	{
 		get
 		{
-			Transform p = Game.PlayerT;
+			Transform p = Game.PlayerRoot;
 			return (p != null ? p.position : Vector3.zero) + Pan;
 		}
 	}
@@ -58,7 +58,7 @@ internal static class Diorama
 		buildScale = Mathf.Clamp(Plugin.DioramaScale.Value * 0.5f, MinScale, MaxScale);
 	}
 
-	/// <summary>Once a frame (VRBehaviour).</summary>
+	/// <summary>Once a frame (VrHost).</summary>
 	public static void Tick(VRRig rig)
 	{
 		bool build = Build;
@@ -93,12 +93,12 @@ internal static class Diorama
 			// first time (or after a re-centre): turned the way the game's camera looks
 			started = true;
 			scale = Mathf.Clamp(Plugin.DioramaScale.Value, MinScale, MaxScale);
-			if (Game.HasGameYaw)
+			if (Game.GameYawKnown)
 			{
 				rig.RootYaw = Game.GameYaw;
 			}
 		}
-		bool free = (build || !Game.MenuContext) && !SettingsMenu.Open && !ToolRing.WheelOpen && !ItemCalibration.Active;
+		bool free = (build || !Game.InMenu) && !SettingsMenu.Open && !ToolRing.WheelOpen && !ItemCalibration.Active;
 		bool l = free && Controls.Held(Hand.Off, Btn.Grip);
 		bool r = free && Controls.Held(Hand.Main, Btn.Grip);
 		// hand positions in the room (the rig's tracking space, unscaled)

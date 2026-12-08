@@ -16,7 +16,7 @@ internal static partial class SettingsMenu
 	public static bool Open { get; private set; }
 
 	/// <summary>Just closed: the buttons used in the menu are still down and must not reach the game.</summary>
-	public static bool WaitRelease { get; private set; }
+	public static bool HoldUntilRelease { get; private set; }
 
 	// Which page is shown, which of its rows is picked, and whether the focus is on the page (else the column).
 	private static int page;
@@ -71,16 +71,16 @@ internal static partial class SettingsMenu
 
 	private static Repeater vertical, horizontal;
 
-	/// <summary>Every frame (VRBehaviour): opening gestures, then the menu's own input and drawing while it is open.</summary>
+	/// <summary>Every frame (VrHost): opening gestures, then the menu's own input and drawing while it is open.</summary>
 	public static void Tick()
 	{
 		if (!VRRig.Ready)
 		{
 			return;
 		}
-		if (WaitRelease && !AnyMenuButtonHeld())
+		if (HoldUntilRelease && !AnyMenuButtonHeld())
 		{
-			WaitRelease = false;
+			HoldUntilRelease = false;
 		}
 		WatchStickClicks();
 		int frameButtons = FrameControls.Buttons;
@@ -315,7 +315,7 @@ internal static partial class SettingsMenu
 	private static void Close()
 	{
 		Open = false;
-		WaitRelease = true;
+		HoldUntilRelease = true;
 		SetPanelVisible(false);
 		Controls.Haptic(Hand.Off, 0.4f, 0.05f);
 	}

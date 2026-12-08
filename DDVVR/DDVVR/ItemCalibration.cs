@@ -21,7 +21,7 @@ internal static class ItemCalibration
 
 	public static bool Active;
 
-	public static bool WaitRelease;
+	public static bool HoldUntilRelease;
 
 	private static Mode wantStart;
 
@@ -56,9 +56,9 @@ internal static class ItemCalibration
 
 	public static void Tick()
 	{
-		if (WaitRelease && !Controls.Held(Hand.Main, Btn.Primary) && !Controls.Held(Hand.Main, Btn.Secondary) && !Controls.Held(Hand.Main, Btn.StickClick))
+		if (HoldUntilRelease && !Controls.Held(Hand.Main, Btn.Primary) && !Controls.Held(Hand.Main, Btn.Secondary) && !Controls.Held(Hand.Main, Btn.StickClick))
 		{
-			WaitRelease = false;
+			HoldUntilRelease = false;
 		}
 		if (wantStart != Mode.None)
 		{
@@ -79,7 +79,7 @@ internal static class ItemCalibration
 		}
 		else
 		{
-			still = HeldItem.Active && !FullBody.HandsOn && HeldItem.CurrentItem == key;
+			still = HeldItem.Active && !FullBody.HandsOn && HeldItem.HeldName == key;
 		}
 		if (rig == null || !rig.TrackingValid || !still)
 		{
@@ -136,14 +136,14 @@ internal static class ItemCalibration
 				Controls.Haptic(Hand.Main, 0.3f, 0.3f);
 				return;
 			}
-			if (!HeldItem.Active || HeldItem.CurrentItem.Length == 0)
+			if (!HeldItem.Active || HeldItem.HeldName.Length == 0)
 			{
 				Plugin.L.LogInfo("Calibration: hold an item in first person first");
 				Controls.Haptic(Hand.Main, 0.3f, 0.3f);
 				return;
 			}
-			key = HeldItem.CurrentItem;
-			current = (float[])HeldItem.Current().Clone();
+			key = HeldItem.HeldName;
+			current = (float[])HeldItem.OffsetNow().Clone();
 		}
 		else
 		{
@@ -168,7 +168,7 @@ internal static class ItemCalibration
 	private static void Finish()
 	{
 		Active = false;
-		WaitRelease = true;
+		HoldUntilRelease = true;
 		grabbing = false;
 		mode = Mode.None;
 	}

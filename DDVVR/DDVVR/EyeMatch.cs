@@ -13,9 +13,9 @@ namespace DDVVR;
 //  - the sky / fog set-up (SkyFogOccluder.UpdateCullParams) is done for the left eye for both eyes.
 internal static class EyeMatch
 {
-	private static Il2CppSystem.Action<ScriptableRenderContext, Camera> beginCam;
+	private static Il2CppSystem.Action<ScriptableRenderContext, Camera> camStartHook;
 
-	private static Il2CppSystem.Action<ScriptableRenderContext, Camera> endCam;
+	private static Il2CppSystem.Action<ScriptableRenderContext, Camera> camEndHook;
 
 	private static UnityEngine.Random.State leftState;
 
@@ -25,27 +25,27 @@ internal static class EyeMatch
 
 	private static bool restore;
 
-	public static void Install(Harmony h)
+	public static void ApplyPatches(Harmony harmony)
 	{
 		try
 		{
-			beginCam = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<ScriptableRenderContext, Camera>>((Action<ScriptableRenderContext, Camera>)((ScriptableRenderContext ctx, Camera cam) =>
+			camStartHook = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<ScriptableRenderContext, Camera>>((Action<ScriptableRenderContext, Camera>)((ScriptableRenderContext ctx, Camera cam) =>
 			{
 				long tq = PerfDiag.Now;
 				OnBegin(cam);
 				PerfDiag.Named("render: EyeMatch begin camera", tq);
 			}));
-			endCam = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<ScriptableRenderContext, Camera>>((Action<ScriptableRenderContext, Camera>)((ScriptableRenderContext ctx, Camera cam) =>
+			camEndHook = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<ScriptableRenderContext, Camera>>((Action<ScriptableRenderContext, Camera>)((ScriptableRenderContext ctx, Camera cam) =>
 			{
 				long tq = PerfDiag.Now;
 				OnEnd(cam);
 				PerfDiag.Named("render: EyeMatch end camera", tq);
 			}));
 			Il2CppSystem.Action<ScriptableRenderContext, Camera> b = RenderPipelineManager.beginCameraRendering;
-			RenderPipelineManager.beginCameraRendering = (b == null) ? beginCam : Il2CppSystem.Delegate.Combine(b, beginCam).Cast<Il2CppSystem.Action<ScriptableRenderContext, Camera>>();
+			RenderPipelineManager.beginCameraRendering = (b == null) ? camStartHook : Il2CppSystem.Delegate.Combine(b, camStartHook).Cast<Il2CppSystem.Action<ScriptableRenderContext, Camera>>();
 			Il2CppSystem.Action<ScriptableRenderContext, Camera> e = RenderPipelineManager.endCameraRendering;
-			RenderPipelineManager.endCameraRendering = (e == null) ? endCam : Il2CppSystem.Delegate.Combine(e, endCam).Cast<Il2CppSystem.Action<ScriptableRenderContext, Camera>>();
-			h.Patch(AccessTools.Method(typeof(Mdl.Graphic.SkyFogOccluder), "UpdateCullParams"), prefix: new HarmonyMethod(typeof(EyeMatch), nameof(FogCullPre)));
+			RenderPipelineManager.endCameraRendering = (e == null) ? camEndHook : Il2CppSystem.Delegate.Combine(e, camEndHook).Cast<Il2CppSystem.Action<ScriptableRenderContext, Camera>>();
+			harmony.Patch(AccessTools.Method(typeof(Mdl.Graphic.SkyFogOccluder), "UpdateCullParams"), prefix: new HarmonyMethod(typeof(EyeMatch), nameof(FogCullPre)));
 		}
 		catch (Exception ex)
 		{
@@ -53,10 +53,10 @@ internal static class EyeMatch
 		}
 		try
 		{
-			h.Patch(AccessTools.Method(typeof(Mdl.Graphic.GrassRenderFeature.GrassPass), "RecordRenderGraph"), prefix: new HarmonyMethod(typeof(EyeMatch), nameof(GrassPre)));
-			h.Patch(AccessTools.Method(typeof(UnityEngine.Rendering.Universal.ScriptableRenderer), "SetCameraMatrices"), postfix: new HarmonyMethod(typeof(EyeMatch), nameof(CameraMatricesPost)));
-			h.Patch(AccessTools.Method(typeof(UnityEngine.Rendering.Universal.Internal.MainLightShadowCasterPass), "Setup"), postfix: new HarmonyMethod(typeof(EyeMatch), nameof(ShadowSetupPost)));
-			h.Patch(AccessTools.Method(typeof(GeometryUtility), "CalculateFrustumPlanes", new Type[] { typeof(Camera), typeof(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Plane>) }), prefix: new HarmonyMethod(typeof(EyeMatch), nameof(PlanesPre)));
+			harmony.Patch(AccessTools.Method(typeof(Mdl.Graphic.GrassRenderFeature.GrassPass), "RecordRenderGraph"), prefix: new HarmonyMethod(typeof(EyeMatch), nameof(GrassPre)));
+			harmony.Patch(AccessTools.Method(typeof(UnityEngine.Rendering.Universal.ScriptableRenderer), "SetCameraMatrices"), postfix: new HarmonyMethod(typeof(EyeMatch), nameof(CameraMatricesPost)));
+			harmony.Patch(AccessTools.Method(typeof(UnityEngine.Rendering.Universal.Internal.MainLightShadowCasterPass), "Setup"), postfix: new HarmonyMethod(typeof(EyeMatch), nameof(ShadowSetupPost)));
+			harmony.Patch(AccessTools.Method(typeof(GeometryUtility), "CalculateFrustumPlanes", new Type[] { typeof(Camera), typeof(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<Plane>) }), prefix: new HarmonyMethod(typeof(EyeMatch), nameof(PlanesPre)));
 		}
 		catch (Exception ex)
 		{

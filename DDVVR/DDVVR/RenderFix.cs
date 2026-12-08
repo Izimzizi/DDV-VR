@@ -18,7 +18,7 @@ namespace DDVVR;
 /// </summary>
 internal static partial class RenderFix
 {
-	public static void Install(HarmonyLib.Harmony h)
+	public static void ApplyPatches(HarmonyLib.Harmony h)
 	{
 		InstallPicture(h);
 		InstallUrp(h);
@@ -30,7 +30,7 @@ internal static partial class RenderFix
 		passesDue = 0f;
 	}
 
-	/// <summary>Every frame (VRBehaviour).</summary>
+	/// <summary>Every frame (VrHost).</summary>
 	public static void Tick()
 	{
 		if (!VRRig.Ready)
@@ -168,7 +168,7 @@ internal static partial class RenderFix
 	private static void ApplyPassSwitches()
 	{
 		List<string> off = SwitchedOff();
-		foreach (ScriptableRendererFeature feature in Features)
+		foreach (var feature in Features)
 		{
 			try
 			{
@@ -198,13 +198,13 @@ internal static partial class RenderFix
 	}
 
 	/// <summary>Whether the pass is in [Camera] DisabledRenderFeatures.</summary>
-	public static bool IsOff(ScriptableRendererFeature f)
+	public static bool IsSwitchedOff(ScriptableRendererFeature f)
 	{
 		return InList(SwitchedOff(), f.name);
 	}
 
 	/// <summary>Adds the pass to [Camera] DisabledRenderFeatures or takes it out, and applies that.</summary>
-	public static void Toggle(ScriptableRendererFeature f)
+	public static void Flip(ScriptableRendererFeature f)
 	{
 		List<string> off = SwitchedOff();
 		int at = off.FindIndex(n => string.Equals(n, f.name, StringComparison.OrdinalIgnoreCase));

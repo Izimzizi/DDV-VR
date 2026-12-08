@@ -107,12 +107,12 @@ internal static class ToolSwing
 
 	private static bool SwingTool(out bool pickaxe)
 	{
-		string n = HeldItem.CurrentItem.ToLowerInvariant();
+		string n = HeldItem.HeldName.ToLowerInvariant();
 		pickaxe = n.Contains("pickaxe");
 		return pickaxe || n.Contains("shovel");
 	}
 
-	public static void Install(Harmony h)
+	public static void ApplyPatches(Harmony harmony)
 	{
 		void P(Type t, string name, string pre, string post)
 		{
@@ -124,7 +124,7 @@ internal static class ToolSwing
 					Plugin.L.LogWarning("ToolSwing: " + t.Name + "." + name + " not found - tool aiming is off for it");
 					return;
 				}
-				h.Patch(m, pre != null ? new HarmonyMethod(typeof(ToolSwing), pre) : null, post != null ? new HarmonyMethod(typeof(ToolSwing), post) : null);
+				harmony.Patch(m, pre != null ? new HarmonyMethod(typeof(ToolSwing), pre) : null, post != null ? new HarmonyMethod(typeof(ToolSwing), post) : null);
 			}
 			catch (Exception ex)
 			{
@@ -142,7 +142,7 @@ internal static class ToolSwing
 	private static bool Aim(out Vector3 p)
 	{
 		p = default(Vector3);
-		if (!Plugin.AimWithTool.Value || !HeldItem.Active || Game.PlayerT == null)
+		if (!Plugin.AimWithTool.Value || !HeldItem.Active || Game.PlayerRoot == null)
 		{
 			return false;
 		}
@@ -168,7 +168,7 @@ internal static class ToolSwing
 			{
 				return;
 			}
-			PlayerAvatar ply = Game.Ply;
+			PlayerAvatar ply = Game.LocalPlayer;
 			PlayerAvatar owner = __instance._avatarOwner;
 			if (ply == null || (owner != null && owner.Pointer != ply.Pointer))
 			{
@@ -219,7 +219,7 @@ internal static class ToolSwing
 	{
 		try
 		{
-			PlayerAvatar ply = Game.Ply;
+			PlayerAvatar ply = Game.LocalPlayer;
 			if (!Game.FirstPerson || ply == null || avatar == null || avatar.Pointer != ply.Pointer || collider == null)
 			{
 				return true;
@@ -253,7 +253,7 @@ internal static class ToolSwing
 	{
 		try
 		{
-			PlayerAvatar ply = Game.Ply;
+			PlayerAvatar ply = Game.LocalPlayer;
 			if (ply != null && avatar != null && avatar.Pointer == ply.Pointer && Aim(out Vector3 p))
 			{
 				p.y = __result.y;
@@ -282,7 +282,7 @@ internal static class ToolSwing
 				return true;
 			}
 			PlayerAvatar owner = __instance._avatarOwner;
-			if (Game.Ply == null || (owner != null && owner.Pointer != Game.Ply.Pointer))
+			if (Game.LocalPlayer == null || (owner != null && owner.Pointer != Game.LocalPlayer.Pointer))
 			{
 				return true;
 			}
@@ -424,7 +424,7 @@ internal static class ToolSwing
 		{
 			earlyTool = null;
 		}
-		if (rig == null || !rig.TrackingValid || !HeldItem.Active || !Game.Driving || SettingsMenu.Open || ItemCalibration.Active || !SwingTool(out bool pickaxe) || Game.PlayerT == null)
+		if (rig == null || !rig.TrackingValid || !HeldItem.Active || !Game.Driving || SettingsMenu.Open || ItemCalibration.Active || !SwingTool(out bool pickaxe) || Game.PlayerRoot == null)
 		{
 			havePrev = false;
 			swinging = false;
@@ -449,10 +449,10 @@ internal static class ToolSwing
 				headObj = null;
 			}
 			headLearned = learned;
-			if (headObj != null && headLogged != HeldItem.CurrentItem + learned)
+			if (headObj != null && headLogged != HeldItem.HeldName + learned)
 			{
-				headLogged = HeldItem.CurrentItem + learned;
-				Plugin.L.LogInfo("Tool head: " + HeldItem.CurrentItem + " on " + headObj.name + ", " + (headInTool - tailInTool).magnitude.ToString("0.00") + " m long, head end " + (learned ? "learned from the game's animation" : "guessed (the end away from the game's grip) until the game's own dig shows it"));
+				headLogged = HeldItem.HeldName + learned;
+				Plugin.L.LogInfo("Tool head: " + HeldItem.HeldName + " on " + headObj.name + ", " + (headInTool - tailInTool).magnitude.ToString("0.00") + " m long, head end " + (learned ? "learned from the game's animation" : "guessed (the end away from the game's grip) until the game's own dig shows it"));
 			}
 			// a new head estimate is not a movement
 			havePrev = false;
@@ -472,7 +472,7 @@ internal static class ToolSwing
 	public static void Placed()
 	{
 		aimNow = null;
-		if (!ready || headObj == null || headObj.WasCollected || Game.PlayerT == null)
+		if (!ready || headObj == null || headObj.WasCollected || Game.PlayerRoot == null)
 		{
 			return;
 		}
@@ -528,7 +528,7 @@ internal static class ToolSwing
 		if (!pickaxe)
 		{
 			blade = (!headLearned && tailWorld.y < tipWorld.y) ? tailWorld : tipWorld;
-			above = blade.y - Mathf.Max(GroundAt(blade), Game.PlayerT.position.y);
+			above = blade.y - Mathf.Max(GroundAt(blade), Game.PlayerRoot.position.y);
 			// pushed into the ground at a fair speed (no big swing needed)
 			crossed = prevAbove >= 0.06f && above < 0.06f && v.y < -1f;
 			prevAbove = above;
@@ -560,7 +560,7 @@ internal static class ToolSwing
 			// the shovel digs when its blade reaches the ground, there
 			if (above < lowestAbove)
 			{
-				lowestInfo = "blade " + blade.y.ToString("0.00") + ", other end " + ((blade == tipWorld) ? tailWorld.y : tipWorld.y).ToString("0.00") + ", ground " + GroundAt(blade).ToString("0.00") + ", feet " + Game.PlayerT.position.y.ToString("0.00");
+				lowestInfo = "blade " + blade.y.ToString("0.00") + ", other end " + ((blade == tipWorld) ? tailWorld.y : tipWorld.y).ToString("0.00") + ", ground " + GroundAt(blade).ToString("0.00") + ", feet " + Game.PlayerRoot.position.y.ToString("0.00");
 			}
 			lowestAbove = Mathf.Min(lowestAbove, above);
 			if (above < 0.06f)
@@ -634,7 +634,7 @@ internal static class ToolSwing
 		Controls.Haptic((c == rig.MainHand) ? Hand.Main : Hand.Off, 0.9f, 0.12f);
 		if (logs++ < 40)
 		{
-			Plugin.L.LogInfo("Swing: " + HeldItem.CurrentItem + " at " + peak.ToString("0.0") + " m/s - use");
+			Plugin.L.LogInfo("Swing: " + HeldItem.HeldName + " at " + peak.ToString("0.0") + " m/s - use");
 		}
 	}
 
@@ -642,7 +642,7 @@ internal static class ToolSwing
 	{
 		rocks.Clear();
 		nearestMiss = float.MaxValue;
-		Vector3 me = Game.PlayerT.position;
+		Vector3 me = Game.PlayerRoot.position;
 		try
 		{
 			foreach (MiningRock r in UnityEngine.Object.FindObjectsByType<MiningRock>(FindObjectsSortMode.None))
@@ -773,7 +773,7 @@ internal static class ToolSwing
 	// character and what it holds are skipped.
 	internal static float GroundAt(Vector3 p)
 	{
-		float y = Game.PlayerT.position.y;
+		float y = Game.PlayerRoot.position.y;
 		try
 		{
 			Transform hand = HeldItem.HandBone;
@@ -784,7 +784,7 @@ internal static class ToolSwing
 			{
 				RaycastHit h = groundHits[i];
 				Collider col = h.collider;
-				if (col == null || h.distance >= best || col.transform.IsChildOf(Game.PlayerT) || (body != null && col.transform.IsChildOf(body)))
+				if (col == null || h.distance >= best || col.transform.IsChildOf(Game.PlayerRoot) || (body != null && col.transform.IsChildOf(body)))
 				{
 					continue;
 				}
@@ -834,7 +834,7 @@ internal static class ToolSwing
 	// no further than 3 m from the character
 	internal static Vector3 Clamp(Vector3 p)
 	{
-		Vector3 o = Game.PlayerT.position;
+		Vector3 o = Game.PlayerRoot.position;
 		Vector3 d = p - o;
 		d.y = 0f;
 		if (d.magnitude > 3f)

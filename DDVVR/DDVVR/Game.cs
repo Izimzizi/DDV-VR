@@ -39,9 +39,9 @@ internal static class Game
 
 	public static ViewKind View { get; private set; }
 
-	public static PlayerAvatar Ply;
-	public static Transform PlayerT;
-	public static Camera MainCam;
+	public static PlayerAvatar LocalPlayer;
+	public static Transform PlayerRoot;
+	public static Camera GameCam;
 
 	/// <summary>The game is paused (time scale 0).</summary>
 	public static bool Paused;
@@ -51,12 +51,12 @@ internal static class Game
 	public static bool CameraOn;
 
 	/// <summary>A menu, pause, conversation or anything else that takes the walking controls away.</summary>
-	public static bool MenuContext;
+	public static bool InMenu;
 
 	/// <summary>The game's build mode (furniture / decorating).</summary>
 	public static bool BuildMode;
 
-	public static bool InCutscene;
+	public static bool CutsceneOn;
 
 	/// <summary>The world has been played in since the title screen (player and game camera on, no menu).</summary>
 	public static bool InWorld;
@@ -70,16 +70,16 @@ internal static class Game
 	public static bool DioramaView => View == ViewKind.Diorama;
 
 	/// <summary>Where the game's camera (or the cutscene's) is and which way it looks, read every frame.</summary>
-	public static bool HasGameYaw;
+	public static bool GameYawKnown;
 	public static float GameYaw;
 	public static Vector3 GameCamPos;
 	public static Vector3 GameCamForward = Vector3.forward;
 
 	/// <summary>The main hand's pointing direction as a right-stick value relative to the game's camera.</summary>
-	public static Vector2 AimStick;
+	public static Vector2 AimStickValue;
 
 	// player / camera finding
-	private static float nextFind;
+	private static float findAt;
 	private static IntPtr playerPtr;
 	private static IntPtr camPtr;
 
@@ -98,7 +98,7 @@ internal static class Game
 	private static int menuLogs;
 	private static bool wasMenu;
 
-	public static void Install()
+	public static void ApplyPatches()
 	{
 		try
 		{
@@ -139,12 +139,12 @@ internal static class Game
 			{
 				return;
 			}
-			if (IsMenuCam(cam))
+			if (IsMenuCamera(cam))
 			{
 				menuCamDrawing = true;
 				return;
 			}
-			if (cam.targetTexture != null || (MainCam != null && cam.Pointer == MainCam.Pointer) || cam.name.StartsWith("VR_") || (cam.cullingMask & ~(1 << 5)) == 0)
+			if (cam.targetTexture != null || (GameCam != null && cam.Pointer == GameCam.Pointer) || cam.name.StartsWith("VR_") || (cam.cullingMask & ~(1 << 5)) == 0)
 			{
 				return;
 			}
@@ -159,7 +159,7 @@ internal static class Game
 	}
 
 	/// <summary>A camera of the game's UI (under UiRoot): menus drawn by their own camera.</summary>
-	public static bool IsMenuCam(Camera c)
+	public static bool IsMenuCamera(Camera c)
 	{
 		if (c == null)
 		{
@@ -180,7 +180,7 @@ internal static class Game
 		return menu;
 	}
 
-	/// <summary>Once a frame, early in VRBehaviour.Update.</summary>
+	/// <summary>Once a frame, early in VrHost.Update.</summary>
 	public static void Tick()
 	{
 		// what drew last frame
@@ -189,26 +189,26 @@ internal static class Game
 		otherCamDrew = otherCamDrawing;
 		otherCamDrawing = null;
 
-		bool lost = Ply == null || Ply.WasCollected || MainCam == null || MainCam.WasCollected || !MainCam.isActiveAndEnabled;
-		bool newCamera = otherCamDrew != null && !InCutscene;
-		if ((lost || newCamera) && Time.unscaledTime >= nextFind)
+		bool lost = LocalPlayer == null || LocalPlayer.WasCollected || GameCam == null || GameCam.WasCollected || !GameCam.isActiveAndEnabled;
+		bool newCamera = otherCamDrew != null && !CutsceneOn;
+		if ((lost || newCamera) && Time.unscaledTime >= findAt)
 		{
-			nextFind = Time.unscaledTime + 1f;
+			findAt = Time.unscaledTime + 1f;
 			long t = PerfDiag.Now;
 			Find();
 			PerfDiag.Named("tick: Game.Find", t);
 		}
 
 		Paused = Time.timeScale < 0.01f;
-		bool playerOn = Alive(Ply);
-		bool cameraOn = MainCam != null && MainCam.isActiveAndEnabled;
+		bool playerOn = Alive(LocalPlayer);
+		bool cameraOn = GameCam != null && GameCam.isActiveAndEnabled;
 		CameraOn = cameraOn;
 		bool? walking = GameControls.ContextOn("PlayerMovement");
 		bool fishing = GameControls.ContextOn("FishingMinigame") == true;
-		MenuContext = Paused || !playerOn || !cameraOn || (walking == false && !ToolRing.WheelOpen && !fishing) || menuCam;
+		InMenu = Paused || !playerOn || !cameraOn || (walking == false && !ToolRing.WheelOpen && !fishing) || menuCam;
 		LogMenu(playerOn, cameraOn, walking);
 		BuildMode = GameControls.ContextOn("GridEditMovement") == true && !Paused && cameraOn;
-		Driving = VRRig.Ready && VRRig.I != null && VRRig.I.TrackingValid && playerOn && cameraOn && !MenuContext;
+		Driving = VRRig.Ready && VRRig.I != null && VRRig.I.TrackingValid && playerOn && cameraOn && !InMenu;
 
 		if (Time.frameCount <= cutsceneCheckUntil)
 		{
@@ -218,16 +218,16 @@ internal static class Game
 		{
 			InWorld = false;
 		}
-		else if (playerOn && cameraOn && !MenuContext)
+		else if (playerOn && cameraOn && !InMenu)
 		{
 			InWorld = true;
 		}
-		MenuTheater.Set(Plugin.MenuTheater.Value && !InWorld && !InCutscene);
+		MenuTheater.Set(Plugin.MenuTheater.Value && !InWorld && !CutsceneOn);
 
-		if (MenuContext != wasMenu)
+		if (InMenu != wasMenu)
 		{
-			wasMenu = MenuContext;
-			if (MenuContext)
+			wasMenu = InMenu;
+			if (InMenu)
 			{
 				ScreenPlace.Again();
 			}
@@ -253,7 +253,7 @@ internal static class Game
 		{
 			return ViewKind.TitleRoom;
 		}
-		if (InCutscene)
+		if (CutsceneOn)
 		{
 			return ViewKind.GameCamera;
 		}
@@ -264,8 +264,8 @@ internal static class Game
 		// Menus and conversations keep your view; only menus that show something with the game's own camera
 		// (wardrobe, photo mode, house expansion...) switch to it.
 		ScreenPlace.ReadTop();
-		bool keep = !MenuContext || (Plugin.MenusInFirstPerson.Value && InWorld && !ScreenPlace.GameCameraMenu);
-		if (PlayerT != null && playerOn && keep)
+		bool keep = !InMenu || (Plugin.MenusInFirstPerson.Value && InWorld && !ScreenPlace.GameCameraMenu);
+		if (PlayerRoot != null && playerOn && keep)
 		{
 			if (Plugin.ViewMode.Value == "FirstPerson")
 			{
@@ -297,7 +297,7 @@ internal static class Game
 		try
 		{
 			System.Text.StringBuilder sb = new System.Text.StringBuilder("Menu: the game's camera is off while walking is on; game camera ");
-			sb.Append(MainCam == null ? "none" : Util.Path(MainCam.transform) + " (enabled " + MainCam.enabled + ", object active " + MainCam.gameObject.activeInHierarchy + ")");
+			sb.Append(GameCam == null ? "none" : Util.Path(GameCam.transform) + " (enabled " + GameCam.enabled + ", object active " + GameCam.gameObject.activeInHierarchy + ")");
 			sb.Append(", Camera.main ").Append(Camera.main != null ? Util.Path(Camera.main.transform) : "none").Append(", cameras:");
 			foreach (Camera c in Resources.FindObjectsOfTypeAll<Camera>())
 			{
@@ -308,7 +308,7 @@ internal static class Game
 				sb.Append("\n  ").Append(Util.Path(c.transform)).Append(" enabled ").Append(c.enabled).Append(" active ").Append(c.gameObject.activeInHierarchy)
 					.Append(" depth ").Append(c.depth).Append(" target ").Append(c.targetTexture != null);
 			}
-			Plugin.L.LogInfo(sb.ToString());
+			Plugin.L.LogInfo(sb);
 		}
 		catch (System.Exception ex)
 		{
@@ -321,8 +321,8 @@ internal static class Game
 		int bits = (Paused ? 1 : 0) | (playerOn ? 2 : 0) | (cameraOn ? 4 : 0) | (walking == null ? 8 : walking.Value ? 16 : 0) | (menuCam ? 32 : 0);
 		if (bits != lastMenuBits && menuLogs++ < 60)
 		{
-			Plugin.L.LogInfo("Menu " + (MenuContext ? "on" : "off") + " (paused " + Paused + ", player " + playerOn + ", camera " + cameraOn + ", walking controls " + (walking?.ToString() ?? "unknown") + ", UI camera " + menuCam + ", view " + View + ")");
-			if (MenuContext && playerOn && !cameraOn && walking == true)
+			Plugin.L.LogInfo("Menu " + (InMenu ? "on" : "off") + " (paused " + Paused + ", player " + playerOn + ", camera " + cameraOn + ", walking controls " + (walking?.ToString() ?? "unknown") + ", UI camera " + menuCam + ", view " + View + ")");
+			if (InMenu && playerOn && !cameraOn && walking == true)
 			{
 				// test: the game's camera goes off while you can still walk (seen after loading in, until a wardrobe
 				// visit): what is drawing then
@@ -336,32 +336,32 @@ internal static class Game
 	{
 		try
 		{
-			Ply = AvatarSystem.Instance?.LocalAvatar;
+			LocalPlayer = AvatarSystem.Instance?.LocalAvatar;
 		}
 		catch
 		{
-			Ply = null;
+			LocalPlayer = null;
 		}
-		PlayerT = Ply != null ? Ply.transform : null;
-		IntPtr p = PlayerT != null ? PlayerT.Pointer : IntPtr.Zero;
+		PlayerRoot = LocalPlayer != null ? LocalPlayer.transform : null;
+		IntPtr p = PlayerRoot != null ? PlayerRoot.Pointer : IntPtr.Zero;
 		if (p != playerPtr)
 		{
 			playerPtr = p;
-			ViewAnchor.PlayerChanged(PlayerT);
-			HeldItem.PlayerChanged(Ply);
+			ViewAnchor.PlayerChanged(PlayerRoot);
+			HeldItem.PlayerChanged(LocalPlayer);
 		}
 
 		Camera cam = WorldCamera();
-		if (cam == null && MainCam != null && !MainCam.WasCollected)
+		if (cam == null && GameCam != null && !GameCam.WasCollected)
 		{
-			cam = MainCam;
+			cam = GameCam;
 		}
-		MainCam = cam;
+		GameCam = cam;
 		IntPtr c = cam != null ? cam.Pointer : IntPtr.Zero;
 		if (c != camPtr && cam != null)
 		{
 			camPtr = c;
-			Plugin.L.LogInfo("Game camera: " + Util.Path(cam.transform) + (PlayerT != null ? " (player " + Util.Path(PlayerT) + ")" : " (no player: a menu?)"));
+			Plugin.L.LogInfo("Game camera: " + Util.Path(cam.transform) + (PlayerRoot != null ? " (player " + Util.Path(PlayerRoot) + ")" : " (no player: a menu?)"));
 			ViewAnchor.ViewChanged(View);
 			VRRig.I?.RequestRecenter();
 			EyeCameras.FollowGameCamera(full: true);
@@ -379,7 +379,7 @@ internal static class Game
 		catch
 		{
 		}
-		if (main != null && !IsMenuCam(main) && main.isActiveAndEnabled)
+		if (main != null && !IsMenuCamera(main) && main.isActiveAndEnabled)
 		{
 			return main;
 		}
@@ -397,12 +397,12 @@ internal static class Game
 		catch
 		{
 		}
-		return best ?? (main != null && !IsMenuCam(main) ? main : null);
+		return best ?? (main != null && !IsMenuCamera(main) ? main : null);
 	}
 
 	private static bool IsWorldCamera(Camera cam)
 	{
-		return cam != null && cam.isActiveAndEnabled && cam.targetTexture == null && !cam.name.StartsWith("VR_") && !IsMenuCam(cam) && (cam.cullingMask & ~(1 << 5)) != 0;
+		return cam != null && cam.isActiveAndEnabled && cam.targetTexture == null && !cam.name.StartsWith("VR_") && !IsMenuCamera(cam) && (cam.cullingMask & ~(1 << 5)) != 0;
 	}
 
 	private static bool CutscenePlaying()
@@ -420,19 +420,19 @@ internal static class Game
 
 	private static void SetCutscene(bool on)
 	{
-		if (on == InCutscene)
+		if (on == CutsceneOn)
 		{
 			return;
 		}
-		InCutscene = on;
+		CutsceneOn = on;
 		cutsceneCam = null;
 		Plugin.L.LogInfo(on ? "Cutscene: seen from the game's camera" : "Cutscene over");
 	}
 
 	// During a cutscene the game may draw it with another camera than its world camera: the topmost one drawing.
-	private static Camera CutsceneCamera()
+	private static Camera FindCutsceneCamera()
 	{
-		if (!InCutscene)
+		if (!CutsceneOn)
 		{
 			return null;
 		}
@@ -452,11 +452,11 @@ internal static class Game
 	/// <summary>Before the eyes draw: where the game's (or the cutscene's) camera is and which way it looks.</summary>
 	public static void ReadCamera()
 	{
-		if (MainCam == null || MainCam.WasCollected)
+		if (GameCam == null || GameCam.WasCollected)
 		{
 			return;
 		}
-		Transform t = (CutsceneCamera() ?? MainCam).transform;
+		Transform t = (FindCutsceneCamera() ?? GameCam).transform;
 		GameCamPos = t.position;
 		GameCamForward = t.forward;
 		Vector3 flat = new Vector3(GameCamForward.x, 0f, GameCamForward.z);
@@ -469,7 +469,7 @@ internal static class Game
 		{
 			GameYaw = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg;
 		}
-		HasGameYaw = true;
+		GameYawKnown = true;
 	}
 
 	/// <summary>After the poses: the main hand's direction on the ground as a stick value, 0 when not walking.</summary>
@@ -479,10 +479,10 @@ internal static class Game
 		f.y = 0f;
 		if (!Driving || f.sqrMagnitude < 1e-4f)
 		{
-			AimStick = Vector2.zero;
+			AimStickValue = Vector2.zero;
 			return;
 		}
 		float a = Mathf.DeltaAngle(GameYaw, Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg) * Mathf.Deg2Rad;
-		AimStick = new Vector2(Mathf.Sin(a), Mathf.Cos(a));
+		AimStickValue = new Vector2(Mathf.Sin(a), Mathf.Cos(a));
 	}
 }

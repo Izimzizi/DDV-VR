@@ -344,7 +344,7 @@ internal static partial class HeldItem
 					sb.Append("\n    " + r.GetIl2CppType().Name + " " + n + (r.enabled && r.gameObject.activeInHierarchy ? "" : " (hidden)") + ", centre " + (tip != null ? Vector3.Distance(r.bounds.center, tip.position).ToString("0.00") + " m from the tip" : ""));
 				}
 			}
-			Plugin.L.LogInfo(sb.ToString());
+			Plugin.L.LogInfo(sb);
 		}
 		catch
 		{

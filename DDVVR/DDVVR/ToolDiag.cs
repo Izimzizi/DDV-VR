@@ -30,14 +30,14 @@ internal static class ToolDiag
 	private static int logs;
 
 	private static Tool[] tools;
-	private static float nextFind;
+	private static float findAt;
 	private static FishingMiniGame minigame;
 	private static readonly Dictionary<IntPtr, bool> usingState = new Dictionary<IntPtr, bool>();
 	private static string lastBobber = "", lastFishing = "", lastGameplay = "";
 	private static float nextRodDump, nextTarget;
 	private static int rodDumps;
 
-	public static void Install(Harmony h)
+	public static void ApplyPatches(Harmony harmony)
 	{
 		on = Plugin.ToolDiag.Value;
 		if (!on)
@@ -56,7 +56,7 @@ internal static class ToolDiag
 					Plugin.L.LogWarning("ToolDiag: " + t.Name + "." + name + " not found");
 					return;
 				}
-				h.Patch(m, new HarmonyMethod(typeof(ToolDiag), pre));
+				harmony.Patch(m, new HarmonyMethod(typeof(ToolDiag), pre));
 				ok++;
 			}
 			catch (Exception ex)
@@ -164,7 +164,7 @@ internal static class ToolDiag
 			return;
 		}
 		hooked = true;
-		VRRig.OnPoseUpdated += Sample;
+		VRRig.PoseUpdated += Sample;
 	}
 
 	private static void Sample()
@@ -177,9 +177,9 @@ internal static class ToolDiag
 				return;
 			}
 			float now = Time.unscaledTime;
-			if (tools == null || now > nextFind)
+			if (tools == null || now > findAt)
 			{
-				nextFind = now + 1f;
+				findAt = now + 1f;
 				tools = UnityEngine.Object.FindObjectsByType<Tool>(FindObjectsSortMode.None);
 				minigame = UnityEngine.Object.FindObjectOfType<FishingMiniGame>();
 			}

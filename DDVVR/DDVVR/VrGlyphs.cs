@@ -34,11 +34,11 @@ internal static class VrGlyphs
 	private static int warns;
 	private static int logs;
 
-	public static void Install(Harmony h)
+	public static void ApplyPatches(Harmony harmony)
 	{
 		try
 		{
-			h.Patch(AccessTools.Method(typeof(ShortcutIndicator), nameof(ShortcutIndicator.RefreshVisuals)),
+			harmony.Patch(AccessTools.Method(typeof(ShortcutIndicator), nameof(ShortcutIndicator.RefreshVisuals)),
 				postfix: new HarmonyMethod(typeof(VrGlyphs), nameof(RefreshPost)));
 		}
 		catch (Exception ex)

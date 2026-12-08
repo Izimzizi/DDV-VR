@@ -36,14 +36,14 @@ internal static partial class HeldItem
 	}
 
 	/// <summary>The placement of the held item now: the calibration's while it runs, else the item's entry, else the default.</summary>
-	public static float[] Current()
+	public static float[] OffsetNow()
 	{
 		float[] cal = ItemCalibration.Override;
 		if (cal != null)
 		{
 			return cal;
 		}
-		return CurrentItem.Length > 0 && ItemOffsets.TryGet(CurrentItem, out float[] o) ? o : Defaults();
+		return HeldName.Length > 0 && ItemOffsets.TryGet(HeldName, out float[] o) ? o : Defaults();
 	}
 
 	/// <summary>Stores an item's placement in [Hands] HeldItemOffsets.</summary>

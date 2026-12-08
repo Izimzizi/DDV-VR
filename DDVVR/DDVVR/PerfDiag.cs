@@ -348,7 +348,7 @@ internal static class PerfDiag
 			return;
 		}
 		FrameStats.Tick();
-		LoopStats.Install();
+		LoopStats.ApplyPatches();
 		if (startTime < 0f)
 		{
 			startTime = Time.realtimeSinceStartup;
@@ -448,7 +448,7 @@ internal static class PerfDiag
 						.Append(" / ").Append(item.Value.Slow).Append(" / ").Append(item.Value.SlowGc);
 				}
 			}
-			Plugin.L.LogInfo(sb.ToString());
+			Plugin.L.LogInfo(sb);
 		}
 		lock (lk)
 		{

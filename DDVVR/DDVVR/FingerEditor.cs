@@ -17,7 +17,7 @@ internal static class FingerEditor
 {
 	public static bool Active;
 
-	public static bool WaitRelease;
+	public static bool HoldUntilRelease;
 
 	private static bool wantStart;
 
@@ -43,9 +43,9 @@ internal static class FingerEditor
 
 	public static void Tick()
 	{
-		if (WaitRelease && !Controls.Held(Hand.Main, Btn.Primary) && !Controls.Held(Hand.Main, Btn.Secondary) && !Controls.Held(Hand.Main, Btn.StickClick) && Controls.Stick(Hand.Main).sqrMagnitude < 0.01f)
+		if (HoldUntilRelease && !Controls.Held(Hand.Main, Btn.Primary) && !Controls.Held(Hand.Main, Btn.Secondary) && !Controls.Held(Hand.Main, Btn.StickClick) && Controls.Stick(Hand.Main).sqrMagnitude < 0.01f)
 		{
-			WaitRelease = false;
+			HoldUntilRelease = false;
 		}
 		if (wantStart)
 		{
@@ -154,7 +154,7 @@ internal static class FingerEditor
 	private static void Leave(bool save)
 	{
 		Active = false;
-		WaitRelease = true;
+		HoldUntilRelease = true;
 		if (marker != null)
 		{
 			marker.SetActive(false);

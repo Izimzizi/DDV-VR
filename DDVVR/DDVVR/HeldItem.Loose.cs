@@ -117,12 +117,12 @@ internal static partial class HeldItem
 		pinR.Clear();
 		carriedLine = null;
 		carriedRod = null;
-		Toolbox box = Game.Ply?.Toolbox;
-		if (box == null || !Alive(hand))
+		Toolbox box = Game.LocalPlayer?.Toolbox;
+		if (box == null || !Alive(itemHand))
 		{
 			return 0;
 		}
-		Quaternion inv = Quaternion.Inverse(hand.rotation);
+		Quaternion inv = Quaternion.Inverse(itemHand.rotation);
 		try
 		{
 			foreach (Tool tool in box.toolsByType.Values)
@@ -149,18 +149,18 @@ internal static partial class HeldItem
 				return;
 			}
 			Transform t = tool.transform;
-			if (t.IsChildOf(hand) || hand.IsChildOf(t) || looseT.Contains(t) || !Shows(t))
+			if (t.IsChildOf(itemHand) || itemHand.IsChildOf(t) || looseT.Contains(t) || !Shows(t))
 			{
 				return;
 			}
 			// only tools the animation has put in (or near) the hand, not ones stowed elsewhere; measured at the
 			// grip, not at the tool's origin
 			Transform grip = ToolGrip(tool, t);
-			if (Vector3.Distance(grip.position, hand.position) > Plugin.LooseToolReach.Value)
+			if (Vector3.Distance(grip.position, itemHand.position) > Plugin.LooseToolReach.Value)
 			{
 				return;
 			}
-			Vector3 relP = inv * (t.position - hand.position);
+			Vector3 relP = inv * (t.position - itemHand.position);
 			Quaternion relR = inv * t.rotation;
 			if (FullBody.HandsOn)
 			{
@@ -176,9 +176,9 @@ internal static partial class HeldItem
 				PinFishing(rod);
 				// the rod isn't under the hand bone, so it never shows up as the held item by name; it gets its own
 				// entry so it has (and can be calibrated to) its own placement
-				if (CurrentItem != "FishingRod")
+				if (HeldName != "FishingRod")
 				{
-					CurrentItem = "FishingRod";
+					HeldName = "FishingRod";
 					Plugin.L.LogInfo("Held item: FishingRod");
 				}
 			}
@@ -203,7 +203,7 @@ internal static partial class HeldItem
 				if (Alive(t))
 				{
 					Remember(t);
-					t.SetPositionAndRotation(hand.position + hand.rotation * looseP[i], hand.rotation * looseR[i]);
+					t.SetPositionAndRotation(itemHand.position + itemHand.rotation * looseP[i], itemHand.rotation * looseR[i]);
 				}
 			}
 			catch

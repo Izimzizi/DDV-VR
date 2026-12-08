@@ -115,7 +115,7 @@ internal static class Fingers
 	/// <summary>VRRig.BeforeRender, before FullBody.CopyPose: the game's finger bones take your fingers.</summary>
 	public static void Apply()
 	{
-		if (!Plugin.FingerTouch.Value || !VRRig.Ready || !Game.FirstPerson || Game.InCutscene || (!HeldItem.Active && !Game.MenuContext))
+		if (!Plugin.FingerTouch.Value || !VRRig.Ready || !Game.FirstPerson || Game.CutsceneOn || (!HeldItem.Active && !Game.InMenu))
 		{
 			return;
 		}
@@ -351,7 +351,7 @@ internal static class Fingers
 				.Append(", closed from skin rest ").Append(Vec(Quaternion.Inverse(rest) * PrefabRest[i] * cq))
 				.Append(", open from prefab ").Append(Vec(oq));
 		}
-		Plugin.L.LogInfo(sb.ToString());
+		Plugin.L.LogInfo(sb);
 	}
 
 	private static string Vec(Quaternion q)

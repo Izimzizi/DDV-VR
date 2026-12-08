@@ -12,9 +12,9 @@ namespace DDVVR;
 ///    you, [Hands] RewardHeight above it. (Eating from the inventory shows nothing in the hand.)
 ///  - Rewards (a caught fish, new items, recipe books): the game shows them on its camera
 ///    (CameraRelativeRewardPosition.RewardTransform, on the player camera); 10 cm higher, turned with your controller
-///    ([Hands] RewardFollowHand, else facing away from you) by [Hands] RewardRotation, at [Hands] RewardScale. Its own
+///    ([Hands] RewardFollowsHand, else facing away from you) by [Hands] RewardRotation, at [Hands] RewardScale. Its own
 ///    scale comes back when nothing is shown there.
-/// Runs after HeldItem.Place (VRRig.OnPoseUpdated).
+/// Runs after HeldItem.Place (VRRig.PoseUpdated).
 /// </summary>
 internal static class ShownItems
 {
@@ -32,11 +32,11 @@ internal static class ShownItems
 	private static readonly HashSet<string> logged = new HashSet<string>();
 	private static int errors;
 
-	/// <summary>Pose handler (VRRig.OnPoseUpdated).</summary>
+	/// <summary>Pose handler (VRRig.PoseUpdated).</summary>
 	public static void Pose()
 	{
 		VRRig rig = VRRig.I;
-		if (!Plugin.RewardsInHand.Value || !VRRig.Ready || !Game.FirstPerson || rig == null || Game.Ply == null)
+		if (!Plugin.RewardsInHand.Value || !VRRig.Ready || !Game.FirstPerson || rig == null || Game.LocalPlayer == null)
 		{
 			return;
 		}
@@ -51,7 +51,7 @@ internal static class ShownItems
 		{
 			if (errors++ < 3)
 			{
-				Plugin.L.LogWarning("Reward in hand: " + ex.Message);
+				Plugin.L.LogWarning("Showing the reward in the hand failed: " + ex.Message);
 			}
 		}
 	}
@@ -83,7 +83,7 @@ internal static class ShownItems
 
 	private static void ConsumableToHand(VRRig rig, Transform aim)
 	{
-		Transform shown = Game.Ply.consummablePosition;
+		Transform shown = Game.LocalPlayer.consummablePosition;
 		if (shown == null || !AnyChildShown(shown))
 		{
 			return;
@@ -131,7 +131,7 @@ internal static class ShownItems
 		Vector3 away = Flat(at - rig.Head.position);
 		Quaternion extra = Quaternion.Euler(Plugin.Vec(Plugin.RewardRotation.Value));
 		spot.position = at;
-		if (Plugin.RewardFollowHand.Value)
+		if (Plugin.RewardFollowsHand.Value)
 		{
 			spot.rotation = aim.rotation * extra;
 		}
@@ -149,7 +149,7 @@ internal static class ShownItems
 		if (rewardSpot == null || rewardSpot.WasCollected)
 		{
 			rewardSpot = null;
-			Camera cam = Game.MainCam;
+			Camera cam = Game.GameCam;
 			IntPtr p = cam != null ? cam.Pointer : IntPtr.Zero;
 			if (p == rewardCamera)
 			{

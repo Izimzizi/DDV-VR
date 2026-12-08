@@ -16,7 +16,7 @@ namespace DDVVR;
 ///    raised by SetFormAsCurrent), and every 2 s while the visual is still loading.
 ///  - The item hand is the one holding something (a tool or an accessory on its item anchor); the game uses the
 ///    character's left hand for tools. The held item's name is its key in [Hands] HeldItemOffsets.
-///  - Once a frame, after the controllers are read (VRRig.OnPoseUpdated), Place puts the item hand on its controller,
+///  - Once a frame, after the controllers are read (VRRig.PoseUpdated), Place puts the item hand on its controller,
 ///    carries along the tools that sit on their own bones (the fishing rod), and with character hands puts the other
 ///    hand on the other controller. While the character uses the item ([Hands] ItemAnimDetach) the hand blends over
 ///    to the game's animation and back.
@@ -40,22 +40,22 @@ internal static partial class HeldItem
 	private const float BlendMinStep = 0.02f;
 	private const float BlendToGameFaster = 1.5f;
 
-	private static Transform hand;
-	private static Transform lHand;
-	private static Transform rHand;
+	private static Transform itemHand;
+	private static Transform leftBone;
+	private static Transform rightBone;
 
 	/// <summary>The name of what the item hand holds (its key in [Hands] HeldItemOffsets), "" until something is held.</summary>
-	public static string CurrentItem = "";
+	public static string HeldName = "";
 
 	// hand bones
 	private static PlayerAvatar avatar;
 	private static Il2CppSystem.EventHandler visualChanged;
 	private static float nextBoneSearch;
 	private static int boneTries;
-	private static float nextPick;
+	private static float pickAt;
 
 	// the hand's weight on the controller (1) against the game's animation (0), ItemAnimDetach
-	private static float weight = 1f;
+	private static float holdWeight = 1f;
 
 	// busy: worked out once a frame
 	private static int busyFrame = -1;
@@ -63,22 +63,22 @@ internal static partial class HeldItem
 	// the equipped tool while it is in use, else null
 	private static Tool usingTool;
 	private static bool toolUseLogged;
-	private static string lastTask = "";
+	private static string taskSeen = "";
 
 	private static bool hooked;
 	private static int placeErrors;
 
 	/// <summary>The hand bone that holds the item (moved to the VR controller), or null.</summary>
-	internal static Transform HandBone => Alive(hand) ? hand : null;
+	internal static Transform HandBone => Alive(itemHand) ? itemHand : null;
 
 	/// <summary>The same as HandBone.</summary>
 	public static Transform Hand => HandBone;
 
 	/// <summary>The character's left hand bone, null until found.</summary>
-	internal static Transform LeftHandBone => Alive(lHand) ? lHand : null;
+	internal static Transform LeftHandBone => Alive(leftBone) ? leftBone : null;
 
 	/// <summary>The character's right hand bone, null until found.</summary>
-	internal static Transform RightHandBone => Alive(rHand) ? rHand : null;
+	internal static Transform RightHandBone => Alive(rightBone) ? rightBone : null;
 
 	/// <summary>The game's visual nodes of the character the hand bones were found on (HandVfx), or null.</summary>
 	internal static CharacterVisualNodes VisualNodes { get; private set; }
@@ -87,21 +87,21 @@ internal static partial class HeldItem
 	public static bool Active => VRRig.Ready && Game.FirstPerson && Game.Driving;
 
 	/// <summary>t is under one of the character's hand bones.</summary>
-	public static bool InHands(Transform t)
+	public static bool InHands(Transform node)
 	{
-		return t != null && ((Alive(rHand) && t.IsChildOf(rHand)) || (Alive(lHand) && t.IsChildOf(lHand)));
+		return node != null && ((Alive(rightBone) && node.IsChildOf(rightBone)) || (Alive(leftBone) && node.IsChildOf(leftBone)));
 	}
 
 	/// <summary>The bone holds a tool or item the game put in it (something drawn under it besides the fingers).</summary>
 	internal static bool HoldsItem(Transform bone)
 	{
-		if (!Alive(hand) || bone == null || bone.Pointer != hand.Pointer)
+		if (!Alive(itemHand) || bone == null || bone.Pointer != itemHand.Pointer)
 		{
 			return false;
 		}
-		for (int c = 0; c < hand.childCount; c++)
+		for (int c = 0; c < itemHand.childCount; c++)
 		{
-			Transform ch = hand.GetChild(c);
+			Transform ch = itemHand.GetChild(c);
 			if (IsCarried(ch) && Shows(ch))
 			{
 				return true;
@@ -137,7 +137,7 @@ internal static partial class HeldItem
 		{
 		}
 		avatar = ply;
-		hand = lHand = rHand = null;
+		itemHand = leftBone = rightBone = null;
 		VisualNodes = null;
 		boneTries = 0;
 		nextBoneSearch = 0f;
@@ -162,7 +162,7 @@ internal static partial class HeldItem
 	{
 		boneTries = 0;
 		nextBoneSearch = 0f;
-		hand = lHand = rHand = null;
+		itemHand = leftBone = rightBone = null;
 	}
 
 	private static void FindBones()
@@ -183,15 +183,15 @@ internal static partial class HeldItem
 		{
 			SearchBones(ref l, ref r);
 		}
-		bool changed = (l != null && (lHand == null || l.Pointer != lHand.Pointer)) || (r != null && (rHand == null || r.Pointer != rHand.Pointer));
-		lHand = l;
-		rHand = r;
+		bool changed = (l != null && (leftBone == null || l.Pointer != leftBone.Pointer)) || (r != null && (rightBone == null || r.Pointer != rightBone.Pointer));
+		leftBone = l;
+		rightBone = r;
 		VisualNodes = nodes;
 		if (changed)
 		{
 			grips.Clear();
 			locks.Clear();
-			hand = lHand ?? rHand;
+			itemHand = leftBone ?? rightBone;
 			Plugin.L.LogInfo("Held item: hand bones " + (l != null ? Util.Path(l) : "left not found") + ", " + (r != null ? r.name : "right not found")
 				+ (boneTries > 1 ? " (try " + boneTries + ")" : ""));
 		}
@@ -211,7 +211,7 @@ internal static partial class HeldItem
 	// The hand bones by name, when the visual nodes don't lead to them.
 	private static void SearchBones(ref Transform l, ref Transform r)
 	{
-		Transform player = Game.PlayerT;
+		Transform player = Game.PlayerRoot;
 		if (player == null)
 		{
 			return;
@@ -314,21 +314,21 @@ internal static partial class HeldItem
 	// the left. Its item names the placement to use.
 	private static void Pick()
 	{
-		if (Time.unscaledTime < nextPick)
+		if (Time.unscaledTime < pickAt)
 		{
 			return;
 		}
-		nextPick = Time.unscaledTime + PickSeconds;
-		Transform holder = Holds(lHand) ? lHand : Holds(rHand) ? rHand : (lHand ?? rHand);
+		pickAt = Time.unscaledTime + PickSeconds;
+		Transform holder = Holds(leftBone) ? leftBone : Holds(rightBone) ? rightBone : (leftBone ?? rightBone);
 		string item = ItemName(holder);
-		if (item.Length > 0 && item != CurrentItem)
+		if (item.Length > 0 && item != HeldName)
 		{
-			CurrentItem = item;
+			HeldName = item;
 			Plugin.L.LogInfo("Held item: " + item);
 		}
-		if (holder != null && (hand == null || holder.Pointer != hand.Pointer))
+		if (holder != null && (itemHand == null || holder.Pointer != itemHand.Pointer))
 		{
-			hand = holder;
+			itemHand = holder;
 			Plugin.L.LogInfo("Held item: in the character's " + holder.name);
 		}
 	}
@@ -339,19 +339,19 @@ internal static partial class HeldItem
 	{
 		ItemCalibration.Tick();
 		FingerEditor.Tick();
-		if (!hooked && VRRig.I != null)
+		if (VRRig.I != null && !hooked)
 		{
 			// in this order, before FullBody hooks in (it reads the placed hands)
 			hooked = true;
-			VRRig.OnPoseUpdated += Place;
-			VRRig.OnPoseUpdated += HandVfx.Pose;
-			VRRig.OnPoseUpdated += ShownItems.Pose;
+			VRRig.PoseUpdated += Place;
+			VRRig.PoseUpdated += HandVfx.Pose;
+			VRRig.PoseUpdated += ShownItems.Pose;
 		}
-		if (avatar == null || Game.PlayerT == null)
+		if (avatar == null || Game.PlayerRoot == null)
 		{
 			return;
 		}
-		if ((!Alive(lHand) || !Alive(rHand)) && Time.unscaledTime >= nextBoneSearch)
+		if ((!Alive(leftBone) || !Alive(rightBone)) && Time.unscaledTime >= nextBoneSearch)
 		{
 			FindBones();
 		}
@@ -377,7 +377,7 @@ internal static partial class HeldItem
 		busyFrame = Time.frameCount;
 		busy = false;
 		usingTool = null;
-		PlayerAvatar ply = Game.Ply;
+		PlayerAvatar ply = Game.LocalPlayer;
 		if (ply == null)
 		{
 			return false;
@@ -391,17 +391,17 @@ internal static partial class HeldItem
 				if (!toolUseLogged)
 				{
 					toolUseLogged = true;
-					Plugin.L.LogInfo("Tool in use: " + tool.GetIl2CppType().Name + " - it plays its animation");
+					Plugin.L.LogInfo("Tool in use: " + tool.GetIl2CppType().Name + ", its animation plays");
 				}
 				busy = true;
 				return true;
 			}
 			PlayerTask task = ply.Navigation?.CurrentTask;
 			string name = task != null ? task.name : "";
-			if (name != lastTask)
+			if (name != taskSeen)
 			{
-				Plugin.L.LogInfo(name.Length > 0 ? "Player task: " + name : "Player task finished: " + lastTask);
-				lastTask = name;
+				Plugin.L.LogInfo(name.Length > 0 ? "Player task: " + name : "Player task finished: " + taskSeen);
+				taskSeen = name;
 			}
 			busy = task != null && !IsWalking(name.ToLowerInvariant());
 		}
@@ -420,7 +420,7 @@ internal static partial class HeldItem
 	// the carried tools with it, and with character hands the other hand on the other controller.
 	private static void Place()
 	{
-		if (!Active || !Alive(hand))
+		if (!Active || !Alive(itemHand))
 		{
 			return;
 		}
@@ -454,7 +454,7 @@ internal static partial class HeldItem
 		Quaternion rot;
 		if (own)
 		{
-			if (!HandTarget(hand, out pos, out rot))
+			if (!HandTarget(itemHand, out pos, out rot))
 			{
 				return;
 			}
@@ -462,7 +462,7 @@ internal static partial class HeldItem
 		else
 		{
 			Transform c = rig.MainHand;
-			float[] o = Current();
+			float[] o = OffsetNow();
 			rot = c.rotation * Quaternion.Euler(o[3], o[4], o[5]);
 			pos = c.position + c.rotation * new Vector3(o[0], o[1], o[2]);
 		}
@@ -486,7 +486,7 @@ internal static partial class HeldItem
 			// the tool floats in front of you / sits where you grabbed it
 			GrabTick(rig);
 		}
-		else if (own && Mirrored(hand))
+		else if (own && Mirrored(itemHand))
 		{
 			// a hand drawn mirrored holds a mirrored tool, so the tool sits in it as the game holds it
 			MirrorHeld();
@@ -508,14 +508,14 @@ internal static partial class HeldItem
 	private static void BlendHand(float target, Vector3 pos, Quaternion rot)
 	{
 		float step = Mathf.Max(1f - Mathf.Exp(-BlendRate * Time.unscaledDeltaTime), BlendMinStep);
-		weight = Mathf.MoveTowards(weight, target, step * (target < weight ? BlendToGameFaster : 1f));
-		if (weight >= 0.999f)
+		holdWeight = Mathf.MoveTowards(holdWeight, target, step * (target < holdWeight ? BlendToGameFaster : 1f));
+		if (holdWeight >= 0.999f)
 		{
-			hand.SetPositionAndRotation(pos, rot);
+			itemHand.SetPositionAndRotation(pos, rot);
 		}
-		else if (weight > 0.001f)
+		else if (holdWeight > 0.001f)
 		{
-			hand.SetPositionAndRotation(Vector3.Lerp(hand.position, pos, weight), Quaternion.Slerp(hand.rotation, rot, weight));
+			itemHand.SetPositionAndRotation(Vector3.Lerp(itemHand.position, pos, holdWeight), Quaternion.Slerp(itemHand.rotation, rot, holdWeight));
 		}
 	}
 

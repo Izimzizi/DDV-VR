@@ -33,7 +33,7 @@ internal static class Controls
 	private static readonly float[] grip = new float[2];
 	private static readonly Vector2[] stick = new Vector2[2];
 	private static int extra, prevExtra;
-	private static int frame = -1;
+	private static int polledFrame = -1;
 
 	/// <summary>XR hand index (0 = left, 1 = right) of a hand.</summary>
 	public static int Index(Hand h) => h == Hand.Main ? 1 : 0;
@@ -103,11 +103,11 @@ internal static class Controls
 	private static void Read()
 	{
 		int f = Time.frameCount;
-		if (f == frame)
+		if (f == polledFrame)
 		{
 			return;
 		}
-		frame = f;
+		polledFrame = f;
 		System.Array.Copy(held, wasHeld, held.Length);
 		prevExtra = extra;
 		if (!VRRig.Ready)

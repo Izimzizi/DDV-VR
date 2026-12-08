@@ -22,7 +22,7 @@ internal static class ToolPour
 
 	private static Vector3 bodyMid;
 
-	private static float nextFind;
+	private static float findAt;
 
 	private static string lastItem = "";
 
@@ -36,7 +36,7 @@ internal static class ToolPour
 
 	private static bool Can()
 	{
-		string n = HeldItem.CurrentItem.ToLowerInvariant();
+		string n = HeldItem.HeldName.ToLowerInvariant();
 		return n.Contains("watering");
 	}
 
@@ -45,7 +45,7 @@ internal static class ToolPour
 	{
 		ready = false;
 		VRRig rig = VRRig.I;
-		if (rig == null || !rig.TrackingValid || !HeldItem.Active || !Game.Driving || !Game.FirstPerson || SettingsMenu.Open || ItemCalibration.Active || Game.PlayerT == null || !Can())
+		if (rig == null || !rig.TrackingValid || !HeldItem.Active || !Game.Driving || !Game.FirstPerson || SettingsMenu.Open || ItemCalibration.Active || Game.PlayerRoot == null || !Can())
 		{
 			tiltedFor = 0f;
 			return;
@@ -57,11 +57,11 @@ internal static class ToolPour
 			return;
 		}
 		float now = Time.unscaledTime;
-		if (HeldItem.CurrentItem != lastItem || HeldItem.GrabVersion != grabVersion || now > nextFind || spout == null || spout.WasCollected || bodyObj == null || bodyObj.WasCollected)
+		if (HeldItem.HeldName != lastItem || HeldItem.GrabVersion != grabVersion || now > findAt || spout == null || spout.WasCollected || bodyObj == null || bodyObj.WasCollected)
 		{
-			lastItem = HeldItem.CurrentItem;
+			lastItem = HeldItem.HeldName;
 			grabVersion = HeldItem.GrabVersion;
-			nextFind = now + 2f;
+			findAt = now + 2f;
 			spout = HeldItem.FindHeld("spout");
 			bodyObj = null;
 			if (HeldItem.ToolEnds(out Transform obj, out Vector3 a, out Vector3 b))

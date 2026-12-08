@@ -21,11 +21,11 @@ public partial class Plugin : BasePlugin
 	// based on King-EJ's upstream 0.1.26.
 	public const string Version = "0.2.0";
 
-	internal static ManualLogSource L;
+	internal static ManualLogSource L { get; private set; }
 
-	internal static Plugin Instance;
+	internal static Plugin Instance { get; private set; }
 
-	internal static Harmony Harmony;
+	internal static Harmony Harmony { get; private set; }
 
 	public override void Load()
 	{
@@ -40,7 +40,7 @@ public partial class Plugin : BasePlugin
 		}
 		try
 		{
-			ClassInjector.RegisterTypeInIl2Cpp<VRBehaviour>();
+			ClassInjector.RegisterTypeInIl2Cpp<VrHost>();
 		}
 		catch (Exception ex)
 		{
@@ -49,8 +49,8 @@ public partial class Plugin : BasePlugin
 		}
 		Harmony = new Harmony(Guid);
 		InstallPatches(Harmony);
-		Game.Install();
-		SpawnHost();
+		Game.ApplyPatches();
+		CreateHost();
 		L.LogInfo("Disney Dreamlight Valley VR " + Version + " (DDV-VR fork) loaded (Unity " + Application.unityVersion + ", "
 			+ SystemInfo.graphicsDeviceType + ")");
 		L.LogInfo("Settings: View " + ViewMode.Value + ", diorama 1:" + DioramaScale.Value + ", AimWithHand " + AimWithHand.Value);
@@ -59,31 +59,31 @@ public partial class Plugin : BasePlugin
 	// Each part of the mod that patches game, Unity or Rewired methods installs its own patches.
 	private static void InstallPatches(Harmony h)
 	{
-		GameControls.Install(h);
-		VrGlyphs.Install(h);
-		HapticCues.Install(h);
-		global::DDVVR.ToolDiag.Install(h);
-		global::DDVVR.ToolSwing.Install(h);
-		StartupSkip.Install(h);
-		KeepOnReset.Install(h);
-		RenderFix.Install(h);
-		EyeMatch.Install(h);
-		TemporalAA.Install(h);
-		Dlss.Install(h);
-		EyeCameras.Install(h);
-		FrameSubmit.Install(h);
-		HeadAudio.Install(h);
+		GameControls.ApplyPatches(h);
+		VrGlyphs.ApplyPatches(h);
+		HapticCues.ApplyPatches(h);
+		global::DDVVR.ToolDiag.ApplyPatches(h);
+		global::DDVVR.ToolSwing.ApplyPatches(h);
+		StartupSkip.ApplyPatches(h);
+		KeepOnReset.ApplyPatches(h);
+		RenderFix.ApplyPatches(h);
+		EyeMatch.ApplyPatches(h);
+		TemporalAA.ApplyPatches(h);
+		Dlss.ApplyPatches(h);
+		EyeCameras.ApplyPatches(h);
+		FrameSubmit.ApplyPatches(h);
+		HeadAudio.ApplyPatches(h);
 	}
 
 	/// <summary>Makes the hidden object that carries the VR behaviour (again, if the game destroyed it).</summary>
-	internal static void SpawnHost()
+	internal static void CreateHost()
 	{
 		try
 		{
 			GameObject host = new GameObject("DDVVR");
 			KeepOnReset.Keep(host);
 			host.hideFlags = HideFlags.HideAndDontSave;
-			host.AddComponent<VRBehaviour>();
+			host.AddComponent<VrHost>();
 		}
 		catch (Exception ex)
 		{
@@ -92,11 +92,11 @@ public partial class Plugin : BasePlugin
 	}
 
 	/// <summary>Logs only with [General] VerboseLogging on.</summary>
-	internal static void Verbose(string msg)
+	internal static void Verbose(string text)
 	{
-		if (VerboseLogging != null && VerboseLogging.Value)
+		if (VerboseLogging?.Value == true)
 		{
-			L.LogInfo(msg);
+			L.LogInfo(text);
 		}
 	}
 }

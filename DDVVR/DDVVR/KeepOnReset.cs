@@ -26,11 +26,11 @@ internal static class KeepOnReset
 		kept.Add(go);
 	}
 
-	public static void Install(Harmony h)
+	public static void ApplyPatches(Harmony harmony)
 	{
 		try
 		{
-			h.Patch(AccessTools.Method(typeof(global::Reset), "Start"), prefix: new HarmonyMethod(typeof(KeepOnReset), nameof(ResetStartPre)));
+			harmony.Patch(AccessTools.Method(typeof(global::Reset), "Start"), prefix: new HarmonyMethod(typeof(KeepOnReset), nameof(ResetStartPre)));
 		}
 		catch (System.Exception ex)
 		{

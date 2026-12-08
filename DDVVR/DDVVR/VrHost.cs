@@ -6,13 +6,13 @@ using UnityEngine;
 namespace DDVVR;
 
 /// <summary>
-/// The mod's one MonoBehaviour (on a hidden DontDestroyOnLoad object made by Plugin.SpawnHost).
+/// The mod's one MonoBehaviour (on a hidden DontDestroyOnLoad object made by Plugin.CreateHost).
 ///  - A second after the game's first frame it builds the rig and starts OpenXR (5 tries, 3 s apart).
 ///  - Every frame it runs the mod's modules in a fixed order (Steps); the rig's pose update runs later, just before
 ///    Unity draws, and the frame goes to the headset at the end of the frame.
 ///  - If the game destroys it, a new one is made; when the game quits, OpenXR is shut down.
 /// </summary>
-public class VRBehaviour(IntPtr ptr) : MonoBehaviour(ptr)
+public class VrHost(IntPtr ptr) : MonoBehaviour(ptr)
 {
 	private static bool rigMade;
 	private static bool quitting;
@@ -38,7 +38,7 @@ public class VRBehaviour(IntPtr ptr) : MonoBehaviour(ptr)
 	// settings, the menus and UI, held items and tools, the game's input, and last the view's own controls.
 	private static readonly Step[] Steps =
 	{
-		new Step("tick: config / DLSS", -1, () => { Plugin.CheckConfigReload(); Dlss.Tick(); }),
+		new Step("tick: config / DLSS", -1, () => { Plugin.ConfigTick(); Dlss.Tick(); }),
 		new Step("tick: Game.Tick", PerfDiag.GameTick, Game.Tick),
 		new Step("tick: RoomScale", PerfDiag.OtherTicks, RoomScale.Tick),
 		new Step("tick: FirstPersonBody", PerfDiag.OtherTicks, () => FirstPersonBody.Apply(Game.FirstPerson)),
@@ -135,7 +135,7 @@ public class VRBehaviour(IntPtr ptr) : MonoBehaviour(ptr)
 	{
 		for (int attempt = 1; attempt <= 5 && !VRRig.Ready; attempt++)
 		{
-			if (VRRig.I != null && VRRig.I.TryStartOpenXR(attempt))
+			if (VRRig.I != null && VRRig.I.OpenXrStart(attempt))
 			{
 				yield break;
 			}
@@ -159,7 +159,7 @@ public class VRBehaviour(IntPtr ptr) : MonoBehaviour(ptr)
 			}
 			catch (Exception ex)
 			{
-				Plugin.L.LogError("End of frame failed: " + ex.Message);
+				Plugin.L.LogError("End-of-frame step failed: " + ex.Message);
 			}
 			PerfDiag.Add(PerfDiag.EndOfFrame, t0);
 		}
@@ -179,6 +179,6 @@ public class VRBehaviour(IntPtr ptr) : MonoBehaviour(ptr)
 			return;
 		}
 		Plugin.L.LogWarning("The game destroyed the VR behaviour: making a new one");
-		Plugin.SpawnHost();
+		Plugin.CreateHost();
 	}
 }

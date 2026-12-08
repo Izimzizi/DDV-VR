@@ -20,13 +20,13 @@ internal static class Gestures
 	public static bool WristLook { get; private set; }
 
 	private static float wristSince = -1f;
-	private static HudMenu hud;
+	private static HudMenu hudRoot;
 	private static readonly bool[] gripWasHeld = new bool[2];
 	private static float mouthLogged;
 
 	private static float waveCooldown;
 
-	private static PlayerNavigation nav;
+	private static PlayerNavigation walker;
 
 	public static void Update()
 	{
@@ -99,7 +99,7 @@ internal static class Gestures
 		bool behind = local.z < 0.02f && local.z > -0.35f;
 		bool height = local.y > -0.35f && local.y < 0.15f;
 		bool side = Mathf.Abs(local.x) > 0.05f && Mathf.Abs(local.x) < 0.4f;
-		if (justGripped && behind && height && side && !Game.MenuContext)
+		if (justGripped && behind && height && side && !Game.InMenu)
 		{
 			Controls.Haptic(h, 0.4f, 0.05f);
 			OpenInventory();
@@ -111,16 +111,16 @@ internal static class Gestures
 	{
 		try
 		{
-			if (hud == null || hud.WasCollected)
+			if (hudRoot == null || hudRoot.WasCollected)
 			{
-				hud = UnityEngine.Object.FindObjectOfType<HudMenu>();
+				hudRoot = UnityEngine.Object.FindObjectOfType<HudMenu>();
 			}
-			if (hud == null)
+			if (hudRoot == null)
 			{
 				Plugin.L.LogInfo("Gesture: inventory - the HUD isn't loaded");
 				return;
 			}
-			hud.OnInventoryClicked();
+			hudRoot.OnInventoryClicked();
 			Plugin.L.LogInfo("Gesture: reach over the shoulder -> inventory");
 		}
 		catch (Exception ex)
@@ -250,17 +250,17 @@ internal static class Gestures
 	private static void Talk()
 	{
 		waveCooldown = Time.unscaledTime + 2f;
-		if (Game.MenuContext || !Game.Driving)
+		if (Game.InMenu || !Game.Driving)
 		{
 			return;
 		}
 		try
 		{
-			if (nav == null || nav.WasCollected)
+			if (walker == null || walker.WasCollected)
 			{
-				nav = UnityEngine.Object.FindObjectOfType<PlayerNavigation>();
+				walker = UnityEngine.Object.FindObjectOfType<PlayerNavigation>();
 			}
-			GameObject target = nav != null ? nav.CurrentInteractible : null;
+			GameObject target = walker != null ? walker.CurrentInteractible : null;
 			Character villager = target != null ? target.GetComponentInParent<Character>() : null;
 			if (villager == null)
 			{

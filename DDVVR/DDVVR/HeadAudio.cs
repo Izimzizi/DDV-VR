@@ -33,12 +33,12 @@ internal static class HeadAudio
 	private static Quaternion keptRot;
 	private static Transform moved;
 
-	public static void Install(Harmony h)
+	public static void ApplyPatches(Harmony harmony)
 	{
 		try
 		{
-			h.Patch(AccessTools.Method(typeof(AkGameObj), nameof(AkGameObj.UpdateImpl)), prefix: new HarmonyMethod(typeof(HeadAudio), nameof(BeforeWwiseReads)), postfix: new HarmonyMethod(typeof(HeadAudio), nameof(AfterWwiseRead)));
-			h.Patch(AccessTools.Method(typeof(AkAudioListener), "OnEnable"), postfix: new HarmonyMethod(typeof(HeadAudio), nameof(ListenerEnabled)));
+			harmony.Patch(AccessTools.Method(typeof(AkGameObj), nameof(AkGameObj.UpdateImpl)), prefix: new HarmonyMethod(typeof(HeadAudio), nameof(BeforeWwiseReads)), postfix: new HarmonyMethod(typeof(HeadAudio), nameof(AfterWwiseRead)));
+			harmony.Patch(AccessTools.Method(typeof(AkAudioListener), "OnEnable"), postfix: new HarmonyMethod(typeof(HeadAudio), nameof(ListenerEnabled)));
 		}
 		catch (Exception ex)
 		{

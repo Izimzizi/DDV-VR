@@ -31,13 +31,13 @@ internal static class RoomScale
 	{
 		VRRig rig = VRRig.I;
 		PlayerAvatarAccess();
-		if (!Plugin.RoomScale.Value || rig == null || !VRRig.Ready || !rig.TrackingValid || !Game.FirstPerson || !Game.Driving || Game.MenuContext
-			|| Game.BuildMode || Game.InCutscene || Game.PlayerT == null || HeldItem.PlayerBusy())
+		if (!Plugin.RoomScale.Value || rig == null || !VRRig.Ready || !rig.TrackingValid || !Game.FirstPerson || !Game.Driving || Game.InMenu
+			|| Game.BuildMode || Game.CutsceneOn || Game.PlayerRoot == null || HeldItem.PlayerBusy())
 		{
 			following = false;
 			return;
 		}
-		Transform ply = Game.PlayerT;
+		Transform ply = Game.PlayerRoot;
 		float s = VRRig.S;
 		// your neck: the eyes sit in front of it, so a nod or a look down doesn't count as a step
 		Vector3 look = rig.Head.forward;
@@ -102,7 +102,7 @@ internal static class RoomScale
 
 	private static void PlayerAvatarAccess()
 	{
-		Transform p = Game.PlayerT;
+		Transform p = Game.PlayerRoot;
 		if (p != agentOf || agent == null || agent.WasCollected)
 		{
 			agentOf = p;
@@ -110,7 +110,7 @@ internal static class RoomScale
 			try
 			{
 				// the game's own (the stick sets its velocity); a child's GetComponentInChildren found another, off
-				agent = Game.Ply != null ? Game.Ply.Agent : null;
+				agent = Game.LocalPlayer != null ? Game.LocalPlayer.Agent : null;
 				if (agent == null && p != null)
 				{
 					agent = p.GetComponentInChildren<NavMeshAgent>();
@@ -138,7 +138,7 @@ internal static class RoomScale
 		// ground away right round the character (so nothing can be placed next to it). The stick turns walking
 		// on first (ControlSchemesUtil.MoveWithAxes: PlayerAvatar.ChangeMovementEnabled(true) - the obstacle off,
 		// a frame later the agent on); the same here, then the agent moves the character.
-		PlayerAvatar ply = Game.Ply;
+		PlayerAvatar ply = Game.LocalPlayer;
 		if (ply != null && Time.unscaledTime >= nextEnable)
 		{
 			nextEnable = Time.unscaledTime + 0.5f;

@@ -104,7 +104,7 @@ internal static class FlatCamera
 	/// <summary>A camera the mod stopped drawing to the window (or the game camera itself).</summary>
 	public static bool IsFlat(Camera c)
 	{
-		return c != null && (silenced.ContainsKey(c.Pointer) || (Game.MainCam != null && c.Pointer == Game.MainCam.Pointer));
+		return c != null && (silenced.ContainsKey(c.Pointer) || (Game.GameCam != null && c.Pointer == Game.GameCam.Pointer));
 	}
 
 	/// <summary>The layers the eyes draw: everything the silenced cameras drew (layer 0 always). [UI] HudOnScreen
@@ -119,9 +119,9 @@ internal static class FlatCamera
 				mask |= entry.mask;
 			}
 		}
-		if (Game.MainCam != null && !Game.MainCam.WasCollected)
+		if (Game.GameCam != null && !Game.GameCam.WasCollected)
 		{
-			mask |= Game.MainCam.cullingMask;
+			mask |= Game.GameCam.cullingMask;
 		}
 		if (Plugin.HudOnScreen.Value && !WorldPrompts.Active && !Watch.Active)
 		{

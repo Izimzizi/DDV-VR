@@ -20,7 +20,7 @@ internal static class HapticCues
 	private static float bitePulseAt = -1f;
 	private static int bitePulsesLeft;
 
-	public static void Install(Harmony h)
+	public static void ApplyPatches(Harmony harmony)
 	{
 		int n = 0;
 		HarmonyMethod post = new HarmonyMethod(typeof(HapticCues), nameof(ActionPost));
@@ -35,7 +35,7 @@ internal static class HapticCues
 			}
 			try
 			{
-				h.Patch(m, postfix: post);
+				harmony.Patch(m, postfix: post);
 				n++;
 			}
 			catch (Exception ex)
@@ -50,7 +50,7 @@ internal static class HapticCues
 	{
 		try
 		{
-			if (avatar == null || Game.PlayerT == null || avatar.transform.Pointer != Game.PlayerT.Pointer)
+			if (avatar == null || Game.PlayerRoot == null || avatar.transform.Pointer != Game.PlayerRoot.Pointer)
 			{
 				return;
 			}

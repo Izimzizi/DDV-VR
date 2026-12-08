@@ -114,7 +114,7 @@ internal static class FullBody
 	private static Transform player;
 	private static bool hooked;
 	private static int logs;
-	private static float nextCheck;
+	private static float checkAt;
 	private static string signature;
 
 	// the clone: its root (placed on the game's visual root), every copied bone with its game bone, the renderers
@@ -192,21 +192,21 @@ internal static class FullBody
 
 	/// <summary>The character's hands are on the controllers and drawn (in play and in the game's menus; not in
 	/// cutscenes): the whole body, or full body off its hands only.</summary>
-	public static bool HandsOn => On && built && (HeldItem.Active || Game.MenuContext);
+	public static bool HandsOn => On && built && (HeldItem.Active || Game.InMenu);
 
 	public static bool IsOurs(Transform t) => t != null && t.name.StartsWith(ObjName);
 
 	public static void Tick()
 	{
-		if (!hooked && VRRig.I != null)
+		if (VRRig.I != null && !hooked)
 		{
 			// after HeldItem.Place (it hooks in an earlier step)
 			hooked = true;
-			VRRig.OnPoseUpdated += Pose;
+			VRRig.PoseUpdated += Pose;
 		}
-		if (Game.PlayerT != player)
+		if (Game.PlayerRoot != player)
 		{
-			player = Game.PlayerT;
+			player = Game.PlayerRoot;
 			Destroy("the player changed");
 		}
 		if (!eyeHooked)
@@ -250,11 +250,11 @@ internal static class FullBody
 			}
 			return;
 		}
-		if (Time.unscaledTime < nextCheck)
+		if (Time.unscaledTime < checkAt)
 		{
 			return;
 		}
-		nextCheck = Time.unscaledTime + 1f;
+		checkAt = Time.unscaledTime + 1f;
 		try
 		{
 			string sig = Signature();
@@ -357,14 +357,14 @@ internal static class FullBody
 			Tool eq = null;
 			try
 			{
-				eq = Game.Ply?.Toolbox?.EquippedTool;
+				eq = Game.LocalPlayer?.Toolbox?.EquippedTool;
 			}
 			catch
 			{
 			}
 			Plugin.L.LogInfo("Full body: building again - added: " + (added.Count > 0 ? string.Join(", ", added) : "none")
 				+ "; gone: " + (gone.Count > 0 ? string.Join(", ", gone) : "none")
-				+ "; held item " + HeldItem.CurrentItem + ", equipped " + (eq != null ? eq.GetIl2CppType().Name + (eq.IsEquippingTool ? " (equipping)" : "") + (eq.IsUsingTool ? " (in use)" : "") : "none")
+				+ "; held item " + HeldItem.HeldName + ", equipped " + (eq != null ? eq.GetIl2CppType().Name + (eq.IsEquippingTool ? " (equipping)" : "") + (eq.IsUsingTool ? " (in use)" : "") : "none")
 				+ ", busy " + HeldItem.PlayerBusy() + ", item hand " + (HeldItem.HandBone != null ? HeldItem.HandBone.name : "none"));
 		}
 		sigNamesBuilt.Clear();
@@ -378,7 +378,7 @@ internal static class FullBody
 	{
 		try
 		{
-			Tool eq = Game.Ply?.Toolbox?.EquippedTool;
+			Tool eq = Game.LocalPlayer?.Toolbox?.EquippedTool;
 			return eq != null ? eq.GetIl2CppType().Name + (eq.IsEquippingTool ? " (equipping)" : "") : "none";
 		}
 		catch
@@ -606,7 +606,7 @@ internal static class FullBody
 		try
 		{
 			// the game's walking agent (the stick sets its velocity)
-			agent = Game.Ply != null ? Game.Ply.Agent : player.GetComponentInChildren<NavMeshAgent>(true);
+			agent = Game.LocalPlayer != null ? Game.LocalPlayer.Agent : player.GetComponentInChildren<NavMeshAgent>(true);
 		}
 		catch
 		{
@@ -620,7 +620,7 @@ internal static class FullBody
 			+ ", legs " + (legL != null ? "L" : "-") + (legR != null ? "R" : "-") + ", forearm twist bones " + armL.Twist.Count + " / " + armR.Twist.Count
 			+ ", fingers " + armL.OtherFingers.Count + " / " + armR.OtherFingers.Count + ", thumb " + (armL.HasThumb ? "L" : "-") + (armR.HasThumb ? "R" : "-")
 			+ ", eyes " + (gameEyeL != null && gameEyeR != null ? "yes" : "no") + ", body turn " + (gameBody != null ? gameBody.name : "-")
-			+ "; built in a menu " + Game.MenuContext + ", cutscene " + Game.InCutscene + ", equipped " + EquippedName());
+			+ "; built in a menu " + Game.InMenu + ", cutscene " + Game.CutsceneOn + ", equipped " + EquippedName());
 	}
 
 	// The rig has one bone for the middle, ring and little fingers (Finger2) beside the index (Finger1); some skin
@@ -1788,7 +1788,7 @@ internal static class FullBody
 	{
 		if (built && why != null && destroyLogs++ < 20)
 		{
-			Plugin.L.LogInfo("Full body: thrown away (" + why + "); menu " + Game.MenuContext + ", cutscene " + Game.InCutscene + ", first person " + Game.FirstPerson);
+			Plugin.L.LogInfo("Full body: thrown away (" + why + "); menu " + Game.InMenu + ", cutscene " + Game.CutsceneOn + ", first person " + Game.FirstPerson);
 		}
 		built = false;
 		signature = null;
@@ -1830,7 +1830,7 @@ internal static class FullBody
 
 	// ---------- every frame: the animated pose, before anything moves the game's bones ----------
 
-	/// <summary>VRRig.BeforeRender, before OnPoseUpdated: the clone takes the game's animated pose (HeldItem moves
+	/// <summary>VRRig.BeforeRender, before PoseUpdated: the clone takes the game's animated pose (HeldItem moves
 	/// the game's hands and feet later this frame).</summary>
 	public static void CopyPose()
 	{
@@ -2005,7 +2005,7 @@ internal static class FullBody
 
 	private static void UpperRest()
 	{
-		bool want = ((HeldItem.Active && Game.Driving) || Game.MenuContext) && !Game.InCutscene;
+		bool want = ((HeldItem.Active && Game.Driving) || Game.InMenu) && !Game.CutsceneOn;
 		restW = Mathf.MoveTowards(restW, want ? 1f : 0f, Time.unscaledDeltaTime / RestBlend);
 		if (restW <= 0f)
 		{
@@ -2031,7 +2031,7 @@ internal static class FullBody
 		catch
 		{
 		}
-		bool still = !walking && Game.Driving && !Game.InCutscene && !HeldItem.PlayerBusy();
+		bool still = !walking && Game.Driving && !Game.CutsceneOn && !HeldItem.PlayerBusy();
 		float dt = Time.unscaledDeltaTime;
 		stillFor = still ? stillFor + dt : 0f;
 		float want = stillFor > 0.4f ? 1f : 0f;
@@ -2073,7 +2073,7 @@ internal static class FullBody
 		}
 		try
 		{
-			bool menu = Game.MenuContext;
+			bool menu = Game.InMenu;
 			if (!menu && !HeldItem.Active)
 			{
 				// the game has the hands (a cutscene, sitting...): the clone shows the game's pose
@@ -2085,7 +2085,7 @@ internal static class FullBody
 				return;
 			}
 			Vector3 up = Vector3.up;
-			if (!Game.InCutscene)
+			if (!Game.CutsceneOn)
 			{
 				Untwist();
 			}
@@ -2097,7 +2097,7 @@ internal static class FullBody
 			// In first person your eyes are in the character's head, so the torso goes under them in a menu too:
 			// its arms reach your controllers either way, and a body left where the game stands it folded them
 			// back (a "menu" that stays on after loading in, with the game's camera off and walking on).
-			if ((!menu || Game.FirstPerson) && !Game.InCutscene)
+			if ((!menu || Game.FirstPerson) && !Game.CutsceneOn)
 			{
 				Torso(rig, up, fwd);
 				if (calibrated)
@@ -2287,7 +2287,7 @@ internal static class FullBody
 			facing = gameFacing;
 			hasFacing = true;
 		}
-		if (Plugin.BodyFacesHead.Value && rig != null && rig.TrackingValid && HeldItem.Active && !Game.MenuContext && !Game.InCutscene && Game.Driving && !HeldItem.PlayerBusy())
+		if (Plugin.BodyFacesHead.Value && rig != null && rig.TrackingValid && HeldItem.Active && !Game.InMenu && !Game.CutsceneOn && Game.Driving && !HeldItem.PlayerBusy())
 		{
 			Vector3 hf = rig.Head.forward;
 			hf.y = 0f;
@@ -2296,7 +2296,7 @@ internal static class FullBody
 				want = TorsoYaw(rig, hf.normalized);
 			}
 		}
-		else if (Game.MenuContext && Game.FirstPerson && !Game.InCutscene && rig != null && rig.TrackingValid)
+		else if (Game.InMenu && Game.FirstPerson && !Game.CutsceneOn && rig != null && rig.TrackingValid)
 		{
 			// In a menu the body takes the game's facing, but its arms still reach your controllers: a menu that
 			// stays on after loading in (log: torso drifting to 180 deg off your head while "Menu on") turned the

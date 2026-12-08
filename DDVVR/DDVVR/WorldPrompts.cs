@@ -31,7 +31,7 @@ internal static class WorldPrompts
 	private static readonly Dictionary<IntPtr, Prompt> prompts = new Dictionary<IntPtr, Prompt>();
 	private static readonly Dictionary<IntPtr, string> typeNames = new Dictionary<IntPtr, string>();
 	private static readonly HashSet<string> logged = new HashSet<string>();
-	private static float nextScan;
+	private static float scanAt;
 	private static bool hooked;
 	private static int warns;
 
@@ -42,14 +42,14 @@ internal static class WorldPrompts
 
 	public static void Tick()
 	{
-		if (!hooked && VRRig.I != null)
+		if (VRRig.I != null && !hooked)
 		{
 			hooked = true;
-			VRRig.OnPoseUpdated += Place;
+			VRRig.PoseUpdated += Place;
 		}
 		if (canvas != null && !canvas.WasCollected)
 		{
-			bool on = Active && !Game.MenuContext;
+			bool on = Active && !Game.InMenu;
 			if (canvas.enabled != on)
 			{
 				canvas.enabled = on;
@@ -60,11 +60,11 @@ internal static class WorldPrompts
 			PickerUp = false;
 			return;
 		}
-		if (Time.unscaledTime < nextScan)
+		if (Time.unscaledTime < scanAt)
 		{
 			return;
 		}
-		nextScan = Time.unscaledTime + 0.3f;
+		scanAt = Time.unscaledTime + 0.3f;
 		try
 		{
 			Scan();
@@ -127,7 +127,7 @@ internal static class WorldPrompts
 		return n;
 	}
 
-	private static bool ScreenOnly(string type)
+	private static bool OnlyOnScreen(string type)
 	{
 		foreach (string part in (Plugin.ScreenOnlyPrompts.Value ?? "").Split(','))
 		{
@@ -180,7 +180,7 @@ internal static class WorldPrompts
 				continue;
 			}
 			string type = TypeOf(g);
-			if (ScreenOnly(type))
+			if (OnlyOnScreen(type))
 			{
 				picker = true;
 				continue;
@@ -236,7 +236,7 @@ internal static class WorldPrompts
 		}
 		Vector3 eye = rig.Head.position;
 		Vector3 look = rig.Head.forward;
-		Transform me = Game.PlayerT;
+		Transform me = Game.PlayerRoot;
 		float s = VRRig.S;
 		float fade = 1f - Mathf.Exp(-10f * Time.unscaledDeltaTime);
 		foreach (Prompt p in prompts.Values)
@@ -296,7 +296,7 @@ internal static class WorldPrompts
 			{
 				if (warns++ < 10)
 				{
-					Plugin.L.LogWarning("World prompt: " + ex.Message);
+					Plugin.L.LogWarning("World prompts failed: " + ex.Message);
 				}
 			}
 		}

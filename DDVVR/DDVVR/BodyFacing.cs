@@ -24,13 +24,13 @@ internal static class BodyFacing
 
 	private static float stillFor;
 
-	private static float nextFind;
+	private static float findAt;
 
 	public static void Tick()
 	{
 		try
 		{
-			Transform p = Game.PlayerT;
+			Transform p = Game.PlayerRoot;
 			if (p != player)
 			{
 				// a new character: put the old body back and find the new one
@@ -47,10 +47,10 @@ internal static class BodyFacing
 			{
 				body = null;
 			}
-			if (body == null && player != null && Time.unscaledTime > nextFind)
+			if (body == null && player != null && Time.unscaledTime > findAt)
 			{
 				// the body may be built after the character: look again now and then until it is there
-				nextFind = Time.unscaledTime + 2f;
+				findAt = Time.unscaledTime + 2f;
 				body = FindBody(player);
 				if (body != null)
 				{
@@ -64,7 +64,7 @@ internal static class BodyFacing
 			}
 			VRRig rig = VRRig.I;
 			long tq = PerfDiag.Now;
-			bool on = Plugin.BodyFacesHead.Value && rig != null && rig.TrackingValid && Game.FirstPerson && Game.Driving && !Game.MenuContext && !Game.BuildMode && !Game.InCutscene && !HeldItem.PlayerBusy();
+			bool on = Plugin.BodyFacesHead.Value && rig != null && rig.TrackingValid && Game.FirstPerson && Game.Driving && !Game.InMenu && !Game.BuildMode && !Game.CutsceneOn && !HeldItem.PlayerBusy();
 			PerfDiag.Named("tick: BodyFacing busy check", tq);
 			Quaternion want = bodyRest;
 			// standing still: the character itself turns to where you look, so the game highlights and uses
@@ -78,13 +78,13 @@ internal static class BodyFacing
 			{
 				Vector3 f = rig.Head.forward;
 				f.y = 0f;
-				if (f.sqrMagnitude > 0.01f && stillFor > 0.25f && Game.Ply != null)
+				if (f.sqrMagnitude > 0.01f && stillFor > 0.25f && Game.LocalPlayer != null)
 				{
 					Quaternion face = Quaternion.LookRotation(f.normalized, Vector3.up);
 					if (Quaternion.Angle(player.rotation, face) > 3f)
 					{
 						long tr = PerfDiag.Now;
-						Game.Ply.ForceAvatarRotation(face);
+						Game.LocalPlayer.ForceAvatarRotation(face);
 						PerfDiag.Named("tick: BodyFacing turn character (game)", tr);
 					}
 				}
