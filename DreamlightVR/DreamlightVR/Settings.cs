@@ -42,7 +42,7 @@ public partial class Plugin
 	internal static ConfigEntry<string> SteamPadMode /* Mode */, SteamPadButtons /* ExtraButtons */;
 
 	// [Hands]: hands, tools and what the character holds
-	internal static ConfigEntry<bool> FingerTouch, GrabTools, PhysicalSwing, AimWithTool, PhysicalPour, PhysicalCast, TwoHandedReel;
+	internal static ConfigEntry<bool> FingerTouch, GrabTools, FloatTools, PhysicalSwing, AimWithTool, PhysicalPour, PhysicalCast, TwoHandedReel;
 	internal static ConfigEntry<bool> RodInHand, RewardsInHand, RewardFollowsHand, ItemAnimDetach;
 	internal static ConfigEntry<float> LooseToolReach, SwingSpeed, CastSpeed, YankSpeed, ReelCrankDegrees, RewardHeight, RewardScale;
 	internal static ConfigEntry<string> ToolsHand, ToolHeadEnds, HandOffsets, RewardRotation, HeldItemOffsets;
@@ -259,7 +259,9 @@ public partial class Plugin
 		FingerTouch = hands.Flag("FingerTouch", true,
 			"The character's fingers copy yours on the controller: the grip curls the middle, ring and little fingers, the index curls when it touches the trigger and further as you pull, the thumb curls when it rests on the stick, the thumb rest or a face button. A hand holding a tool keeps the game's grip.");
 		GrabTools = hands.Flag("GrabTools", true,
-			"Hands: a tool you choose floats in front of you; grip close to it to take it: the tool stays where it is and your hand closes on its handle there, in either hand alike, while the grip is held (let go: it floats back). The other hand can hold it too at its own point (the tool aims between your hands); with the fishing rod it takes the reel's crank. Off = it appears in the character's hand.");
+			"Hands: a tool you choose floats in front of you (FloatTools); grip close to it to take it: the tool stays where it is and your hand closes on its handle there, in either hand alike, while the grip is held (let go: it floats back). The other hand can hold it too at its own point (the tool aims between your hands); with the fishing rod it takes the reel's crank. Off = it appears in the character's hand.");
+		FloatTools = hands.Flag("FloatTools", true,
+			"GrabTools: a tool you choose floats in front of you until you grip it. Off = it goes straight into the tools hand (ToolsHand) at the game's grip and stays there until the other hand takes it (grip with the other hand while the first lets go).");
 		PhysicalSwing = hands.Flag("PhysicalSwing", true, "First person: a quick downward swing of the pickaxe or shovel uses it, like the use-tool button.");
 		SwingSpeed = hands.Number("SwingSpeed", 2.5f, "PhysicalSwing: the speed the tool head needs (metres per second, relative to your head).");
 		AimWithTool = hands.Flag("AimWithTool", true,

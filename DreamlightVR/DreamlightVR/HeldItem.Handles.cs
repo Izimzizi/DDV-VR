@@ -149,6 +149,9 @@ internal static partial class HeldItem
 	// [0] = the holding hand (the item hand), [1] = the second hand holding it
 	private static readonly Hold[] holds = { new Hold(), new Hold() };
 	private static readonly Hold tryHold = new Hold();
+	// FloatTools off: when the tool was picked, and how long it is left to settle in the game's hand first
+	private static float pickTime;
+	private const float SettleTime = 0.5f;
 
 	private static bool TwoHanded => holds[1].On;
 
@@ -193,6 +196,7 @@ internal static partial class HeldItem
 	private static void NewPick()
 	{
 		pickCount++;
+		pickTime = Time.unscaledTime;
 		holds[0].On = holds[1].On = false;
 		blendT = 1f;
 	}
@@ -426,6 +430,11 @@ internal static partial class HeldItem
 					tryHold.Set(holds[1]);
 					Take(rig, !heldLeft, "the other hand holds it now", tryHold);
 				}
+				else if (!Plugin.FloatTools.Value)
+				{
+					// no floating: it stays in that hand
+					return;
+				}
 				else
 				{
 					// let go: back to floating where it appeared
@@ -459,6 +468,15 @@ internal static partial class HeldItem
 		}
 		if (grabState != GrabState.Float)
 		{
+			return;
+		}
+		if (!Plugin.FloatTools.Value)
+		{
+			// no floating: the tools hand takes it once it has settled in the game's hand (the take-out animation)
+			if (Time.unscaledTime - pickTime > SettleTime && (toolLines.Count > 0 || !Handles.ContainsKey(HeldName)))
+			{
+				Take(rig, Plugin.ToolsHand.Value == "Left", "put in", null);
+			}
 			return;
 		}
 		foreach (bool left in new[] { true, false })

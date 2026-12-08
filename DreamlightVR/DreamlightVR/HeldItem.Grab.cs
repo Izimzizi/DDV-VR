@@ -166,13 +166,30 @@ internal static partial class HeldItem
 		Quaternion hr;
 		if (grabState == GrabState.Float)
 		{
-			// where an (unmirrored) hand holding it upright at that spot would be
-			if (!HandTargetAt(itemHand, rig.Root.TransformPoint(floatP), rig.Root.rotation * floatR, drawnMirrored: false, out hp, out hr))
+			if (!Plugin.FloatTools.Value)
 			{
-				return;
+				// no floating: in the tools hand at the game's grip (an unmirrored hand on that controller), taken
+				// once it has settled there (HandsTick)
+				bool left = Plugin.ToolsHand.Value == "Left";
+				Transform c = left ? rig.LeftHand : rig.RightHand;
+				if (c == null || !HandTargetAt(itemHand, c.position, c.rotation * HandFrame(left), drawnMirrored: false, out hp, out hr))
+				{
+					return;
+				}
 			}
-			// used while floating: it moves as the character's hand does in the game's animation (a swing, a dig...)
-			AddHandAnimation(ref hp, ref hr);
+			else
+			{
+				// where an (unmirrored) hand holding it upright at that spot would be, the tool turned to stand right
+				// (FloatTurns)
+				Quaternion fr = rig.Root.rotation * floatR;
+				if (!HandTargetAt(itemHand, rig.Root.TransformPoint(floatP), fr, drawnMirrored: false, out hp, out hr))
+				{
+					return;
+				}
+				FloatTurn(fr, ref hp, ref hr);
+				// used while floating: it moves as the character's hand does in the game's animation (a swing, a dig...)
+				AddHandAnimation(ref hp, ref hr);
+			}
 		}
 		else
 		{
@@ -302,6 +319,37 @@ internal static partial class HeldItem
 			restR = animR;
 			haveRest = true;
 		}
+	}
+
+	// A floating tool's turn in the float's hand frame (x right, y up = the handle line / thumb side, z forward = the
+	// knuckles: the grip frame), from each tool's hold logged in the game's hand ("Tool hold:" lines, grip frame):
+	//  - pickaxe: the head spans the grip frame's x (box x -0.42..0.35: sideways) on a shaft along +y. 90 deg round y
+	//    takes -x to forward: the longer end (42 cm, the pick) points forward.
+	//  - shovel: the blade is at +y (head at y +0.72, the D-grip end at -0.78: upside down). 180 deg round z puts the
+	//    blade down and the D-grip up, the blade's face still toward you.
+	//  - watering can: the handle along +y, the spout (item +z) along +y too and the body in front of the knuckles
+	//    (+z): it stands on its handle. 90 deg round x takes +y to forward and +z to down: on its bottom, spout ahead.
+	//  - fishing rod: as the game holds it.
+	private static readonly Dictionary<string, Vector3> FloatTurns = new Dictionary<string, Vector3>
+	{
+		["acc_pickaxe"] = new Vector3(0f, 90f, 0f),
+		["acc_gardeningShovel"] = new Vector3(0f, 0f, 180f),
+		["acc_wateringcan"] = new Vector3(90f, 0f, 0f)
+	};
+
+	// Turns the floating tool's hand frame (hp, hr) round the middle of the fist, by its FloatTurns in the float's
+	// frame fr.
+	private static void FloatTurn(Quaternion fr, ref Vector3 hp, ref Quaternion hr)
+	{
+		if (!FloatTurns.TryGetValue(HeldName, out Vector3 e))
+		{
+			return;
+		}
+		GripFrame g = Grip(itemHand);
+		Vector3 pivot = (g != null && g.Ok) ? hp + hr * (g.G + g.F * fistAlongF + g.P * fistToPalm) : hp;
+		Quaternion w = fr * Quaternion.Euler(e) * Quaternion.Inverse(fr);
+		hp = pivot + w * (hp - pivot);
+		hr = w * hr;
 	}
 
 	// The hand's move from its rest pose (in the character's space) added to a floating tool's hand pose: the tool

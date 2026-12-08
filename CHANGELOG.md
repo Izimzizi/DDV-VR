@@ -196,7 +196,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
   knob and stays on it while you crank. The fingers curl round the handle (or the knob) until their tips meet it,
   instead of closing into a fist. The held fishing rod no longer sways with the character's idle. Each tool's hold
   is recorded once per session (`Tool hold:` lines in the log, meshes in `BepInEx\dreamlightvr_tool_holds\`).
-  `[Diagnostics] ToolGripDiag` (off) shows and logs the handles and hands for testing.
+  Floating, the pickaxe points forward, the shovel stands blade down and the watering can sits on its bottom.
+  `[Hands] FloatTools` off (settings: "tools float in front") puts a picked tool straight into your tools hand,
+  where it stays until the other hand takes it. `[Diagnostics] ToolGripDiag` (off) shows and logs the handles and
+  hands for testing.
 - **The mod is now DreamlightVR** (it was DDV-VR) and is **MIT-licensed** (`LICENSE`, copyright Izimzizi and
   contributors): all of King-EJ's code has been replaced, so none of it is left. It still credits King-EJ's
   original mod as its starting point. Releases up to 0.2.0 stay under that mod's licence.

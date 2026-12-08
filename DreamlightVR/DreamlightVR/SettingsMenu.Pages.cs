@@ -100,8 +100,10 @@ internal static partial class SettingsMenu
 		Toggle("Watch shows only on a wrist look", Plugin.WristHud);
 
 		NewPage("Hands");
-		Toggle("  tools float in front - grip to take", Plugin.GrabTools,
-			"A tool you pick floats in front of you; grip near it to take it. Off = it sits in the character's hand.");
+		Toggle("  grab tools by their handles", Plugin.GrabTools,
+			"Grip near a tool's handle to hold it there, with either or both hands. Off = the tool sits in the character's hand as in the game.");
+		Toggle("  tools float in front - grip to take", Plugin.FloatTools,
+			"A tool you pick floats in front of you until you grip it; let go and it floats back. Off = it goes straight into your tools hand and stays there.");
 		Options("  tools in which hand", Plugin.ToolsHand);
 		Button("  Calibrate left hand ...", LeaveFor(() => ItemCalibration.StartHand(leftController: true)),
 			"Right grip = grab and move it, A = save, B = default, right stick click = cancel.");
