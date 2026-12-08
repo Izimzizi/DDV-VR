@@ -231,7 +231,7 @@ internal static partial class Backpack
 		bool whole = from.Amount == hd.Amount;
 		if (sp.Slot.Id != 0 && sp.Slot.Id != hd.Id && !whole)
 		{
-			No(h, "Take the whole stack to swap items");
+			No(h, "Take the whole stack");
 			FlyBack(h, true);
 			return "not moved (part of a stack onto a different item), back to its slot";
 		}
@@ -273,7 +273,7 @@ internal static partial class Backpack
 				int e = FirstEmpty(hd.Slot);
 				if (e < 0)
 				{
-					No(h, "Need a free slot to drop part of a stack\nor throw the whole stack");
+					No(h, "No free slot to split");
 					FlyBack(h, true);
 					return "not dropped: the game only drops whole slots (DropContainerInventoryStack has no amount), and part of a stack needs an empty slot to split into first; the bag is full; back to its slot";
 				}
@@ -402,8 +402,8 @@ internal static partial class Backpack
 	private static void Refuse(Hand h, Held hd, bool mouth, string what)
 	{
 		string why = what == "the game's inventory isn't loaded" ? NotReady
-			: mouth ? (what.StartsWith("consumable") || what.StartsWith("present") ? "Hold the trigger to use this" : "You can't eat this")
-			: what.StartsWith("eat") ? "Bring it to your mouth to eat it" : "This can't be used";
+			: mouth ? (what.StartsWith("consumable") || what.StartsWith("present") ? "Hold trigger to use" : "Can't eat this")
+			: what.StartsWith("eat") ? "Eat it instead" : "Can't be used";
 		No(h, why);
 		hd.ShakeAt = Time.unscaledTime;
 		Plugin.L.LogInfo("Backpack: item " + hd.Id + (mouth ? " to the mouth: " : " trigger: ") + what);
@@ -479,9 +479,10 @@ internal static partial class Backpack
 	private static TextMeshPro noText;
 	private static float noUntil;
 	private static bool noSoundLogged;
-	private static MeshRenderer noBack;
+	private static SpriteRenderer noBack;
+	private static readonly Color NoCloud = new Color(0.42f, 0.27f, 0.72f, 0.75f);
 	private const float NoPulse = 0.06f, NoGap = 0.08f, NoLabelTime = 2f, ShakeTime = 0.3f;
-	private const string NotReady = "Not ready yet, try again in a moment";
+	private const string NotReady = "Not ready yet";
 
 	// refused: two short pulses, the game's own "can't drop" sound (BackpackContent.failDropOnClickSfx), and what to do
 	// instead, on a small panel in your view for a moment (wherever you threw)
@@ -524,16 +525,34 @@ internal static partial class Backpack
 			GameObject g = new GameObject("VR_BackpackNo");
 			g.layer = UiPass.Layer;
 			noLabel = g.transform;
-			noText = Text(noLabel, "", 0.22f, new Vector2(0.5f, 0.12f), Vector3.zero);
-			noText.color = new Color(1f, 0.55f, 0.45f);
-			// behind the text (it faces away from you: +z is further)
-			noBack = Quad(noLabel, "Back", new Vector2(0.5f, 0.1f), new Color(0f, 0f, 0f, 0.6f), Vector3.forward * 0.003f);
+			noText = Text(noLabel, "", 0.2f, new Vector2(0.4f, 0.08f), Vector3.zero);
+			noText.color = Color.white;
+			// a soft purple cloud behind the text (it faces away from you: +z is further)
+			GameObject b = new GameObject("Cloud");
+			b.layer = UiPass.Layer;
+			b.transform.SetParent(noLabel, false);
+			b.transform.localPosition = Vector3.forward * 0.002f;
+			// the sprite is 2.56 units wide (256 px at 100 per unit): 0.36 x 0.12 m
+			b.transform.localScale = new Vector3(0.36f / 2.56f, 0.12f / 2.56f, 1f);
+			noBack = b.AddComponent<SpriteRenderer>();
+			noBack.sprite = Shapes.Cloud;
+			noBack.color = NoCloud;
+			// always on top: no depth test (UI/Default and TextMeshPro read unity_GUIZTestMode), drawn after the
+			// bag and the slots
+			Shader ui = Shader.Find("UI/Default");
+			if (ui != null)
+			{
+				Material m = new Material(ui) { renderQueue = 4500 };
+				m.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.Always);
+				noBack.sharedMaterial = m;
+			}
+			Material tm = noText.fontMaterial;
+			tm.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.Always);
+			tm.renderQueue = 4501;
 		}
 		bool was = noLabel.gameObject.activeSelf;
 		noLabel.gameObject.SetActive(true);
 		noText.text = why;
-		// two lines: a taller panel
-		noBack.transform.localScale = new Vector3(0.5f, why.Contains('\n') ? 0.13f : 0.07f, 1f);
 		if (!was)
 		{
 			noLabel.position = NoSpot();
@@ -575,7 +594,7 @@ internal static partial class Backpack
 		Color c = noText.color;
 		c.a = a;
 		noText.color = c;
-		noBack.material.color = new Color(0f, 0f, 0f, 0.6f * a);
+		noBack.color = new Color(NoCloud.r, NoCloud.g, NoCloud.b, NoCloud.a * a);
 	}
 
 	// 0.6 m in front of your eyes, a little below the middle of your view

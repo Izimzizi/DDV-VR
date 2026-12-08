@@ -10,7 +10,8 @@ namespace DreamlightVR;
 // BackpackHoldTurn place the handle in the hand). Your items float in front of it or above it (Backpack.Cloud.cs),
 // the backpack itself is a copy of the one your character wears (Backpack.Model.cs). While you hold it, that
 // hand's grip and trigger belong to the bag: tools aren't grabbed with it and the game doesn't get its trigger.
-//  - Let go of the grip: the bag stays where it is in the world (walk away and it stays behind).
+//  - Let go of the grip: the bag stays where it is in the world, hanging from where its handle was and still
+//    swinging (walk away and it stays behind). A free hand moving into it pushes it.
 //  - Grip near the bag (either hand): it comes back into that hand.
 //  - Bring the bag back over your shoulder and let go, or go more than [UI] BackpackFloatDistance away from the
 //    bag you left: it is put away.
@@ -86,9 +87,13 @@ internal static partial class Backpack
 
 	private static void Hold(Hand h)
 	{
+		// taken back from the world: it keeps swinging from where it is
+		if (state == State.Away)
+		{
+			swingSet = false;
+		}
 		holder = h;
 		state = State.InHand;
-		swingSet = false;
 	}
 
 	private static void PutAway()
@@ -156,6 +161,8 @@ internal static partial class Backpack
 						return;
 					}
 					state = State.Left;
+					// the handle stays where you let go; the bag keeps swinging from it
+					hangAt = root.position;
 					Controls.Haptic(holder, 0.2f, 0.03f);
 				}
 			}
@@ -197,10 +204,7 @@ internal static partial class Backpack
 		}
 		try
 		{
-			if (state == State.InHand)
-			{
-				Hang();
-			}
+			Hang();
 			CloudPlace();
 		}
 		catch (Exception ex)
@@ -209,15 +213,16 @@ internal static partial class Backpack
 		}
 	}
 
-	// The handle in the hand, the bag hanging from it: its bottom is a weight on a rod from the handle (Verlet, with
-	// damping), so it swings when the hand moves and settles straight down.
+	// The handle in the hand (or where you let go of it), the bag hanging from it: its bottom is a weight on a rod from
+	// the handle (Verlet, with damping), so it swings when the hand moves and settles straight down. A free hand moving
+	// into the bag body pushes it.
 	private static void Hang()
 	{
 		VRRig rig = VRRig.I;
 		Transform hand = holder == Hand.Main ? rig.MainHand : rig.OffHand;
 		float s = VRRig.S;
 		// the hand's scale is the view's scale: the offset stays real metres
-		Vector3 handle = hand.TransformPoint(Plugin.Vec(Plugin.BackpackHold.Value));
+		Vector3 handle = state == State.InHand ? hand.TransformPoint(Plugin.Vec(Plugin.BackpackHold.Value)) : hangAt;
 		float len = Mathf.Max(0.1f, BagBounds.size.y) * s;
 		if (!swingSet)
 		{
@@ -227,7 +232,7 @@ internal static partial class Backpack
 		float dt = Mathf.Clamp(Time.unscaledDeltaTime, 0.001f, 0.05f);
 		Vector3 velocity = (swing - swingPrev) * 0.9f;
 		swingPrev = swing;
-		swing += velocity + Vector3.down * (9.81f * s * dt * dt);
+		swing += velocity + Vector3.down * (9.81f * s * dt * dt) + Bop(dt);
 		Vector3 rod = swing - handle;
 		swing = handle + (rod.sqrMagnitude > 1e-8f ? rod.normalized : Vector3.down) * len;
 
@@ -236,10 +241,46 @@ internal static partial class Backpack
 		Vector3 fwd = Vector3.ProjectOnPlane(handle - rig.Head.position, up);
 		if (fwd.sqrMagnitude < 1e-6f)
 		{
-			fwd = Vector3.ProjectOnPlane(hand.forward, up);
+			fwd = Vector3.ProjectOnPlane(state == State.InHand ? hand.forward : root.forward, up);
 		}
 		root.position = handle;
 		root.rotation = Quaternion.LookRotation(fwd, up) * Quaternion.Euler(Plugin.Vec(Plugin.BackpackHoldTurn.Value));
+	}
+
+	private static Vector3 hangAt;
+	private static readonly bool[] bopIn = new bool[2];
+
+	// a free hand (not gripping) moving into the bag body: a push on the swinging bottom, with its velocity (the
+	// displacement this frame; the rod keeps only the part across it), and a light tap when it comes in
+	private static Vector3 Bop(float dt)
+	{
+		VRRig rig = VRRig.I;
+		Vector3 push = Vector3.zero;
+		if (root == null || root.WasCollected)
+		{
+			return push;
+		}
+		float s = VRRig.S;
+		Vector3 c = BagCentre();
+		float reach = (Mathf.Max(BagBounds.extents.x, BagBounds.extents.z) + 0.03f) * s;
+		foreach (Hand h in new[] { Hand.Main, Hand.Off })
+		{
+			int i = (int)h;
+			bool inside = !(state == State.InHand && h == holder) && !Controls.Held(h, Btn.Grip)
+				&& (HandT(h).position - c).magnitude < reach;
+			if (inside)
+			{
+				// the hand's speed in real m/s (Backpack.Use.cs); as world metres this frame, along the swing only
+				Vector3 v = HandVelocity(h) * s;
+				if (!bopIn[i] && v.magnitude > 0.2f * s)
+				{
+					Controls.Haptic(h, 0.25f, 0.02f);
+				}
+				push += v * (dt * 0.8f);
+			}
+			bopIn[i] = inside;
+		}
+		return push;
 	}
 
 	private static bool NearBag(Hand h)

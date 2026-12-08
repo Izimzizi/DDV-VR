@@ -53,12 +53,13 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - **A backpack you can look into** (instead of the flat inventory): reach over a shoulder and grip, and a copy of
   the bag your character wears comes into that hand, held by the small handle on top of the bag body (found from the
   model's bones, so the shoulder straps don't count) and hanging, front turned towards you (it swings as you move
-  your hand); the plain backpack if none is worn, and it changes when your outfit does. Let go and it stays where it
-  is in the world; grip near it to take it back; bring it over your shoulder and let go (or walk 2 m away) to put it
-  away. Your items rise out of the middle of its top when it comes out or the page changes and float above the bag,
-  its companion row moved just clear of the handle (or 15 cm in front of its front face), a page of 14 slots at a
-  time (two of the game's sets of 7: rows of 5, or each set a block of 4 over 3) in the game's slot order, as real
-  3D models with their counts (kept up to date as items come and go) (an icon card for items without a model), empty
+  your hand); the plain backpack if none is worn, and it changes when your outfit does. Let go and it stays in the
+  world, hanging from where its handle was and still swinging until it settles (a free hand moving into it pushes
+  it); grip near it to take it back; bring it over your shoulder and let go (or walk 2 m away) to put it away. Your
+  items rise out of the middle of its top when it comes out or the page changes and float above the bag, its
+  companion row moved just clear of the handle (or 15 cm in front of its front face), a page of 14 slots at a time
+  (two of the game's sets of 7: rows of 5, or each set a block of 4 over 3) in the game's slot order, as real 3D
+  models with their counts (kept up to date as items come and go) (an icon card for items without a model), empty
   slots as faint rings; after them the next set of slots you can buy (padlocked, with a buy button and its price
   over it: it opens the game's own purchase popup) and the set after that (crossed out). Touch a round page number
   at the panel's right edge with a fingertip to turn the page. The companion's slots are a row below (up to 7; the
@@ -72,12 +73,12 @@ becomes that version's section, and the release notes on GitHub are taken from i
   a consumable or open a present (0.8 s; both holds rumble rising from very mild with a ring filling around the
   item, and nothing is used if you stop sooner) (the trigger doesn't reach the game while you hold an item);
   anything refused (part of a stack with no free slot, not food, can't be used) gets one clear "no": two short sharp
-  pulses, the game's own can't-drop sound, the item shaking before it flies back, and what to do instead on a small
-  panel in your view. The game's own inventory is opened once out of sight the first time the bag comes out, for
-  eating, dropping and buying. `[UI] Backpack`, `BackpackItemSize`, `BackpackItemsPlace2`, `BackpackLayout2`,
-  `BackpackPanelGap`, `BackpackSlotsPerPage4`, `BackpackSlotsPerRow3`, `BackpackFloatDistance`,
-  `BackpackTakeAllHold`, `BackpackThrowSpeed`, `BackpackUseHold`, `BackpackEatHold`, `BackpackHold`,
-  `BackpackHoldTurn`.
+  pulses, the game's own can't-drop sound, the item shaking before it flies back, and a few words on what to do
+  instead on a small purple cloud in your view, drawn over everything. The game's own inventory is opened once out
+  of sight the first time the bag comes out, for eating, dropping and buying. `[UI] Backpack`, `BackpackItemSize`,
+  `BackpackItemsPlace2`, `BackpackLayout2`, `BackpackPanelGap`, `BackpackSlotsPerPage4`, `BackpackSlotsPerRow3`,
+  `BackpackFloatDistance`, `BackpackTakeAllHold`, `BackpackThrowSpeed`, `BackpackUseHold`, `BackpackEatHold`,
+  `BackpackHold`, `BackpackHoldTurn`.
 - **Tool ring**: holding the tool button shows your real tools in a ring around your hand instead of the flat
   wheel; reach into one to pick it (it grows and turns), let go of the button to take it. The stick still works.
   `[UI] ToolRing`, `ToolRingRadius`, `ToolRingModelSize`. The emote wheel stays the game's wheel, on the HUD screen.
