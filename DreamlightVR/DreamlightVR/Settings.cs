@@ -57,7 +57,7 @@ public partial class Plugin
 	internal static ConfigEntry<bool> Backpack;
 	internal static ConfigEntry<float> BackpackItemSize, BackpackFloatDistance;
 	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace;
-	internal static ConfigEntry<float> BackpackSlotsPerPage, BackpackSlotsPerRow, BackpackBulge;
+	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage2 */, BackpackSlotsPerRow, BackpackBulge;
 	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater;
 	internal static ConfigEntry<bool> MenusInFirstPerson, HudOnScreen;
 	internal static ConfigEntry<float> ToolCloudScale /* ToolCloudScale2 */, ToolRingRadius, ToolRingModelSize;
@@ -319,7 +319,7 @@ public partial class Plugin
 		BackpackItemSize = ui.Number("BackpackItemSize", 0.06f, "Size of each item floating above the backpack (metres).");
 		BackpackFloatDistance = ui.Number("BackpackFloatDistance", 2f, "A backpack you let go of stays where it is; it goes away when you are this far from it (metres).");
 		BackpackItemsPlace = ui.Choice("BackpackItemsPlace", "Front", "Where your items float: Front = in front of the bag, Above = over its opening.", "Front", "Above");
-		BackpackSlotsPerPage = ui.Number("BackpackSlotsPerPage", 15f, "How many slots show at a time; more slots go on further pages.");
+		BackpackSlotsPerPage = ui.Number("BackpackSlotsPerPage2", 15f, "How many slots show at a time; more slots go on further pages.");
 		BackpackSlotsPerRow = ui.Number("BackpackSlotsPerRow", 5f, "How many slots side by side in a row of the page.");
 		BackpackBulge = ui.Number("BackpackBulge", 100f, "How full the backpack looks when you take it out: the bag's isExpandBag shape, 0 (as worn) to 100.");
 		BackpackHold = ui.Text("BackpackHold", "0,-0.02,0.02", "The backpack's handle relative to the hand holding it (metres; x right, y up, z forward).");
