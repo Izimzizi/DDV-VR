@@ -169,8 +169,9 @@ internal static partial class Backpack
 		return inv != null && index >= 0 && index < inv.Size ? inv.GetSlot(index) : null;
 	}
 
-	/// <summary>What bringing that slot's item to the mouth does, or null: nothing (not food or a potion).</summary>
-	private static string MouthAction(int index, out int stars)
+	// what can be done with that slot's item: eat, elixir (drink), consumable, present (open), or null: nothing
+	// (the flat inventory's actions: BackpackContent.OnItemTapHandler)
+	private static string ItemAction(int index, out int stars)
 	{
 		stars = 0;
 		ContainerInventory.Types.Slot s = SlotAt(index);
@@ -191,6 +192,10 @@ internal static partial class Backpack
 		{
 			return "consumable";
 		}
+		if (d.TryCast<LootPresentItemData>() != null)
+		{
+			return "present";
+		}
 		if (ManaRecovered.TryGetManaRecovered(s.Item, s.State, out int mana) && mana > 0)
 		{
 			MealItemData meal = d.TryCast<MealItemData>();
@@ -200,12 +205,20 @@ internal static partial class Backpack
 		return null;
 	}
 
-	// eat one / drink one / use one of the item in that slot; false: it can't be (or the menu isn't loaded)
-	private static bool UseFromMouth(int index, out string what)
+	// one of the item in that slot: at the mouth eaten or drunk (food, elixirs), with the trigger used or opened
+	// (consumables, presents, elixirs); false: not that kind of item (what says what it is), or the menu isn't loaded
+	private static bool UseItem(int index, bool mouth, out string what)
 	{
-		what = MouthAction(index, out int stars);
+		what = ItemAction(index, out int stars);
 		if (what == null)
 		{
+			what = "nothing to " + (mouth ? "eat or drink" : "use or open");
+			return false;
+		}
+		bool fits = what == "elixir" || (mouth ? what == "eat" : what != "eat");
+		if (!fits)
+		{
+			what = what + (mouth ? ": use it with the trigger" : ": bring it to your mouth");
 			return false;
 		}
 		BackpackContent c = Content();
@@ -221,6 +234,9 @@ internal static partial class Backpack
 				break;
 			case "consumable":
 				c.ConsumeConsummable(index);
+				break;
+			case "present":
+				c.ConsumeLootPresent(index, Il2CppSystem.Threading.CancellationToken.None);
 				break;
 			default:
 				c.EatItem(index, stars);

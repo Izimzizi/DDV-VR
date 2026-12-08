@@ -17,8 +17,9 @@ namespace DreamlightVR;
 //       drops on the ground (the game only drops whole slots: part of a stack is first moved to an empty slot,
 //       yours or the companion's, then that is dropped; with the bag full it buzzes no and goes back);
 //     - anywhere else: it flies back to its slot.
-//  - Bring it to your mouth (Gestures): food is eaten, an elixir drunk, a consumable used, one per touch (take the
-//    hand away from the mouth for the next); anything else gives a short "no" buzz.
+//  - Bring it to your mouth (Gestures): food is eaten, an elixir drunk, one per touch (take the hand away from the
+//    mouth for the next). Pull the trigger of the hand holding it: a consumable is used, a present opened (an elixir
+//    drunk too). Anything else gives a "no" buzz. While you hold an item that hand's trigger doesn't reach the game.
 // The fingertip (FingerPoint) is for the buttons only: page tabs and buying.
 internal static partial class Backpack
 {
@@ -312,9 +313,15 @@ internal static partial class Backpack
 		}
 	}
 
+	// at the mouth (once per touch): eat / drink one; the trigger of the holding hand: use / open one
 	private static void Mouth(Hand h, Held hd)
 	{
 		int i = (int)h;
+		if (Controls.Pressed(h, Btn.Trigger))
+		{
+			Use(h, hd, false);
+			return;
+		}
 		if (!Gestures.AtMouth(h))
 		{
 			mouthArmed[i] = true;
@@ -325,27 +332,33 @@ internal static partial class Backpack
 			return;
 		}
 		mouthArmed[i] = false;
+		Use(h, hd, true);
+	}
+
+	private static void Use(Hand h, Held hd, bool mouth)
+	{
 		bool done;
 		string what;
+		string how = mouth ? " to the mouth: " : " trigger: ";
 		try
 		{
-			done = UseFromMouth(hd.Slot, out what);
+			done = UseItem(hd.Slot, mouth, out what);
 		}
 		catch (Exception ex)
 		{
-			Warn("mouth", ex);
+			Warn(mouth ? "mouth" : "use", ex);
 			done = false;
 			what = "failed";
 		}
 		if (!done)
 		{
 			No(h);
-			Plugin.L.LogInfo("Backpack: item " + hd.Id + " to the mouth: " + (what ?? "not food or a potion"));
+			Plugin.L.LogInfo("Backpack: item " + hd.Id + how + what);
 			return;
 		}
 		Controls.Haptic(h, 0.35f, 0.05f);
 		hd.Amount--;
-		Plugin.L.LogInfo("Backpack: item " + hd.Id + " to the mouth: " + what + ", " + hd.Amount + " left in the hand");
+		Plugin.L.LogInfo("Backpack: item " + hd.Id + how + what + ", " + hd.Amount + " left in the hand");
 		if (hd.Amount <= 0)
 		{
 			Release(h);

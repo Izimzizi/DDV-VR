@@ -26,7 +26,9 @@ namespace DreamlightVR;
 // own renderers (without the "Grass Mask" quad and the LOD1 / LOD2 copies), sized so the largest side is
 // [UI] BackpackItemSize. Items without meshes show their icon on a card. The loads are kept while the bag is out
 // (releasing them would let the meshes we draw be unloaded) and released when it is put away.
-// The cloud is rebuilt from the game's inventory events (item added / removed / moved, sorted, companion changed).
+// The cloud is rebuilt when the inventory changes: the game's inventory events (item added / removed / moved, sorted,
+// companion changed), a re-read after each of our own actions, and a comparison of the slots four times a second while
+// the bag is out (the events never arrived in backpack8 / 9).
 internal static partial class Backpack
 {
 	private sealed class SlotInfo
@@ -194,6 +196,29 @@ internal static partial class Backpack
 	private static ProfileEventDispatcher.CurrentPetChanged onPet;
 
 	private static int eventsLogged;
+	private static float sigAt;
+	private static long sigRead;
+	private static int sigLogged;
+
+	// the bag's size and each slot's item and amount, as one number
+	private static long Signature()
+	{
+		ContainerInventory inv = BackpackContent.LocalPlayerBackpack;
+		if (inv == null)
+		{
+			return 0;
+		}
+		int size = inv.Size;
+		long h = size * 7919L + inv.SizeWithoutExtras;
+		for (int i = 0; i < size; i++)
+		{
+			ContainerInventory.Types.Slot s = inv.GetSlot(i);
+			int id = s != null && s.Amount > 0 ? s.Item.ItemID : 0;
+			int n = s != null ? s.Amount : 0;
+			h = h * 1000003L + id * 31L + n;
+		}
+		return h;
+	}
 	private static readonly List<float> refreshAt = new List<float>();
 
 	// after something we asked the game for (move, drop, eat): read the inventory again in a moment
@@ -314,9 +339,24 @@ internal static partial class Backpack
 				cloudDirty = true;
 			}
 		}
+		// the game's inventory events never reached us (backpack8 / 9 logged none: picking things up didn't show), so
+		// while the bag is out its slots are compared four times a second
+		if (!cloudDirty && Time.unscaledTime >= sigAt)
+		{
+			sigAt = Time.unscaledTime + 0.25f;
+			if (Signature() != sigRead)
+			{
+				cloudDirty = true;
+				if (sigLogged++ < 10)
+				{
+					Plugin.L.LogInfo("Backpack: the inventory changed; reading it again");
+				}
+			}
+		}
 		if (cloudDirty)
 		{
 			cloudDirty = false;
+			sigRead = Signature();
 			ReadInventory();
 			CheckHeld();
 			BuildCloud();

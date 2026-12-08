@@ -68,9 +68,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
   the companion's) and it moves there, let go with a throw (faster than 1.5 m/s, away from the bag) and it drops on
   the ground (the game drops only whole slots, so part of a stack first goes to an empty slot, yours or the
   companion's; with the bag full only a whole stack can be thrown), let go anywhere else and it flies back to its
-  slot. Bring it to your mouth to eat it, drink an elixir or use a consumable, one per touch (anything else buzzes
-  no). The game's own inventory is opened once out of sight the first time the bag comes out, for eating, dropping
-  and buying. `[UI] Backpack`, `BackpackItemSize`, `BackpackItemsPlace2`, `BackpackLayout2`, `BackpackPanelGap`,
+  slot. Bring it to your mouth to eat it or drink an elixir, one per touch; pull that hand's trigger to use a
+  consumable or open a present (the trigger doesn't reach the game while you hold an item); anything else buzzes no.
+  The game's own inventory is opened once out of sight the first time the bag comes out, for eating, dropping and
+  buying. `[UI] Backpack`, `BackpackItemSize`, `BackpackItemsPlace2`, `BackpackLayout2`, `BackpackPanelGap`,
   `BackpackSlotsPerPage4`, `BackpackSlotsPerRow3`, `BackpackFloatDistance`, `BackpackTakeAllHold`,
   `BackpackThrowSpeed`, `BackpackHold`, `BackpackHoldTurn`.
 - **Tool ring**: holding the tool button shows your real tools in a ring around your hand instead of the flat
