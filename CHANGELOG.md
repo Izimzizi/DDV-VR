@@ -182,10 +182,12 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Changed
 
-- First person draws one body, posed by you, whether full body is on or off. Full body on: the whole body, as
-  before. Off: only its hands and the end of the forearms, the same hands, arms and finger tracking as full body
-  (they were a separate set of hand meshes before, and showed a second, half-tracked pair after full body had been
-  on). The game's character is always drawn as shadow only in first person.
+- First person draws one body, posed by you, and the new "Body" choice (`[View] BodyShown`, replacing the Full
+  body on / off switch `[View] FullBody`) says how much of it you see: Full body (as before), Hands only (cut at the
+  wrists) or Hand and forearm (up to the elbows). The hands, arms and finger tracking are the same in all three
+  (without full body they were a separate set of hand meshes, and showed a second, half-tracked pair after full
+  body had been on). An existing FullBody = true becomes Full body, false becomes Hand and forearm. The game's
+  character is always drawn as shadow only in first person.
 - Turning full body on in play no longer twists the arms: the body is already built at load-in, so it is never
   measured from a skeleton whose hands were just moved to the controllers.
 - The game's own render effects (weather / haze, film look, painterly look, SSAO...) are switched on the Picture
@@ -239,7 +241,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
 ### Removed
 
 - The Hide body option (`[View] HideBodyInFirstPerson`): the body is always hidden in first person, and what you
-  see is full body or its hands.
+  see is set by Body.
 - `[General] LeftHanded` and its menu row: the right controller is the main hand; tools go in either hand and
   interactions work with both.
 - `[Camera] PostProcessing` and its menu row: the eyes use the game's post-processing as the game does; single

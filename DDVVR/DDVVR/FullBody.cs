@@ -9,9 +9,10 @@ using UnityEngine.Rendering;
 
 namespace DDVVR;
 
-// First person: the character's body, posed by you. [View] FullBody on: you see the whole body from the
-// character's eyes, its arms reaching your controllers, following your head. Off: only its hands and the end of the
-// forearms (HandsCut) - the same body, the same arms and fingers, the rest of it not drawn.
+// First person: the character's body, posed by you. [View] BodyShown FullBody: you see the whole body from the
+// character's eyes, its arms reaching your controllers, following your head. HandsOnly / HandAndForearm: only its
+// hands, cut at the wrist or with the forearm up to the elbow (HandsCut) - the same body, the same arms and fingers,
+// the rest of it not drawn.
 //
 // It is a clone. The game's own character is left exactly as the game drives it, drawn as shadow only
 // (FirstPersonBody), so its shadow keeps its head and nothing the game reads (hand anchors, tools, the head the
@@ -183,8 +184,10 @@ internal static class FullBody
 	/// only; HeldItem keeps each hand on its own controller). What of it is drawn: Whole, else the hands (HandsOn).</summary>
 	public static bool On => Game.FirstPerson && VRRig.Ready;
 
-	/// <summary>[View] FullBody: the whole clone is drawn.</summary>
-	public static bool Whole => On && Plugin.FullBody.Value;
+	/// <summary>[View] BodyShown FullBody: the whole clone is drawn.</summary>
+	public static bool Whole => On && WholeChosen;
+
+	private static bool WholeChosen => Plugin.BodyShown.Value == "FullBody";
 
 	/// <summary>The character's hands are on the controllers and drawn (in play and in the game's menus; not in
 	/// cutscenes): the whole body, or full body off its hands only.</summary>
@@ -210,13 +213,18 @@ internal static class FullBody
 			eyeHooked = true;
 			Plugin.MatchCharacterSize.SettingChanged += MatchSizeChanged;
 		}
-		if (Plugin.FullBody.Value != lastFullBody)
+		if (WholeChosen != lastFullBody)
 		{
-			lastFullBody = Plugin.FullBody.Value;
+			lastFullBody = WholeChosen;
 			if (lastFullBody)
 			{
 				RemeasureEyes("full body switched on");
 			}
+		}
+		if (built && HandsCut != cutAt)
+		{
+			// hands only <-> hand and forearm
+			CutHands();
 		}
 		if (Game.CameraOn != lastCameraOn)
 		{
@@ -861,19 +869,34 @@ internal static class FullBody
 		Log("fingers split from the index: " + (notes.Count == 0 ? "no mesh on the finger bones" : string.Join("; ", notes)));
 	}
 
-	// ---------- full body off: the hands only ----------
+	// ---------- hands only / hand and forearm ----------
 
-	/// <summary>How much of the forearm full body off draws with each hand, from the wrist: 0 = the hand only,
-	/// 1 = up to the elbow.</summary>
-	private const float HandsCut = 0.35f;
+	/// <summary>How much of the forearm is drawn with each hand, from the wrist: 0 = the hand only ([View] BodyShown
+	/// HandsOnly), 1 = up to the elbow (HandAndForearm).</summary>
+	private static float HandsCut => Plugin.BodyShown.Value == "HandsOnly" ? 0f : 1f;
+
+	// the cut the hands' meshes have now
+	private static float cutAt = -1f;
 
 	private static readonly List<Mesh> handMeshes = new List<Mesh>();
 
 	// Each piece with skin on the hands gets a second renderer on the same bones that draws only the triangles of the
-	// hands, the fingers and the end of the forearm (HandsCut): what full body off shows. Its mesh is a copy of the
-	// piece's (the finger split's own copy, else a readable or measured one) with the other triangles left out.
+	// hands, the fingers and the forearm up to HandsCut: what BodyShown HandsOnly / HandAndForearm shows. Its mesh is a
+	// copy of the piece's (the finger split's own copy, else a readable or measured one) with the other triangles
+	// left out. Cut again when BodyShown changes between the two.
 	private static void CutHands()
 	{
+		cutAt = HandsCut;
+		foreach (Piece p in pieces)
+		{
+			if (p.Hands != null && !p.Hands.WasCollected)
+			{
+				UnityEngine.Object.Destroy(p.Hands.gameObject);
+			}
+			p.Hands = null;
+			p.HandShapes = 0;
+		}
+		drawn = Drawn.Nothing;
 		foreach (Mesh m in handMeshes)
 		{
 			if (m != null && !m.WasCollected)
@@ -898,7 +921,7 @@ internal static class FullBody
 				notes.Add(p.Src.name + ": failed (" + ex.Message + ")");
 			}
 		}
-		Log("hands for full body off: " + (notes.Count == 0 ? "no piece on the hands" : string.Join("; ", notes)));
+		Log("hands (forearm " + cutAt.ToString("0.##") + " of its length): " + (notes.Count == 0 ? "no piece on the hands" : string.Join("; ", notes)));
 	}
 
 	private static string CutHands(Piece p)

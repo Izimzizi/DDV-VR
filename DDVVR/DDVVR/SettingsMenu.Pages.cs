@@ -80,8 +80,8 @@ internal static partial class SettingsMenu
 		Toggle("Match the character's size", Plugin.MatchCharacterSize,
 			"The world is scaled so your eyes are at the character's eyes (your floor on its feet). Off = life size.");
 		Toggle("Body faces where you look", Plugin.BodyFacesHead, "Off = the character turns to the walking direction, as in the game.");
-		Toggle("Full body", Plugin.FullBody,
-			"See your whole body (not the head): its arms reach your controllers, it leans and crouches with you. Off = only your hands. Tools stay in your tools hand.");
+		Options("Body", Plugin.BodyShown,
+			"FullBody = your whole body (not the head): its arms reach your controllers, it leans and crouches with you. HandsOnly = just the hands. HandAndForearm = hands and forearms. Tools stay in your tools hand.");
 		Button("  Calibrate body (T-pose) ...", LeaveFor(BodyCalibration.Start),
 			"Arms straight out to the sides, hold both triggers for 2 s, let go to save: your arm length and shoulders for the full body.");
 		Toggle("Room scale", Plugin.RoomScale, "Walk around your room and the character comes with you (where it can walk).");

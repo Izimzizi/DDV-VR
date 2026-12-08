@@ -32,9 +32,9 @@ public partial class Plugin
 	internal static ConfigEntry<bool> GesturesOn /* Enabled */, WristHud;
 
 	// [View], [Diorama], [Comfort]
-	internal static ConfigEntry<string> ViewMode, BodyCalibration, TurnVignette /* [Comfort] Vignette */;
+	internal static ConfigEntry<string> ViewMode, BodyShown, BodyCalibration, TurnVignette /* [Comfort] Vignette */;
 	internal static ConfigEntry<float> YourEyeHeight;
-	internal static ConfigEntry<bool> Seated, MatchCharacterSize, BodyFacesHead, FullBody, RoomScale;
+	internal static ConfigEntry<bool> Seated, MatchCharacterSize, BodyFacesHead, RoomScale;
 	internal static ConfigEntry<float> DioramaScale /* Scale */, DioramaTableTop /* TableTop */, DioramaTableDistance /* TableDistance */;
 
 	// [OpenXR], [SteamPad], [Audio]
@@ -85,6 +85,42 @@ public partial class Plugin
 		/// <summary>A string entry that only takes one of the given values (the menu cycles through them).</summary>
 		internal ConfigEntry<string> Choice(string key, string def, string about, params string[] values) =>
 			file.Bind(name, key, def, new ConfigDescription(about, new AcceptableValueList<string>(values)));
+
+		/// <summary>The key's line is in this section of the file (bound or not).</summary>
+		internal bool Has(string key) => Raw(key) != null;
+
+		/// <summary>The value written for the key in this section of the file, bound or not (a key no longer bound
+		/// is kept there by BepInEx): for taking an old key over. Null if it isn't there.</summary>
+		internal string Raw(string key)
+		{
+			try
+			{
+				string path = file.ConfigFilePath;
+				if (!File.Exists(path))
+				{
+					return null;
+				}
+				bool inSection = false;
+				foreach (string line in File.ReadAllLines(path))
+				{
+					string t = line.Trim();
+					if (t.StartsWith("["))
+					{
+						inSection = t == "[" + name + "]";
+						continue;
+					}
+					int eq = t.IndexOf('=');
+					if (inSection && eq > 0 && !t.StartsWith("#") && t.Substring(0, eq).Trim() == key)
+					{
+						return t.Substring(eq + 1).Trim();
+					}
+				}
+			}
+			catch (IOException)
+			{
+			}
+			return null;
+		}
 	}
 
 	private void BindSettings()
@@ -174,8 +210,17 @@ public partial class Plugin
 			"First person: the world is scaled so your eyes sit at the character's eyes and your real floor at its feet. Off = life size, one real metre per game metre.");
 		BodyFacesHead = view.Flag("BodyFacesHead", true,
 			"First person: the character keeps facing where your headset faces, also when you walk sideways or back. Off = it turns towards where it walks, as the game does.");
-		FullBody = view.Flag("FullBody", false,
-			"First person: the whole body except the head is shown and follows you: its arms reach for your controllers and it leans, bends and crouches with your head. Tools stay in the hand chosen by [Hands] ToolsHand. Off = only the character's hands (and the end of the forearms) are shown, posed the same way.");
+		// replaces [View] FullBody (true / false): taken over once, the first time BodyShown isn't in the file yet
+		string oldFullBody = view.Has("BodyShown") ? null : view.Raw("FullBody");
+		BodyShown = view.Choice("BodyShown", "HandAndForearm",
+			"First person: how much of the character you see (never the head). FullBody = the whole body follows you: its arms reach for your controllers and it leans, bends and crouches with your head. "
+			+ "HandsOnly = only its hands, cut at the wrists; HandAndForearm = its hands and forearms up to the elbows. The hands and fingers move the same in all three. Tools stay in the hand chosen by [Hands] ToolsHand.",
+			"FullBody", "HandsOnly", "HandAndForearm");
+		if (oldFullBody != null)
+		{
+			BodyShown.Value = oldFullBody.Trim().Equals("true", StringComparison.OrdinalIgnoreCase) ? "FullBody" : "HandAndForearm";
+			L.LogInfo("Settings: [View] FullBody = " + oldFullBody.Trim() + " taken over as BodyShown = " + BodyShown.Value);
+		}
 		BodyCalibration = view.Text("BodyCalibration", "",
 			"FullBody: your measurements in real metres (span = fist to fist in a T-pose, drop = shoulders below the eyes, front = eyes ahead of the shoulders), recorded by \"Calibrate body (T-pose)\" in the VR settings menu. The character's arms get your length and its shoulders sit where yours are. Empty = the character's own proportions.");
 		RoomScale = view.Flag("RoomScale", true,
