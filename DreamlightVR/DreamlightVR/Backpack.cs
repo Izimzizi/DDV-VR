@@ -5,19 +5,19 @@ namespace DreamlightVR;
 
 // The backpack you can look into ([UI] Backpack), instead of the flat inventory.
 //
-// Reach over a shoulder and grip (Gestures): the backpack comes into that hand, handle in the palm, opening up
-// ([UI] BackpackHold, BackpackHoldTurn). Your items float above its opening (Backpack.Cloud.cs), the backpack itself
-// is a copy of the one your character wears (Backpack.Model.cs). While you hold it, that hand's grip and trigger
-// belong to the bag: tools aren't grabbed with it and the game doesn't get its trigger.
-//  - Pull the holding hand's trigger, or let go of the grip away from your shoulder: the bag stays floating where it
-//    is (in the rig's space, so it stays with you as you turn and move the view, like the menu panels).
-//  - Grip near the floating bag (either hand): it comes back into that hand.
+// Reach over a shoulder and grip (Gestures): the backpack comes into that hand, held by the handle at its top and
+// hanging down from it, swinging with the hand's movement like a real bag (a damped pendulum; [UI] BackpackHold,
+// BackpackHoldTurn place the handle in the hand). Your items float in front of it or above it (Backpack.Cloud.cs),
+// the backpack itself is a copy of the one your character wears (Backpack.Model.cs). While you hold it, that
+// hand's grip and trigger belong to the bag: tools aren't grabbed with it and the game doesn't get its trigger.
+//  - Let go of the grip: the bag stays where it is in the world (walk away and it stays behind).
+//  - Grip near the bag (either hand): it comes back into that hand.
 //  - Bring the bag back over your shoulder and let go, or go more than [UI] BackpackFloatDistance away from the
-//    floating bag: it is put away.
+//    bag you left: it is put away.
 // The flat inventory never opens while this is on; the HUD's inventory button still opens it.
 internal static partial class Backpack
 {
-	private enum State { Away, InHand, Floating }
+	private enum State { Away, InHand, Left }
 
 	private static State state;
 	private static Hand holder;
@@ -25,22 +25,26 @@ internal static partial class Backpack
 	private static bool hooked;
 	private static int warns;
 
-	// gripping this close to the floating bag takes it (real metres)
+	// the pendulum: the bag's bottom, now and a frame ago (world)
+	private static Vector3 swing, swingPrev;
+	private static bool swingSet;
+
+	// gripping this close to the bag takes it (real metres)
 	private const float TakeReach = 0.25f;
 
 	public static bool Active => VRRig.Ready && Plugin.Backpack.Value;
 
-	/// <summary>The bag is out (in a hand or floating).</summary>
+	/// <summary>The bag is out (in a hand or left in the world).</summary>
 	public static bool Out => state != State.Away;
 
-	/// <summary>That hand's grip and trigger belong to the bag: it holds it, or it is near the floating bag.</summary>
+	/// <summary>That hand's grip and trigger belong to the bag: it holds it, or it is near the bag left in the world.</summary>
 	public static bool OwnsHand(Hand h)
 	{
 		if (state == State.InHand)
 		{
 			return h == holder;
 		}
-		return state == State.Floating && NearBag(h);
+		return state == State.Left && NearBag(h);
 	}
 
 	/// <summary>Gestures: a grip over the shoulder.</summary>
@@ -55,14 +59,12 @@ internal static partial class Backpack
 			}
 			if (root == null || root.WasCollected)
 			{
+				// in the world, not the rig: a bag you let go of stays where it is
 				GameObject go = new GameObject("VR_Backpack");
 				root = go.transform;
-				root.SetParent(rig.Holder, false);
-				root.localScale = Vector3.one;
 			}
 			root.gameObject.SetActive(true);
-			holder = h;
-			state = State.InHand;
+			Hold(h);
 			HookOnce();
 			ModelEnsure();
 			CloudOpen();
@@ -73,6 +75,13 @@ internal static partial class Backpack
 			Warn("take out", ex);
 			PutAway();
 		}
+	}
+
+	private static void Hold(Hand h)
+	{
+		holder = h;
+		state = State.InHand;
+		swingSet = false;
 	}
 
 	private static void PutAway()
@@ -108,7 +117,7 @@ internal static partial class Backpack
 		HookEvents();
 	}
 
-	/// <summary>Each frame (VrHost): the hand's buttons move the bag between hand, air and away.</summary>
+	/// <summary>Each frame (VrHost): the grip moves the bag between hand, world and away.</summary>
 	public static void Tick()
 	{
 		if (state == State.Away)
@@ -125,14 +134,12 @@ internal static partial class Backpack
 		try
 		{
 			ModelTick();
+			// real size in the world, whatever the view's scale
+			float s = VRRig.S;
+			root.localScale = new Vector3(s, s, s);
 			if (state == State.InHand)
 			{
-				if (Controls.Pressed(holder, Btn.Trigger))
-				{
-					state = State.Floating;
-					Controls.Haptic(holder, 0.2f, 0.03f);
-				}
-				else if (!Controls.Held(holder, Btn.Grip))
+				if (!Controls.Held(holder, Btn.Grip))
 				{
 					if (Gestures.AtShoulder(holder))
 					{
@@ -140,7 +147,8 @@ internal static partial class Backpack
 						PutAway();
 						return;
 					}
-					state = State.Floating;
+					state = State.Left;
+					Controls.Haptic(holder, 0.2f, 0.03f);
 				}
 			}
 			else
@@ -149,13 +157,12 @@ internal static partial class Backpack
 				{
 					if (Controls.Pressed(h, Btn.Grip) && NearBag(h))
 					{
-						holder = h;
-						state = State.InHand;
+						Hold(h);
 						Controls.Haptic(h, 0.4f, 0.05f);
 						break;
 					}
 				}
-				if (state == State.Floating && (rig.Head.position - root.position).magnitude > Plugin.BackpackFloatDistance.Value * VRRig.S)
+				if (state == State.Left && (rig.Head.position - root.position).magnitude > Plugin.BackpackFloatDistance.Value * s)
 				{
 					PutAway();
 					return;
@@ -170,7 +177,7 @@ internal static partial class Backpack
 		}
 	}
 
-	// Just before the frame is drawn: the bag in its hand, the items over it.
+	// Just before the frame is drawn: the bag hanging from its hand, the items by it.
 	private static void Place()
 	{
 		if (state == State.Away || root == null || root.WasCollected)
@@ -179,13 +186,9 @@ internal static partial class Backpack
 		}
 		try
 		{
-			VRRig rig = VRRig.I;
 			if (state == State.InHand)
 			{
-				Transform hand = holder == Hand.Main ? rig.MainHand : rig.OffHand;
-				// the hand's scale is the view's scale: the offset stays real metres
-				root.position = hand.TransformPoint(Plugin.Vec(Plugin.BackpackHold.Value));
-				root.rotation = hand.rotation * Quaternion.Euler(Plugin.Vec(Plugin.BackpackHoldTurn.Value));
+				Hang();
 			}
 			CloudPlace();
 		}
@@ -193,6 +196,38 @@ internal static partial class Backpack
 		{
 			Warn("place", ex);
 		}
+	}
+
+	// The handle in the hand, the bag hanging from it: its bottom is a weight on a rod from the handle (Verlet, with
+	// damping), so it swings when the hand moves and settles straight down.
+	private static void Hang()
+	{
+		VRRig rig = VRRig.I;
+		Transform hand = holder == Hand.Main ? rig.MainHand : rig.OffHand;
+		float s = VRRig.S;
+		// the hand's scale is the view's scale: the offset stays real metres
+		Vector3 handle = hand.TransformPoint(Plugin.Vec(Plugin.BackpackHold.Value));
+		float len = Mathf.Max(0.1f, BagBounds.size.y) * s;
+		if (!swingSet)
+		{
+			swingSet = true;
+			swing = swingPrev = handle + Vector3.down * len;
+		}
+		float dt = Mathf.Clamp(Time.unscaledDeltaTime, 0.001f, 0.05f);
+		Vector3 velocity = (swing - swingPrev) * 0.9f;
+		swingPrev = swing;
+		swing += velocity + Vector3.down * (9.81f * s * dt * dt);
+		Vector3 rod = swing - handle;
+		swing = handle + (rod.sqrMagnitude > 1e-8f ? rod.normalized : Vector3.down) * len;
+
+		Vector3 up = (handle - swing).normalized;
+		Vector3 fwd = Vector3.ProjectOnPlane(hand.forward, up);
+		if (fwd.sqrMagnitude < 1e-6f)
+		{
+			fwd = Vector3.ProjectOnPlane(hand.up, up);
+		}
+		root.position = handle;
+		root.rotation = Quaternion.LookRotation(fwd, up) * Quaternion.Euler(Plugin.Vec(Plugin.BackpackHoldTurn.Value));
 	}
 
 	private static bool NearBag(Hand h)
