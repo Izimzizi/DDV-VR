@@ -110,6 +110,8 @@ internal static partial class SettingsMenu
 		Slider("    shovel weight", Plugin.WeightShovel, 0.25f, 0f, 3f, "0.00", "0 = no weight, 1 = normal.");
 		Slider("    watering can swing", Plugin.WeightCan, 0.25f, 0f, 3f, "0.00", "0 = held still, 1 = normal.");
 		Slider("    fishing rod weight", Plugin.WeightRod, 0.25f, 0f, 3f, "0.00", "0 = no weight, 1 = normal.");
+		Slider("  fishing rod: reel angle", Plugin.ReelAngle, 5f, -90f, 90f, "0",
+			"Turns the rod round its grip in your hand, so the reel sits where you like it (mirrored for the left hand).");
 		Button("  Set float position ...", LeaveFor(HeldItem.StartFloatEdit),
 			"With a tool floating: grip it with either hand to move and turn it, A = save for that tool, B = default, right stick click = cancel.");
 		Options("  tools in which hand", Plugin.ToolsHand);

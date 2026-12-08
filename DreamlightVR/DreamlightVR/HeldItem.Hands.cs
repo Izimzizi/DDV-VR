@@ -78,10 +78,29 @@ internal static partial class HeldItem
 		return bone != null && leftBone != null && !leftBone.WasCollected && bone.Pointer == leftBone.Pointer;
 	}
 
+	// The hand holding tools now: [Hands] ToolsHand, or (grabbing) the hand that took the tool this pick. Changing the
+	// setting takes over again.
+	private static string toolsSideNow;
+	private static string toolsSetting;
+
+	internal static bool ToolsLeftNow
+	{
+		get
+		{
+			string set = Plugin.ToolsHand.Value;
+			if (set != toolsSetting)
+			{
+				toolsSetting = set;
+				toolsSideNow = null;
+			}
+			return (toolsSideNow ?? set) == "Left";
+		}
+	}
+
 	/// <summary>Which controller a hand bone follows (left = true).</summary>
 	internal static bool OnLeftController(Transform bone)
 	{
-		bool toolsLeft = Plugin.ToolsHand.Value == "Left";
+		bool toolsLeft = ToolsLeftNow;
 		bool itemLeft = IsLeftBone(itemHand);
 		bool swap = itemLeft != toolsLeft;
 		bool boneLeft = IsLeftBone(bone);

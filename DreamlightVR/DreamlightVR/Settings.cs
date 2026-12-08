@@ -16,7 +16,7 @@ public partial class Plugin
 	// [General]
 	internal static ConfigEntry<bool> MirrorToDesktop, SnapTurn, SkipIntros, VerboseLogging, Haptics;
 	internal static ConfigEntry<float> SnapTurnAngle, SmoothTurnSpeed;
-	internal static ConfigEntry<float> WeightPickaxe, WeightShovel, WeightCan, WeightRod;
+	internal static ConfigEntry<float> WeightPickaxe, WeightShovel, WeightCan, WeightRod, ReelAngle;
 	internal static ConfigEntry<string> FloatPoses;
 	internal static ConfigEntry<string> MoveDirection;
 
@@ -271,6 +271,7 @@ public partial class Plugin
 		WeightShovel = hands.Number("ShovelWeight", 1f, "ToolWeight: how heavy the shovel feels (0 = no weight, 1 = normal, up to 3).");
 		WeightCan = hands.Number("CanWeight", 1f, "ToolWeight: how heavy the watering can feels and how strongly it swings on its handle (0 = held still, 1 = normal, up to 3).");
 		WeightRod = hands.Number("RodWeight", 1f, "ToolWeight: how heavy the fishing rod feels (0 = no weight, 1 = normal, up to 3).");
+		ReelAngle = hands.Number("ReelAngle", 0f, "GrabTools: the fishing rod held (or floating) is turned this many degrees round its grip, so the reel sits where you like it (mirrored for the left hand).");
 		FloatPoses = hands.Text("FloatPoses", "",
 			"FloatTools: where each tool floats, set with \"Set float position\" in the VR settings (name=x,y,z,pitch,yaw,roll;... in metres and degrees, from your head facing level forward). Kept for the right hand (mirrored for a left tools hand). Empty = the built-in places.");
 		PhysicalSwing = hands.Flag("PhysicalSwing", true, "First person: a quick downward swing of the pickaxe or shovel uses it, like the use-tool button.");

@@ -10,7 +10,7 @@ namespace DreamlightVR;
 /// A tool you pick floats in front of you (as if held upright at chest height; it moves with you). Grip with a hand
 /// near its handle to take it: the tool stays where it is and the hand comes to it, onto its handle. A hand holds it
 /// while its grip is held; let go and it floats back. Both hands, resting on a handle and sliding: HeldItem.Handles.cs.
-/// The character's gripping hand goes with the hand that holds it (ToolsHand follows). Nothing is saved: every time a
+/// The character's gripping hand goes with the hand that holds it, for that pick ([Hands] ToolsHand isn't changed). Every time a
 /// tool is picked it floats again.
 /// The tool is moved as a whole through one frame: the pose the character's item hand has in the game's hold of it
 /// (floating: where a hand holding it at that spot would be); everything carried keeps its place relative to it.
@@ -171,7 +171,7 @@ internal static partial class HeldItem
 			{
 				// no floating: in the tools hand at the game's grip (an unmirrored hand on that controller), taken
 				// once it has settled there (HandsTick)
-				bool left = Plugin.ToolsHand.Value == "Left";
+				bool left = ToolsLeftNow;
 				Transform c = left ? rig.LeftHand : rig.RightHand;
 				if (c == null || !HandTargetAt(itemHand, c.position, c.rotation * HandFrame(left), drawnMirrored: false, out hp, out hr))
 				{
@@ -235,6 +235,11 @@ internal static partial class HeldItem
 			// the drawn hand on the handle (before the tool: it carries the tool's objects)
 			itemHand.SetPositionAndRotation(handOn[0].Hand.P, handOn[0].Hand.R);
 		}
+		// the rod drawn rolled round its grip line by [Hands] ReelAngle (HeldItem.Rod.cs); the grip line, and so the
+		// hands on it, stay as they are
+		Vector3 dp = hp;
+		Quaternion dr = hr;
+		ReelRoll(ref dp, ref dr);
 		foreach (GrabRel g in grabRel.Values)
 		{
 			Transform t = g.T;
@@ -252,15 +257,16 @@ internal static partial class HeldItem
 					PinFishing(rod);
 				}
 			}
-			t.SetPositionAndRotation(hp + hr * g.P, hr * g.R);
+			t.SetPositionAndRotation(dp + dr * g.P, dr * g.R);
 		}
 		if (grabState == GrabState.Held)
 		{
 			ToolHoldLog.Held(grabObjs, looseT, hp, hr);
-			if (!heldLeft && HeldName == "FishingRod")
-			{
-				MirrorRodOnRight();
-			}
+		}
+		// the rod in (or floating for) the left hand is mirrored: its reel goes to that hand's side
+		if (HeldName == "FishingRod" && (grabState == GrabState.Held ? heldLeft : floatLeft))
+		{
+			MirrorRodForLeft();
 		}
 		if (grabState == GrabState.Held)
 		{

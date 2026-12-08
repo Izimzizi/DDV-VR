@@ -12,8 +12,8 @@ namespace DreamlightVR;
 /// click = cancel. The game gets no input while it is on. A saved place is kept relative to your head's level frame
 /// (your head, facing level forward) and replaces the built-in spot and turn (FloatTurns) whenever that tool floats;
 /// the bob and sway go on top of it.
-/// Places are kept for the right hand. When the tools hand is Left (as [Hands] ToolsHand is when the tool is
-/// picked - it changes to the hand that last held a tool), each place is mirrored across your head's level frame's
+/// Places are kept for the right hand. When the tools hand is Left ([Hands] ToolsHand; each pick goes back to the
+/// setting), each place is mirrored across your head's level frame's
 /// middle (x -> -x, the turn mirrored the same way), and the editor stores what it saves in its right-hand form.
 /// </summary>
 internal static partial class HeldItem
@@ -74,7 +74,7 @@ internal static partial class HeldItem
 	/// <summary>A new pick: the tool's saved float place (if any), from your head where you are now.</summary>
 	private static void FloatSavedForPick(VRRig rig)
 	{
-		floatLeft = Plugin.ToolsHand.Value == "Left";
+		floatLeft = ToolsLeftNow;
 		Pose toRoot = new Pose(rig.Root).Inverse() * HeadLevel(rig);
 		floatDefaultOn = DefaultFloatPoses.TryGetValue(HeldName, out Pose def);
 		if (floatDefaultOn)

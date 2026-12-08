@@ -78,7 +78,7 @@ internal static class ToolHoldLog
 		Vector3 palm = Dir3(hr * (HeldItem.IsLeftBone(hand) ? Vector3.Cross(g.T, g.F) : Vector3.Cross(g.F, g.T)));
 		StringBuilder log = new StringBuilder();
 		log.Append("Tool hold: ").Append(name).Append(" (grip frame: +y handle line / thumb side, +z knuckles, +x right; palm toward ")
-			.Append(V(palm)).Append("), hand ").Append(hand.name).Append(", in your ").Append(Plugin.ToolsHand.Value.ToLowerInvariant()).Append(" hand");
+			.Append(V(palm)).Append("), hand ").Append(hand.name).Append(", in your ").Append(HeldItem.ToolsLeftNow ? "left" : "right").Append(" hand");
 		List<Transform> all = new List<Transform>(objs);
 		foreach (Transform t in loose)
 		{

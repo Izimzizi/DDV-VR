@@ -210,6 +210,8 @@ internal static partial class HeldItem
 	{
 		pickCount++;
 		pickTime = Time.unscaledTime;
+		// a new pick: the tools hand is the setting's again
+		toolsSideNow = null;
 		holds[0].On = holds[1].On = false;
 		blendT = 1f;
 	}
@@ -512,7 +514,7 @@ internal static partial class HeldItem
 			// no floating: the tools hand takes it once it has settled in the game's hand (the take-out animation)
 			if (Time.unscaledTime - pickTime > SettleTime && (toolLines.Count > 0 || !Handles.ContainsKey(HeldName)))
 			{
-				Take(rig, Plugin.ToolsHand.Value == "Left", "put in", null);
+				Take(rig, ToolsLeftNow, "put in", null);
 			}
 			return;
 		}
@@ -547,10 +549,8 @@ internal static partial class HeldItem
 	private static void Take(VRRig rig, bool left, string why, Hold keep)
 	{
 		string side = left ? "Left" : "Right";
-		if (Plugin.ToolsHand.Value != side)
-		{
-			Plugin.ToolsHand.Value = side;
-		}
+		// the character's tool hand goes to the hand holding it, for this pick only ([Hands] ToolsHand isn't changed)
+		toolsSideNow = side;
 		heldLeft = left;
 		grabState = GrabState.Held;
 		holds[1].On = false;

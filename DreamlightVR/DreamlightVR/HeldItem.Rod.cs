@@ -34,15 +34,16 @@ internal static partial class HeldItem
 		return rod != null && tip != null && tip.IsChildOf(handle);
 	}
 
-	// ---------- the fishing rod in the right hand, mirrored ----------
-	// The game holds the rod in the character's left hand, reel on that hand's side. Held in the right hand it is
-	// mirrored across a plane along the rod, so the reel is on the other side of the rod for that hand (the other
-	// hand can crank it): the rod's grip, and so the hand on it, stays where it is.
+	// ---------- the fishing rod in the left hand, mirrored ----------
+	// Held in the right hand the rod is drawn as the game has it, the reel on the side you crank with the left hand
+	// (tested: mirrored there, the reel was on the wrong side). Held in the left hand, or floating for it, it is
+	// mirrored across a plane along the rod, so the reel goes to the other side: the rod's grip, and so the hand on
+	// it, stays where it is.
 	private static IntPtr mirrorHandle;
 	private static int mirrorVersion = -1;
 	private static Vector3 mirrorN;
 
-	private static void MirrorRodOnRight()
+	private static void MirrorRodForLeft()
 	{
 		if (!GrabbedRod(out FishingRod rod, out Transform handle))
 		{
@@ -56,7 +57,7 @@ internal static partial class HeldItem
 			mirrorVersion = GrabVersion;
 			ReelSide(rod, handle, out _, out Vector3 off);
 			mirrorN = off.sqrMagnitude > 1e-10f ? off.normalized : Vector3.zero;
-			Plugin.L.LogInfo(mirrorN == Vector3.zero ? "Rod mirror: no rod model to read the reel's side from - not mirrored" : "Rod mirror: in the right hand, the reel goes to the other side");
+			Plugin.L.LogInfo(mirrorN == Vector3.zero ? "Rod mirror: no rod model to read the reel's side from - not mirrored" : "Rod mirror: for the left hand, the reel goes to the other side");
 		}
 		if (mirrorN == Vector3.zero)
 		{
@@ -82,6 +83,27 @@ internal static partial class HeldItem
 			Vector3 sc = t.localScale;
 			t.localScale = new Vector3(0f - sc.x, sc.y, sc.z);
 		}
+	}
+
+	// ---------- the reel's angle on the rod in the hand ([Hands] ReelAngle) ----------
+	// The rod drawn (held or floating) rolled round its grip line by ReelAngle degrees, the other way for the left
+	// hand. Only the drawn rod turns: its grip line is the turn's axis, so the hand on it and the handle lines stay.
+	private static void ReelRoll(ref Vector3 hp, ref Quaternion hr)
+	{
+		float a = Plugin.ReelAngle.Value;
+		if (HeldName != "FishingRod" || Mathf.Abs(a) < 0.01f || toolLines.Count == 0)
+		{
+			return;
+		}
+		Vector3[] p = toolLines[0].P;
+		Pose x = new Pose(hp, hr);
+		Vector3 at = x.Point(0.5f * (p[0] + p[p.Length - 1]));
+		// towards the rod's tip (the grip line runs to the butt)
+		Vector3 u = (x.Point(p[0]) - x.Point(p[p.Length - 1])).normalized;
+		bool left = grabState == GrabState.Held ? heldLeft : floatLeft;
+		Quaternion q = Quaternion.AngleAxis(left ? -a : a, u);
+		hp = at + q * (hp - at);
+		hr = q * hr;
 	}
 
 	// ---------- the reel, cranked with the other hand (ToolReel) ----------
