@@ -53,7 +53,10 @@ public partial class Plugin
 	internal static ConfigEntry<string> AimStickWhen, AimRotationOffset;
 	internal static ConfigEntry<float> MenuRepeatDelay, MenuRepeatRate, StickDeadzone;
 
-	// [UI]: screens, panels, prompts and the tool ring
+	// [UI]: screens, panels, prompts, the tool ring and the backpack
+	internal static ConfigEntry<bool> Backpack;
+	internal static ConfigEntry<float> BackpackItemSize, BackpackFloatDistance;
+	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn;
 	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater;
 	internal static ConfigEntry<bool> MenusInFirstPerson, HudOnScreen;
 	internal static ConfigEntry<float> ToolCloudScale /* ToolCloudScale2 */, ToolRingRadius, ToolRingModelSize;
@@ -310,6 +313,12 @@ public partial class Plugin
 		StickDeadzone = input.Number("StickDeadzone", 0.15f, "Dead zone of the thumbsticks.");
 
 		Section ui = new Section(Config, "UI");
+		Backpack = ui.Flag("Backpack", true,
+			"Reach over a shoulder and grip: your backpack comes into that hand, with your items floating above it (instead of the flat inventory).");
+		BackpackItemSize = ui.Number("BackpackItemSize", 0.06f, "Size of each item floating above the backpack (metres).");
+		BackpackFloatDistance = ui.Number("BackpackFloatDistance", 2f, "A backpack left floating goes away when you are this far from it (metres).");
+		BackpackHold = ui.Text("BackpackHold", "0,-0.02,0.02", "The backpack's handle relative to the hand holding it (metres; x right, y up, z forward).");
+		BackpackHoldTurn = ui.Text("BackpackHoldTurn", "0,0,0", "The backpack's turn in the hand holding it (degrees: pitch, yaw, roll).");
 		ToolCloudScale = ui.Number("ToolCloudScale2", 0.6f, "Size of the purple tool cloud at the centre of the tool ring.");
 		ToolRing = ui.Flag("ToolRing", true, "The tool wheel puts your actual tools in a ring around your hand; reach into one to choose it.");
 		ToolRingRadius = ui.Number("ToolRingRadius", 0.12f, "Radius of the tool ring (metres).");

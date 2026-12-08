@@ -127,6 +127,11 @@ internal static partial class SettingsMenu
 		Toggle("Grip the reel with your other hand, crank", Plugin.TwoHandedReel, "Needs 'tools float in front' (Hands).");
 		Slider("  crank needed (degrees)", Plugin.ReelCrankDegrees, 30f, 30f, 720f, "0");
 
+		NewPage("Backpack");
+		Toggle("Backpack over your shoulder", Plugin.Backpack, "Reach over a shoulder + grip: the backpack comes into your hand, your items float above it.");
+		Slider("  item size (m)", Plugin.BackpackItemSize, 0.01f, 0.02f, 0.2f, "0.00");
+		Slider("  left floating: away at (m)", Plugin.BackpackFloatDistance, 0.5f, 0.5f, 10f, "0.0");
+
 		NewPage("Tool wheel");
 		Toggle("Real tools in a ring", Plugin.ToolRing, "Hold the tool button: your tools float around your hand; reach into one to pick it.");
 		Slider("  ring size (m)", Plugin.ToolRingRadius, 0.01f, 0.06f, 0.3f, "0.00");

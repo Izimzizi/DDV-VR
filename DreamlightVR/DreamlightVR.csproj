@@ -33,6 +33,15 @@
     <Reference Include="Il2CppInterop.Runtime">
       <HintPath>$(GameDir)\BepInEx\core\Il2CppInterop.Runtime.dll</HintPath>
     </Reference>
+    <Reference Include="Google.Protobuf">
+      <HintPath>$(GameDir)\BepInEx\interop\Google.Protobuf.dll</HintPath>
+    </Reference>
+    <Reference Include="Unity.Addressables">
+      <HintPath>$(GameDir)\BepInEx\interop\Unity.Addressables.dll</HintPath>
+    </Reference>
+    <Reference Include="Unity.ResourceManager">
+      <HintPath>$(GameDir)\BepInEx\interop\Unity.ResourceManager.dll</HintPath>
+    </Reference>
     <Reference Include="UI">
       <HintPath>$(GameDir)\BepInEx\interop\UI.dll</HintPath>
     </Reference>

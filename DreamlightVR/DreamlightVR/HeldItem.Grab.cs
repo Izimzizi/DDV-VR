@@ -473,6 +473,11 @@ internal static partial class HeldItem
 			return;
 		}
 		bool main = c == rig.MainHand;
+		// the backpack's hand (holding it, or reaching for the floating one) doesn't grab tools
+		if (global::DreamlightVR.Backpack.OwnsHand(main ? global::DreamlightVR.Hand.Main : global::DreamlightVR.Hand.Off))
+		{
+			return;
+		}
 		if (!Controls.Pressed(main ? global::DreamlightVR.Hand.Main : global::DreamlightVR.Hand.Off, Btn.Grip) || !Near(c.position))
 		{
 			return;

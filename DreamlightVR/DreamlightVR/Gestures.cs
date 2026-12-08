@@ -9,7 +9,8 @@ namespace DreamlightVR;
 /// <summary>
 /// Body gestures with the VR controllers, checked once a frame (VRRig):
 ///  - look at the back of the off-hand wrist (like checking a watch): WristLook is on while you do;
-///  - reach over a shoulder and squeeze the grip there: the inventory opens (like the HUD's inventory button);
+///  - reach over a shoulder and squeeze the grip there: the backpack comes into that hand ([UI] Backpack; off: the
+///    inventory opens, like the HUD's inventory button);
 ///  - bring a hand to the mouth: logged for now (eating comes with the held-items rework);
 ///  - wave a raised hand from side to side at a villager: you start talking to them (like pressing A).
 /// Measured in the head's frame (yaw only), so they work wherever you face. [Gestures] Enabled switches them off.
@@ -96,14 +97,34 @@ internal static class Gestures
 		bool grip = Controls.Held(h, Btn.Grip);
 		bool justGripped = grip && !gripWasHeld[i];
 		gripWasHeld[i] = grip;
+		bool zone = InShoulderZone(local);
+		atShoulder[i] = zone;
+		if (justGripped && zone && !Game.InMenu && !Backpack.OwnsHand(h))
+		{
+			Controls.Haptic(h, 0.4f, 0.05f);
+			if (Backpack.Active)
+			{
+				Backpack.TakeOut(h);
+			}
+			else
+			{
+				OpenInventory();
+			}
+		}
+	}
+
+	private static readonly bool[] atShoulder = new bool[2];
+
+	/// <summary>The hand is just behind and above the shoulder on its side (as of this frame's gesture check).</summary>
+	public static bool AtShoulder(Hand h) => atShoulder[(int)h];
+
+	// in the head's yaw frame, in real metres
+	private static bool InShoulderZone(Vector3 local)
+	{
 		bool behind = local.z < 0.02f && local.z > -0.35f;
 		bool height = local.y > -0.35f && local.y < 0.15f;
 		bool side = Mathf.Abs(local.x) > 0.05f && Mathf.Abs(local.x) < 0.4f;
-		if (justGripped && behind && height && side && !Game.InMenu)
-		{
-			Controls.Haptic(h, 0.4f, 0.05f);
-			OpenInventory();
-		}
+		return behind && height && side;
 	}
 
 	// The same as the HUD's inventory button.
