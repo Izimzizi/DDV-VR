@@ -21,7 +21,7 @@ namespace DreamlightVR;
 //  - Bring it to your mouth (Gestures): food is eaten, an elixir drunk, one per touch (take the hand away from the
 //    mouth for the next). Pull the trigger of the hand holding it: a consumable is used, a present opened (an elixir
 //    drunk too). Anything refused gives the same "no": two short sharp pulses, the game's own "can't drop" sound,
-//    the item shaking before it flies back, and why in a few words by your hand. While you hold an item that hand's trigger doesn't reach the game.
+//    the item shaking before it flies back, and what to do instead on a small panel in your view. While you hold an item that hand's trigger doesn't reach the game.
 // The fingertip (FingerPoint) is for the buttons only: page tabs and buying.
 internal static partial class Backpack
 {
@@ -225,7 +225,7 @@ internal static partial class Backpack
 		bool whole = from.Amount == hd.Amount;
 		if (sp.Slot.Id != 0 && sp.Slot.Id != hd.Id && !whole)
 		{
-			No(h, "Can't swap part of a stack");
+			No(h, "Take the whole stack to swap items");
 			FlyBack(h, true);
 			return "not moved (part of a stack onto a different item), back to its slot";
 		}
@@ -252,7 +252,7 @@ internal static partial class Backpack
 	{
 		if (Content() == null)
 		{
-			No(h, "Not ready");
+			No(h, NotReady);
 			FlyBack(h, true);
 			return "not dropped (the game's inventory isn't loaded), back to its slot";
 		}
@@ -267,7 +267,7 @@ internal static partial class Backpack
 				int e = FirstEmpty(hd.Slot);
 				if (e < 0)
 				{
-					No(h, "Bag full");
+					No(h, "Need a free slot to drop part of a stack\nor throw the whole stack");
 					FlyBack(h, true);
 					return "not dropped: the game only drops whole slots (DropContainerInventoryStack has no amount), and part of a stack needs an empty slot to split into first; the bag is full; back to its slot";
 				}
@@ -358,9 +358,9 @@ internal static partial class Backpack
 		}
 		if (!done)
 		{
-			string why = what == "the game's inventory isn't loaded" ? "Not ready"
-				: mouth ? (what.StartsWith("consumable") || what.StartsWith("present") ? "Use it with the trigger" : "Not food")
-				: what.StartsWith("eat") ? "Eat it" : "Can't be used";
+			string why = what == "the game's inventory isn't loaded" ? NotReady
+				: mouth ? (what.StartsWith("consumable") || what.StartsWith("present") ? "Pull the trigger to use this" : "You can't eat this")
+				: what.StartsWith("eat") ? "Bring it to your mouth to eat it" : "This can't be used";
 			No(h, why);
 			hd.ShakeAt = Time.unscaledTime;
 			Plugin.L.LogInfo("Backpack: item " + hd.Id + how + what);
@@ -383,10 +383,12 @@ internal static partial class Backpack
 	private static TextMeshPro noText;
 	private static float noUntil;
 	private static bool noSoundLogged;
-	private const float NoPulse = 0.06f, NoGap = 0.08f, NoLabelTime = 1.5f, ShakeTime = 0.3f;
+	private static MeshRenderer noBack;
+	private const float NoPulse = 0.06f, NoGap = 0.08f, NoLabelTime = 2f, ShakeTime = 0.3f;
+	private const string NotReady = "Not ready yet, try again in a moment";
 
-	// refused: two short pulses, the game's own "can't drop" sound (BackpackContent.failDropOnClickSfx), and why, in
-	// words, by your hand for a moment
+	// refused: two short pulses, the game's own "can't drop" sound (BackpackContent.failDropOnClickSfx), and what to do
+	// instead, on a small panel in your view for a moment (wherever you threw)
 	private static void No(Hand h, string why)
 	{
 		Controls.Haptic(h, 0.8f, NoPulse);
@@ -426,12 +428,20 @@ internal static partial class Backpack
 			GameObject g = new GameObject("VR_BackpackNo");
 			g.layer = UiPass.Layer;
 			noLabel = g.transform;
-			noText = Text(noLabel, "", 0.2f, new Vector2(0.4f, 0.06f), Vector3.zero);
+			noText = Text(noLabel, "", 0.22f, new Vector2(0.5f, 0.12f), Vector3.zero);
 			noText.color = new Color(1f, 0.55f, 0.45f);
+			// behind the text (it faces away from you: +z is further)
+			noBack = Quad(noLabel, "Back", new Vector2(0.5f, 0.1f), new Color(0f, 0f, 0f, 0.6f), Vector3.forward * 0.003f);
 		}
+		bool was = noLabel.gameObject.activeSelf;
 		noLabel.gameObject.SetActive(true);
 		noText.text = why;
-		noLabel.position = HandT(h).position + Vector3.up * (0.08f * VRRig.S);
+		// two lines: a taller panel
+		noBack.transform.localScale = new Vector3(0.5f, why.Contains('\n') ? 0.13f : 0.07f, 1f);
+		if (!was)
+		{
+			noLabel.position = NoSpot();
+		}
 		noUntil = Time.unscaledTime + NoLabelTime;
 	}
 
@@ -458,14 +468,26 @@ internal static partial class Backpack
 		}
 		float s = VRRig.S;
 		noLabel.localScale = new Vector3(s, s, s);
+		// following your view lazily
+		noLabel.position = Vector3.Lerp(noLabel.position, NoSpot(), 1f - Mathf.Exp(-4f * Time.unscaledDeltaTime));
 		Vector3 look = noLabel.position - VRRig.I.Head.position;
 		if (look.sqrMagnitude > 1e-6f)
 		{
 			noLabel.rotation = Quaternion.LookRotation(look, Vector3.up);
 		}
+		float a = Mathf.Clamp01((noUntil - now) / 0.4f);
 		Color c = noText.color;
-		c.a = Mathf.Clamp01((noUntil - now) / 0.4f);
+		c.a = a;
 		noText.color = c;
+		noBack.material.color = new Color(0f, 0f, 0f, 0.6f * a);
+	}
+
+	// 0.6 m in front of your eyes, a little below the middle of your view
+	private static Vector3 NoSpot()
+	{
+		Transform head = VRRig.I.Head;
+		Vector3 dir = (head.forward - head.up * 0.25f).normalized;
+		return head.position + dir * (0.6f * VRRig.S);
 	}
 
 	// a quick side-to-side shake (real metres, along the view's right)
