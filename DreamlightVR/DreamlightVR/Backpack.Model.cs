@@ -167,11 +167,12 @@ internal static partial class Backpack
 			}
 			LogRig(prefab.name, sr);
 			Mesh baked = new Mesh();
-			sr.BakeMesh(baked, true);
+			BakeBulged(sr, baked);
 			baked.name = sr.sharedMesh.name;
 			Matrix4x4 rel = Matrix4x4.TRS(inv * (sr.transform.position - src.position), inv * sr.transform.rotation, Vector3.one);
+			bool[] strap = SplitBagAndStraps(sr, baked, rel);
+			DropStraps(baked, strap);
 			AddMesh(body.transform, baked, sr.sharedMaterials, rel, ref b, ref any);
-			SplitBagAndStraps(sr, baked, rel);
 		}
 		foreach (MeshRenderer mr in src.GetComponentsInChildren<MeshRenderer>(true))
 		{
@@ -203,8 +204,80 @@ internal static partial class Backpack
 		Vector3 bs = turn * bag.size;
 		bagBounds = new Bounds(bc, new Vector3(Mathf.Abs(bs.x), Mathf.Abs(bs.y), Mathf.Abs(bs.z)));
 		handleAxis = turn * axis;
+		MakeMouth(turn * (mouthAt - handle), new Vector2(bagBounds.size.x * 0.6f, bagBounds.size.z * 0.5f));
 	}
 
+	// the top face of the bag body beside the handle (model space), where our opening goes
+	private static Vector3 mouthAt;
+
+	// Baked with the isExpandBag blend shape at [UI] BackpackBulge (the worn bag's own weight is put back at once,
+	// before anything is drawn).
+	private static void BakeBulged(SkinnedMeshRenderer sr, Mesh into)
+	{
+		int i = -1;
+		float was = 0f;
+		try
+		{
+			i = sr.sharedMesh.GetBlendShapeIndex("isExpandBag");
+			if (i >= 0)
+			{
+				was = sr.GetBlendShapeWeight(i);
+				float want = Mathf.Clamp(Plugin.BackpackBulge.Value, 0f, 100f);
+				sr.SetBlendShapeWeight(i, want);
+				Plugin.L.LogInfo("Backpack: isExpandBag " + was.ToString("F0") + " on the bag, baked at " + want.ToString("F0"));
+			}
+		}
+		catch (Exception ex)
+		{
+			Warn("bulge", ex);
+			i = -1;
+		}
+		sr.BakeMesh(into, true);
+		if (i >= 0)
+		{
+			sr.SetBlendShapeWeight(i, was);
+		}
+	}
+
+	// The shoulder straps left out of our copy: every triangle using a vertex the straps' bones move.
+	private static void DropStraps(Mesh mesh, bool[] strap)
+	{
+		if (strap == null)
+		{
+			return;
+		}
+		try
+		{
+			int kept = 0, dropped = 0;
+			for (int sub = 0; sub < mesh.subMeshCount; sub++)
+			{
+				var tris = mesh.GetTriangles(sub);
+				List<int> keep = new List<int>(tris.Length);
+				for (int t = 0; t + 2 < tris.Length; t += 3)
+				{
+					int a = tris[t], b = tris[t + 1], c = tris[t + 2];
+					if (IsStrap(strap, a) || IsStrap(strap, b) || IsStrap(strap, c))
+					{
+						dropped++;
+						continue;
+					}
+					keep.Add(a);
+					keep.Add(b);
+					keep.Add(c);
+					kept++;
+				}
+				mesh.SetTriangles(keep.ToArray(), sub);
+			}
+			mesh.RecalculateBounds();
+			Plugin.L.LogInfo("Backpack: straps hidden, " + dropped + " triangles left out, " + kept + " kept");
+		}
+		catch (Exception ex)
+		{
+			Warn("straps", ex);
+		}
+	}
+
+	private static bool IsStrap(bool[] strap, int v) => v >= 0 && v < strap.Length && strap[v];
 	// the bag body's vertices and the straps' (model space), from the bones that move them
 	private static readonly List<Vector3> bagPts = new List<Vector3>();
 	private static readonly List<Vector3> strapPts = new List<Vector3>();
@@ -214,7 +287,8 @@ internal static partial class Backpack
 
 	// A vertex belongs to the bag body when the bone that moves it most is the bag's own bone (bn_backpack_*;
 	// failing that, the bone moving the most vertices); the others (spine, clavicles) are the shoulder straps.
-	private static void SplitBagAndStraps(SkinnedMeshRenderer sr, Mesh baked, Matrix4x4 rel)
+	// Returns which vertices are the straps' (null without bone data).
+	private static bool[] SplitBagAndStraps(SkinnedMeshRenderer sr, Mesh baked, Matrix4x4 rel)
 	{
 		try
 		{
@@ -223,7 +297,7 @@ internal static partial class Backpack
 			int nb = bones != null ? bones.Length : 0;
 			if (!mesh.isReadable || nb == 0)
 			{
-				return;
+				return null;
 			}
 			var weights = mesh.boneWeights;
 			var verts = baked.vertices;
@@ -254,15 +328,19 @@ internal static partial class Backpack
 					}
 				}
 			}
+			bool[] strap = new bool[verts.Length];
 			for (int v = 0; v < verts.Length && v < weights.Length; v++)
 			{
 				Vector3 p = rel.MultiplyPoint3x4(verts[v]);
-				(weights[v].boneIndex0 == bagBone ? bagPts : strapPts).Add(p);
+				strap[v] = weights[v].boneIndex0 != bagBone;
+				(strap[v] ? strapPts : bagPts).Add(p);
 			}
+			return strap;
 		}
 		catch (Exception ex)
 		{
 			Warn("bag / straps", ex);
+			return null;
 		}
 	}
 
@@ -272,6 +350,7 @@ internal static partial class Backpack
 	private static void FindHandleAndFront(Bounds all, out Vector3 handle, out Vector3 front, out Vector3 axis, out Bounds bag)
 	{
 		handle = new Vector3(all.center.x, all.max.y, all.center.z);
+		mouthAt = new Vector3(all.center.x, all.max.y - 0.03f, all.center.z);
 		front = Vector3.back;
 		axis = Vector3.right;
 		bag = all;
@@ -303,6 +382,24 @@ internal static partial class Backpack
 		}
 		handle = hs / Mathf.Max(1, n);
 		axis = band.size.x >= band.size.z ? Vector3.right : Vector3.forward;
+
+		// the top face: the highest body vertex in the middle of the top, outside the handle's footprint (+2 cm)
+		float face = float.MinValue;
+		foreach (Vector3 p in bagPts)
+		{
+			bool inHandle = Mathf.Abs(p.x - band.center.x) < band.extents.x + 0.02f && Mathf.Abs(p.z - band.center.z) < band.extents.z + 0.02f;
+			if (!inHandle && Mathf.Abs(p.x - bag.center.x) < bag.extents.x * 0.7f && Mathf.Abs(p.z - bag.center.z) < bag.extents.z * 0.7f)
+			{
+				face = Mathf.Max(face, p.y);
+			}
+		}
+		string faceHow = "beside the handle";
+		if (face == float.MinValue)
+		{
+			face = top - 0.03f;
+			faceHow = "none beside the handle: 3 cm under it";
+		}
+		mouthAt = new Vector3(bag.center.x, face + 0.004f, bag.center.z);
 		string how = "no straps found: front -z";
 		if (strapPts.Count > 0)
 		{
@@ -323,7 +420,7 @@ internal static partial class Backpack
 		Plugin.L.LogInfo("Backpack: handle " + handle.ToString("F3") + " (" + n + " top vertices over " + band.size.ToString("F3")
 			+ ", grip along " + (axis == Vector3.right ? "x" : "z") + "), body " + bag.min.ToString("F3") + " .. " + bag.max.ToString("F3")
 			+ ", body middle " + bodyMid.ToString("F3") + ", front " + front.ToString("F2") + ": " + how
-			+ "; " + bagPts.Count + " body / " + strapPts.Count + " strap vertices");
+			+ "; " + bagPts.Count + " body / " + strapPts.Count + " strap vertices; top face at " + face.ToString("F3") + " (" + faceHow + ")");
 	}
 
 	private static Bounds Enc(Bounds b, Vector3 p)
@@ -475,8 +572,16 @@ internal static partial class Backpack
 	}
 
 	// the avatar's change event (outfit, character): the model is rebuilt next time it is needed
+	private static bool bulgeHooked;
+
 	private static void HookAvatar()
 	{
+		if (!bulgeHooked)
+		{
+			bulgeHooked = true;
+			// a new bulge shows the next time the bag comes out
+			Plugin.BackpackBulge.SettingChanged += (object s, EventArgs e) => modelDirty = true;
+		}
 		AvatarAppearance app = Appearance();
 		if (app == null || (appHooked != null && !appHooked.WasCollected && appHooked.Pointer == app.Pointer))
 		{

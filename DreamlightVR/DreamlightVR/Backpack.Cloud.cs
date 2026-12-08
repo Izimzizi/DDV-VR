@@ -44,6 +44,8 @@ internal static partial class Backpack
 		public bool HasModel;
 		public float Grow;
 		public bool Companion;
+		public Vector3 Home;
+		public int Order;
 	}
 
 	private sealed class Tab
@@ -201,6 +203,8 @@ internal static partial class Backpack
 	{
 		HookEvents();
 		cloudDirty = true;
+		riseArmed = true;
+		distLogAt = Time.unscaledTime + 1f;
 		hovered = null;
 	}
 
@@ -327,7 +331,47 @@ internal static partial class Backpack
 			Text(t.T, (i + 1).ToString(), 0.15f, new Vector2(tabW, tabH), Vector3.back * 0.001f);
 			tabs.Add(t);
 		}
+		for (int i = 0; i < spots.Count; i++)
+		{
+			spots[i].Order = i;
+		}
+		// the items come up out of the bag when it comes out and when the page changes (not when an item changes)
+		riseStart = riseArmed ? Time.unscaledTime : -100f;
+		riseArmed = false;
 		Plugin.Verbose("Backpack: page " + (page + 1) + " of " + pages + ": " + n + " slots, " + petSlots.Count + " companion slots");
+	}
+
+	private const float RiseTime = 0.4f, RiseStagger = 0.025f;
+	private static float riseStart = -100f;
+	private static bool riseArmed;
+
+	// each item from the bag's opening up to its place, one after another, in a small arc
+	private static void Rise()
+	{
+		float now = Time.unscaledTime - riseStart;
+		if (now > RiseTime + spots.Count * RiseStagger + 0.1f)
+		{
+			foreach (Spot sp in spots)
+			{
+				sp.T.localPosition = sp.Home;
+			}
+			return;
+		}
+		Vector3 from = MouthWorld();
+		float s = VRRig.S;
+		foreach (Spot sp in spots)
+		{
+			float t = Mathf.Clamp01((now - sp.Order * RiseStagger) / RiseTime);
+			float e = 1f - (1f - t) * (1f - t) * (1f - t);
+			Vector3 home = sp.T.parent.TransformPoint(sp.Home);
+			sp.T.position = Vector3.Lerp(from, home, e) + Vector3.up * (Mathf.Sin(e * Mathf.PI) * 0.05f * s);
+		}
+	}
+
+	private static float RiseScale(Spot sp)
+	{
+		float t = Mathf.Clamp01((Time.unscaledTime - riseStart - sp.Order * RiseStagger) / RiseTime);
+		return Mathf.Lerp(0.2f, 1f, 1f - (1f - t) * (1f - t));
 	}
 
 	private static int PerPage => Mathf.Clamp(Mathf.RoundToInt(Plugin.BackpackSlotsPerPage.Value), 1, 64);
@@ -337,7 +381,7 @@ internal static partial class Backpack
 	// the item panel's distance in front of the bag's front face (real metres)
 	private const float FrontGap = 0.06f;
 
-	private static float distLogAt;
+	private static float distLogAt = float.MaxValue;
 
 	// the height of the item panel (local), for placing it above the bag
 	private static float panelHeight;
@@ -359,6 +403,7 @@ internal static partial class Backpack
 		Spot spot = new Spot { Slot = s, T = g.transform, Companion = companion };
 		spot.T.SetParent(parent, false);
 		spot.T.localPosition = at;
+		spot.Home = at;
 		// a faint ring: an empty slot, or the place of an item
 		Quad(spot.T, "Ring", new Vector2(size * 1.2f, size * 1.2f), new Color(1f, 1f, 1f, s.Id != 0 ? 0.08f : 0.18f), Vector3.forward * size * 0.4f);
 		if (s.Id != 0)
@@ -539,10 +584,11 @@ internal static partial class Backpack
 		Quaternion face = Quaternion.LookRotation(look.sqrMagnitude > 1e-6f ? look : rig.Head.forward, up);
 		cloud.position = at;
 		cloud.rotation = face;
+		// once each time the bag comes out, a second after
 		if (Time.unscaledTime > distLogAt)
 		{
-			distLogAt = Time.unscaledTime + 5f;
-			Plugin.Verbose("Backpack: items " + ((at - c).magnitude / s).ToString("F2") + " m from the bag's middle, "
+			distLogAt = float.MaxValue;
+			Plugin.L.LogInfo("Backpack: items " + ((at - c).magnitude / s).ToString("F2") + " m from the bag's middle, "
 				+ ((at - head).magnitude / s).ToString("F2") + " m from your head; bag " + ((c - head).magnitude / s).ToString("F2") + " m (view scale " + s.ToString("F2") + ")");
 		}
 
@@ -561,6 +607,8 @@ internal static partial class Backpack
 			pouch.rotation = Quaternion.LookRotation(-towards, up);
 		}
 
+		Rise();
+		MouthTick();
 		Hover(rig);
 	}
 
@@ -608,7 +656,7 @@ internal static partial class Backpack
 		foreach (Spot sp in spots)
 		{
 			sp.Grow = Mathf.MoveTowards(sp.Grow, sp == hovered ? 1f : 0f, dt * 6f);
-			float k = 1f + 0.3f * sp.Grow;
+			float k = (1f + 0.3f * sp.Grow) * RiseScale(sp);
 			sp.T.localScale = new Vector3(k, k, k);
 		}
 	}
@@ -653,6 +701,7 @@ internal static partial class Backpack
 			if (hit.Page != page)
 			{
 				page = hit.Page;
+				riseArmed = true;
 				BuildCloud();
 				return;
 			}
