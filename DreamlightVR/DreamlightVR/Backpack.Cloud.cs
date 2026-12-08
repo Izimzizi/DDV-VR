@@ -40,6 +40,8 @@ internal static partial class Backpack
 		public int Lock;
 		public string Prefab;
 		public string Icon;
+		// the game's slot markers (Backpack.Info.cs)
+		public bool Quest, Gift;
 	}
 
 	private sealed class Spot
@@ -132,6 +134,7 @@ internal static partial class Backpack
 				{
 					info.Prefab = d.PrefabAddress;
 					info.Icon = d.IconAddress;
+					Marks(info, s, d);
 				}
 			}
 			catch
@@ -579,6 +582,7 @@ internal static partial class Backpack
 		{
 			spot.Count = Text(spot.T, s.Amount > 1 ? s.Amount.ToString() : "", 0.12f, new Vector2(size * 1.2f, size * 0.4f), new Vector3(0f, -size * 0.75f, 0f));
 			spot.Shown = s.Amount;
+			SpotMarks(spot, size);
 			Request(s);
 		}
 		return spot;
@@ -783,6 +787,7 @@ internal static partial class Backpack
 		Rise();
 		Hover(rig);
 		UsePlace();
+		InfoPlace();
 	}
 
 	// a small dot on each free hand's fingertip while the bag is out, to see what touches

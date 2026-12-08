@@ -33,6 +33,12 @@
     <Reference Include="Il2CppInterop.Runtime">
       <HintPath>$(GameDir)\BepInEx\core\Il2CppInterop.Runtime.dll</HintPath>
     </Reference>
+    <Reference Include="UI.Framework">
+      <HintPath>$(GameDir)\BepInEx\interop\UI.Framework.dll</HintPath>
+    </Reference>
+    <Reference Include="Localization">
+      <HintPath>$(GameDir)\BepInEx\interop\Localization.dll</HintPath>
+    </Reference>
     <Reference Include="Rpc.Core">
       <HintPath>$(GameDir)\BepInEx\interop\Rpc.Core.dll</HintPath>
     </Reference>
