@@ -56,8 +56,9 @@ internal static class FullBody
 		public Quaternion EndLocalRot;
 		// the forearm's twist bone (bn_foreArm_twist_L/R_01)
 		public List<Transform> Twist = new List<Transform>();
-		// the index finger's last two joints (Finger11, Finger12), for the fingertip
-		public Transform IndexMid, IndexEnd;
+		// each finger's joints on the game's hand (Biped: Finger0 thumb, Finger1 index, Finger2 the other three;
+		// [f, 0..2] = Fingerf, Fingerf1, Fingerf2), for the fingertip
+		public Transform[,] GameFinger = new Transform[3, 3];
 		// the other side's game fingers and this side's clone fingers (a converted hand takes their grip)
 		public List<(Transform src, Transform dst)> OtherFingers = new List<(Transform, Transform)>();
 		// the thumb side of the hand (hand bone space, from where the finger bases sit) and the elbow's way
@@ -198,24 +199,78 @@ internal static class FullBody
 
 	public static bool IsOurs(Transform t) => t != null && t.name.StartsWith(ObjName);
 
-	/// <summary>The tip of the drawn index finger on the hand nearest that controller (world). The rig has no tip
-	/// bone: the tip is past the last joint (Finger12) by the length of the joint before it. False when no hands
-	/// are drawn.</summary>
-	public static bool IndexTip(Vector3 controller, out Vector3 tip)
+	/// <summary>The tip of the drawn index finger on the hand nearest that controller (world). The index is the
+	/// finger Fingers bends with the trigger (Finger1, Finger11; its last joint Finger12 follows Finger11). The rig
+	/// has no tip bone: the tip is past Finger12 by Finger12's own offset from Finger11 again. Read on our drawn copy
+	/// (the game's own bones are animated over until the copy takes them); a joint the copy doesn't have is placed
+	/// from the game's rig. False when no hands are drawn; why says why.</summary>
+	public static bool IndexTip(Vector3 controller, out Vector3 tip, out string why)
 	{
 		tip = default;
 		if (!HandsOn || armL == null || armR == null || armL.Hand == null || armR.Hand == null)
 		{
+			why = !On ? "not first person" : !built ? "the drawn body isn't built" : (armL == null || armR == null) ? "no arms" : "the hands aren't on the controllers (cutscene?)";
 			return false;
 		}
-		Arm a = (armL.Hand.position - controller).sqrMagnitude <= (armR.Hand.position - controller).sqrMagnitude ? armL : armR;
-		if (a.IndexMid == null || a.IndexEnd == null)
+		Arm a = Nearest(controller);
+		Vector3[] ends = FingerEnds(a);
+		if (ends == null)
 		{
+			why = "the " + (a.Left ? "left" : "right") + " hand has no index joints";
 			return false;
 		}
-		Vector3 last = a.IndexEnd.position - a.IndexMid.position;
-		tip = a.IndexEnd.position + last;
+		tip = ends[1];
+		why = null;
 		return true;
+	}
+
+	private static Arm Nearest(Vector3 controller) =>
+		(armL.Hand.position - controller).sqrMagnitude <= (armR.Hand.position - controller).sqrMagnitude ? armL : armR;
+
+	// each finger's tip on the drawn hand (thumb, index, the others), world; null without the index joints
+	private static Vector3[] FingerEnds(Arm a)
+	{
+		Vector3[] ends = new Vector3[3];
+		for (int f = 0; f < 3; f++)
+		{
+			Transform g1 = a.GameFinger[f, 1], g2 = a.GameFinger[f, 2];
+			Transform mid = g1 != null && cloneOf.TryGetValue(g1.Pointer, out Transform c1) ? c1 : null;
+			if (mid == null || g2 == null)
+			{
+				if (f == 1)
+				{
+					return null;
+				}
+				continue;
+			}
+			Vector3 end = cloneOf.TryGetValue(g2.Pointer, out Transform c2) ? c2.position : mid.TransformPoint(g2.localPosition);
+			ends[f] = end + (end - mid.position);
+		}
+		return ends;
+	}
+
+	/// <summary>For the log: which hand and joints the fingertip of that controller uses, and each finger's tip in
+	/// the controller's axes (real metres).</summary>
+	public static string DescribeFingers(Vector3 controller, Transform aim)
+	{
+		if (armL == null || armR == null || armL.Hand == null || armR.Hand == null)
+		{
+			return "no arms";
+		}
+		Arm a = Nearest(controller);
+		Vector3[] ends = FingerEnds(a);
+		Transform g1 = a.GameFinger[1, 1], g2 = a.GameFinger[1, 2];
+		string s = "the drawn " + (a.Left ? "left" : "right") + " hand (" + a.Hand.name + "), index joints " + (g1 != null ? g1.name : "?")
+			+ " > " + (g2 != null ? g2.name : "?") + (g2 != null && cloneOf.ContainsKey(g2.Pointer) ? "" : " (last joint placed from the game's rig)");
+		if (ends != null)
+		{
+			string[] names = { "thumb", "index", "others" };
+			for (int f = 0; f < 3; f++)
+			{
+				s += "; " + names[f] + " tip " + aim.InverseTransformPoint(ends[f]).ToString("F3");
+			}
+		}
+		return s;
 	}
 
 	public static void Tick()
@@ -1750,15 +1805,17 @@ internal static class FullBody
 				arm.Twist.Add(ch);
 			}
 		}
-		foreach (Transform t in arm.Hand.GetComponentsInChildren<Transform>(true))
+		foreach (Transform t in gameHand.GetComponentsInChildren<Transform>(true))
 		{
-			if (t.name.EndsWith("Finger11"))
+			for (int f = 0; f < 3; f++)
 			{
-				arm.IndexMid = t;
-			}
-			else if (t.name.EndsWith("Finger12"))
-			{
-				arm.IndexEnd = t;
+				for (int j = 0; j < 3; j++)
+				{
+					if (t.name.EndsWith(" Finger" + f + (j == 0 ? "" : j.ToString())))
+					{
+						arm.GameFinger[f, j] = t;
+					}
+				}
 			}
 		}
 		// the thumb side: the thumb's base off the line of the finger bases (Biped: Finger0 = thumb)

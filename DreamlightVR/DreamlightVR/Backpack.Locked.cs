@@ -205,11 +205,11 @@ internal static partial class Backpack
 	private static Sprite square, ring, roundRect;
 
 	// a padlock: a shackle (a ring, its lower half behind the body) over a square body
-	private static void Padlock(Transform parent, float size)
+	private static void Padlock(Transform parent, float size, float alpha = 0.95f)
 	{
 		ring ??= Shapes.Make(64, (u, v) => 1f - Mathf.Abs(new Vector2(u - 0.5f, v - 0.5f).magnitude - 0.38f) * 14f);
 		square ??= Shapes.Make(16, (u, v) => 1f);
-		Color c = new Color(0.85f, 0.82f, 0.7f, 0.95f);
+		Color c = new Color(0.85f, 0.82f, 0.7f, alpha);
 		Sprited(parent, "Shackle", ring, new Vector2(size * 0.42f, size * 0.42f), c, new Vector3(0f, size * 0.12f, -0.001f));
 		Sprited(parent, "Lock", square, new Vector2(size * 0.48f, size * 0.38f), c, new Vector3(0f, -size * 0.1f, -0.002f));
 		Sprited(parent, "Keyhole", Shapes.Circle, new Vector2(size * 0.1f, size * 0.1f), new Color(0.1f, 0.1f, 0.12f, 1f), new Vector3(0f, -size * 0.1f, -0.003f));

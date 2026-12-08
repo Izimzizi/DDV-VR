@@ -13,8 +13,8 @@ using UnityEngine.ResourceManagement.AsyncOperations;
 namespace DreamlightVR;
 
 // The items by the backpack while it is out, in front of it (a curved panel between the bag and you) or above its
-// opening ([UI] BackpackItemsPlace): a page of [UI] BackpackSlotsPerPage slots at a time (21: three rows of 7, the
-// game's sets of 7), in the game's slot order, each slot a spot facing you: the item's model with its count under
+// opening ([UI] BackpackItemsPlace): a page of 14 slots at a time (two of the game's sets of 7), in the game's slot
+// order, laid out as [UI] BackpackLayout: Blocks = each set a block of 4 over 3, Rows = rows of 5, each slot a spot facing you: the item's model with its count under
 // it, a faint ring for an empty slot. After your slots come the next set you can buy (padlocked, with a buy button
 // over it) and the set after that (crossed out): Backpack.Locked.cs. The page buttons (1, 2, ...) are a column of
 // round buttons at the panel's right edge; touch one with a fingertip to show that page. The companion's slots (the
@@ -33,7 +33,7 @@ internal static partial class Backpack
 		public int Index;
 		public int Id;
 		public int Amount;
-		// 0 a slot you have, 1 in the next set you can buy, 2 in the set after it
+		// 0 a slot you have, 1 in the next set you can buy, 2 in the set after it, 3 a companion slot not yet had
 		public int Lock;
 		public string Prefab;
 		public string Icon;
@@ -141,12 +141,21 @@ internal static partial class Backpack
 		int per = PerPage;
 		pages = Mathf.Max(1, (mainSlots.Count + per - 1) / per);
 		page = Mathf.Clamp(page, 0, pages - 1);
-		petIcon = PetIcon();
+		petIcon = ReadPet(out petMax);
+		// the companion's slots it can't hold yet (it gets more as it grows: Pet.MaxInventorySlotsBonus)
+		for (int i = petSlots.Count; i < petMax; i++)
+		{
+			petSlots.Add(new SlotInfo { Index = -1, Lock = 3 });
+		}
 	}
 
-	// the assigned companion's picture
-	private static string PetIcon()
+	private static int petMax, petMaxLogged = -1;
+
+	// the assigned companion's picture and the most slots it can have (the game's companion row:
+	// ExtraSlots.Initialize(icon, maxExtraSlots, extraSlotsCount) from the pet's IIsAssignable)
+	private static string ReadPet(out int max)
 	{
+		max = 0;
 		try
 		{
 			ProfilePlayer pp = BackpackContent.PlayerProfile;
@@ -157,6 +166,12 @@ internal static partial class Backpack
 				Pet p = pets[i];
 				if (p != null && p.IsAssigned)
 				{
+					max = p.MaxInventorySlotsBonus;
+					if (max != petMaxLogged)
+					{
+						petMaxLogged = max;
+						Plugin.L.LogInfo("Backpack: companion slots: " + p.GrantedInventorySlots + " granted, " + p.GetCurrentInventorySlotsBonus() + " now, at most " + max);
+					}
 					return p.AvatarIconAddress;
 				}
 			}
@@ -295,15 +310,18 @@ internal static partial class Backpack
 		int per = PerPage;
 		int first = page * per;
 		int n = Mathf.Clamp(mainSlots.Count - first, 0, per);
-		int cols = Mathf.Clamp(Mathf.RoundToInt(Plugin.BackpackSlotsPerRow.Value), 1, 12);
-		int rowsAll = (per + cols - 1) / cols;
+		bool blocks = Blocks;
+		int cols = blocks ? 4 : Mathf.Clamp(Mathf.RoundToInt(Plugin.BackpackSlotsPerRow.Value), 1, 12);
+		int rowsAll = blocks ? (per + 6) / 7 * 2 : (per + cols - 1) / cols;
+		float blockGap = blocks ? size * 0.4f : 0f;
+		panelHeight = rowsAll * size * Spacing + (blocks ? (rowsAll / 2 - 1) * blockGap : 0f);
 		for (int i = 0; i < n; i++)
 		{
-			spots.Add(MakeSpot(mainSlots[first + i], mainCloud, Layout(i, Mathf.Min(per, n), cols, rowsAll, size), size, false));
+			Vector3 at = blocks ? BlockLayout(i, size, panelHeight, blockGap) : Layout(i, Mathf.Min(per, n), cols, rowsAll, size);
+			spots.Add(MakeSpot(mainSlots[first + i], mainCloud, at, size, false));
 		}
-		panelHeight = rowsAll * size * Spacing;
 		float halfW = cols * size * Spacing * 0.5f;
-		float topY = (rowsAll - 1) * 0.5f * size * Spacing;
+		float topY = panelHeight * 0.5f - size * Spacing * 0.5f;
 
 		// the buy button over the set you can buy (its slots on this page)
 		Vector3 sum = Vector3.zero;
@@ -327,7 +345,8 @@ internal static partial class Backpack
 			petCloud = new GameObject("Companion").transform;
 			petCloud.SetParent(cloud, false);
 			float small = size * 0.8f;
-			int pc = Mathf.Min(cols, 7);
+			// smaller slots: a row of up to 7 fits under a panel 4 or 5 wide
+			int pc = 7;
 			int rows = (petSlots.Count + pc - 1) / pc;
 			petCloud.localPosition = new Vector3(0f, -(panelHeight * 0.5f + size * 0.4f + rows * small * Spacing * 0.5f), 0f);
 			for (int i = 0; i < petSlots.Count; i++)
@@ -401,13 +420,26 @@ internal static partial class Backpack
 		return Mathf.Lerp(0.2f, 1f, 1f - (1f - t) * (1f - t));
 	}
 
-	private static int PerPage => Mathf.Clamp(Mathf.RoundToInt(Plugin.BackpackSlotsPerPage.Value), 1, 64);
+	private static bool Blocks => Plugin.BackpackLayout.Value != "Rows";
+
+	// Blocks: two sets of 7 a page; Rows: [UI] BackpackSlotsPerPage4
+	private static int PerPage => Blocks ? 14 : Mathf.Clamp(Mathf.RoundToInt(Plugin.BackpackSlotsPerPage.Value), 1, 64);
+
+	// a set of 7 as a block: a row of 4, then a row of 3 under it, centred; the sets one under the other
+	private static Vector3 BlockLayout(int i, float size, float height, float gap)
+	{
+		int set = i / 7, j = i % 7;
+		int row = set * 2 + (j < 4 ? 0 : 1);
+		int inRow = j < 4 ? 4 : 3;
+		int col = j < 4 ? j : j - 4;
+		float x = (col - (inRow - 1) * 0.5f) * size * Spacing;
+		float y = height * 0.5f - size * Spacing * 0.5f - row * size * Spacing - set * gap;
+		return new Vector3(x, y, -x * x * 1.5f);
+	}
 
 	// a page button's size (round)
 	private const float TabD = 0.03f;
 
-	// the item panel's distance in front of the bag's front face (real metres)
-	private const float FrontGap = 0.06f;
 
 	private static float distLogAt = float.MaxValue;
 
@@ -437,6 +469,13 @@ internal static partial class Backpack
 			// a slot to buy: a dark disc with a padlock
 			Quad(spot.T, "Ring", new Vector2(size * 1.2f, size * 1.2f), new Color(0.05f, 0.05f, 0.08f, 0.55f), Vector3.forward * size * 0.4f);
 			Padlock(spot.T, size);
+			return spot;
+		}
+		if (s.Lock == 3)
+		{
+			// a companion slot it can't hold yet: a dim disc with a dim padlock
+			Quad(spot.T, "Ring", new Vector2(size * 1.2f, size * 1.2f), new Color(0.05f, 0.05f, 0.08f, 0.3f), Vector3.forward * size * 0.4f);
+			Padlock(spot.T, size, 0.4f);
 			return spot;
 		}
 		if (s.Lock == 2)
@@ -619,9 +658,8 @@ internal static partial class Backpack
 		}
 		else
 		{
-			// in front of the bag, between it and you, at the bag's middle height
-			// just off the bag's front, within reach of the other hand
-			at = c + towards * ((BagBounds.extents.z + FrontGap) * s);
+			// [UI] BackpackPanelGap in front of the bag body's front face (towards you), at the body's middle height
+			at = c + towards * ((BagBounds.extents.z + Plugin.BackpackPanelGap.Value) * s);
 		}
 		Vector3 look = Vector3.ProjectOnPlane(at - head, up);
 		Quaternion face = Quaternion.LookRotation(look.sqrMagnitude > 1e-6f ? look : rig.Head.forward, up);
@@ -631,7 +669,8 @@ internal static partial class Backpack
 		if (Time.unscaledTime > distLogAt)
 		{
 			distLogAt = float.MaxValue;
-			Plugin.L.LogInfo("Backpack: items " + ((at - c).magnitude / s).ToString("F2") + " m from the bag's middle, "
+			Plugin.L.LogInfo("Backpack: items " + ((at - c).magnitude / s - BagBounds.extents.z).ToString("F2") + " m from the bag body's front face ("
+				+ ((at - c).magnitude / s).ToString("F2") + " m from its middle, body " + (BagBounds.size.z).ToString("F2") + " m deep), "
 				+ ((at - head).magnitude / s).ToString("F2") + " m from your head; bag " + ((c - head).magnitude / s).ToString("F2") + " m (view scale " + s.ToString("F2") + ")");
 		}
 

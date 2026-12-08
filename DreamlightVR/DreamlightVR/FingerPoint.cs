@@ -9,7 +9,7 @@ namespace DreamlightVR;
 // (real metres).
 internal static class FingerPoint
 {
-	private static readonly int[] lastSource = { -1, -1 };
+	private static readonly string[] lastSource = { null, null };
 
 	/// <summary>The fingertip of that hand, in the world.</summary>
 	public static Vector3 Of(Hand h)
@@ -18,18 +18,21 @@ internal static class FingerPoint
 		Transform aim = h == Hand.Main ? rig.MainAim : rig.OffAim;
 		Transform ctl = h == Hand.Main ? rig.MainHand : rig.OffHand;
 		Vector3 tip = default;
-		bool drawn = ctl != null && FullBody.IndexTip(ctl.position, out tip);
+		string why = "no controller";
+		bool drawn = ctl != null && FullBody.IndexTip(ctl.position, out tip, out why);
 		if (!drawn)
 		{
 			tip = aim.TransformPoint(Plugin.Vec(Plugin.FingerTip.Value));
 		}
 		int i = (int)h;
-		if (lastSource[i] != (drawn ? 1 : 0))
+		string source = drawn ? "drawn" : why;
+		if (lastSource[i] != source)
 		{
-			lastSource[i] = drawn ? 1 : 0;
+			lastSource[i] = source;
 			// (the aim's scale is the view's scale, so its local space is real metres)
-			Plugin.L.LogInfo("Fingertip (" + h + " hand): " + (drawn ? "the drawn index finger's tip" : "[UI] FingerTip, no drawn hand")
-				+ ", " + aim.InverseTransformPoint(tip).ToString("F3") + " m from the controller (x right, y up, z forward)");
+			Plugin.L.LogInfo("Fingertip (" + h + " hand): " + (drawn ? "the drawn index finger's tip" : "[UI] FingerTip (" + why + ")")
+				+ ", " + aim.InverseTransformPoint(tip).ToString("F3") + " m from the controller (x right, y up, z forward)"
+				+ (drawn ? "; " + FullBody.DescribeFingers(ctl.position, aim) : ""));
 		}
 		return tip;
 	}

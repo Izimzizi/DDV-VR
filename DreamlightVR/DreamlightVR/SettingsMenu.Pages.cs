@@ -131,8 +131,10 @@ internal static partial class SettingsMenu
 		Toggle("Backpack over your shoulder", Plugin.Backpack, "Reach over a shoulder + grip: the backpack comes into your hand, your items float above it.");
 		Slider("  item size (m)", Plugin.BackpackItemSize, 0.01f, 0.02f, 0.2f, "0.00");
 		Options("  items", Plugin.BackpackItemsPlace, "Front: in front of the bag. Above: over its opening.");
-		Slider("  slots per page", Plugin.BackpackSlotsPerPage, 1f, 4f, 40f, "0");
-		Slider("  slots per row", Plugin.BackpackSlotsPerRow, 1f, 2f, 10f, "0");
+		Slider("  items in front of the bag (m)", Plugin.BackpackPanelGap, 0.01f, 0.02f, 0.5f, "0.00");
+		Options("  layout", Plugin.BackpackLayout, "Blocks: the game's sets of 7 as blocks of 4 over 3. Rows: rows of slots.");
+		Slider("  rows: slots per page", Plugin.BackpackSlotsPerPage, 1f, 4f, 40f, "0");
+		Slider("  rows: slots per row", Plugin.BackpackSlotsPerRow, 1f, 2f, 10f, "0");
 		Slider("  let go: away at (m)", Plugin.BackpackFloatDistance, 0.5f, 0.5f, 10f, "0.0");
 
 		NewPage("Tool wheel");

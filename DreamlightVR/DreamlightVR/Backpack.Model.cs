@@ -199,9 +199,21 @@ internal static partial class Backpack
 		Quaternion turn = Quaternion.FromToRotation(front, Vector3.back);
 		body.transform.localRotation = turn;
 		body.transform.localPosition = -(turn * handle);
-		Vector3 bc = turn * (bag.center - handle);
+		// the body's box in the bag's own (turned) axes, from its vertices: turning the model-space box instead
+		// shrinks its depth when the worn bag was copied in a turned pose (backpack5: the panel too close)
 		Vector3 bs = turn * bag.size;
-		bagBounds = new Bounds(bc, new Vector3(Mathf.Abs(bs.x), Mathf.Abs(bs.y), Mathf.Abs(bs.z)));
+		Bounds turned = new Bounds(turn * (bag.center - handle), new Vector3(Mathf.Abs(bs.x), Mathf.Abs(bs.y), Mathf.Abs(bs.z)));
+		if (bagPts.Count >= 20)
+		{
+			Bounds tb = new Bounds(turn * (bagPts[0] - handle), Vector3.zero);
+			foreach (Vector3 p in bagPts)
+			{
+				tb.Encapsulate(turn * (p - handle));
+			}
+			Plugin.L.LogInfo("Backpack: body box in the bag's axes " + tb.size.ToString("F3") + " m (the turned model box would be " + turned.size.ToString("F3") + ")");
+			turned = tb;
+		}
+		bagBounds = turned;
 		handleAxis = turn * axis;
 		riseLocal = turn * (riseAt - handle);
 	}
