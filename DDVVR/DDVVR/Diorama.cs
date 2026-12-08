@@ -99,8 +99,8 @@ internal static class Diorama
 			}
 		}
 		bool free = (build || !Game.MenuContext) && !SettingsMenu.Open && !ToolRing.WheelOpen && !ItemCalibration.Active;
-		bool l = free && Controls.Held(Plugin.LeftHanded.Value ? Hand.Main : Hand.Off, Btn.Grip);
-		bool r = free && Controls.Held(Plugin.LeftHanded.Value ? Hand.Off : Hand.Main, Btn.Grip);
+		bool l = free && Controls.Held(Hand.Off, Btn.Grip);
+		bool r = free && Controls.Held(Hand.Main, Btn.Grip);
 		// hand positions in the room (the rig's tracking space, unscaled)
 		Vector3 lp = rig.LeftHand.localPosition;
 		Vector3 rp = rig.RightHand.localPosition;

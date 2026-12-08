@@ -248,7 +248,7 @@ internal static class ToolDiag
 			return;
 		}
 		csv = new StreamWriter(CsvPath(), append: false) { AutoFlush = true };
-		csv.WriteLine("# DDVVR tool diagnostic, " + DateTime.Now.ToString("s") + ", mod " + Plugin.Version + ", left-handed " + Plugin.LeftHanded.Value);
+		csv.WriteLine("# DDVVR tool diagnostic, " + DateTime.Now.ToString("s") + ", mod " + Plugin.Version);
 		csv.WriteLine("t,toolInUse,bobber,fishing,pad,mainX,mainY,mainZ,mainQx,mainQy,mainQz,mainQw,mainVx,mainVy,mainVz,mainSpeed,offX,offY,offZ,offQx,offQy,offQz,offQw,offVx,offVy,offVz,offSpeed,headX,headY,headZ,headQx,headQy,headQz,headQw,mainPitchDown,events");
 	}
 

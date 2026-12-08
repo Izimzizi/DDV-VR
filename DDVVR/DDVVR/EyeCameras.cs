@@ -58,14 +58,14 @@ internal sealed class EyeCameras
 		cam.enabled = false;
 		cam.stereoTargetEye = StereoTargetEyeMask.None;
 		cam.depth = 100 + eye;
-		cam.nearClipPlane = Plugin.NearClip.Value;
-		cam.farClipPlane = Plugin.MinFarClip.Value;
+		cam.nearClipPlane = NearClip;
+		cam.farClipPlane = MinFarClip;
 		try
 		{
 			UniversalAdditionalCameraData data = Util.UData(cam);
 			data.renderType = CameraRenderType.Base;
 			data.allowXRRendering = false;
-			data.renderPostProcessing = Plugin.PostProcessing.Value;
+			data.renderPostProcessing = true;
 			data.antialiasing = PostAntialiasing(AntialiasingMode.FastApproximateAntialiasing);
 		}
 		catch (System.Exception ex)
@@ -226,10 +226,14 @@ internal sealed class EyeCameras
 		}
 	}
 
+	// The eyes' near plane (metres, times the world scale) and their least far plane (metres). Were the settings
+	// [Camera] NearClip and MinFarClip; these are their defaults.
+	private const float NearClip = 0.03f, MinFarClip = 300f;
+
 	/// <summary>Every frame (the field of view can change): near plane by the world scale, OpenXR's projection.</summary>
 	public void UpdateProjection(float scale)
 	{
-		float near = Mathf.Clamp(Plugin.NearClip.Value, 0.005f, 1f) * scale;
+		float near = NearClip * scale;
 		for (int eye = 0; eye < 2; eye++)
 		{
 			Camera cam = this[eye];
@@ -311,7 +315,7 @@ internal sealed class EyeCameras
 		{
 		}
 		bool post = GamePostProcessing(FlatCamera.OriginalPostProcessing(game, from));
-		bool eyePost = post && Plugin.PostProcessing.Value;
+		bool eyePost = post;
 		bool occlusion = game.useOcclusionCulling && Plugin.OcclusionCulling.Value;
 		for (int eye = 0; eye < 2; eye++)
 		{
@@ -323,7 +327,7 @@ internal sealed class EyeCameras
 			// the game's camera may only clear depth (something else drew its sky): the eyes draw the sky themselves
 			cam.clearFlags = game.clearFlags == CameraClearFlags.Depth || game.clearFlags == CameraClearFlags.Nothing ? CameraClearFlags.Skybox : game.clearFlags;
 			cam.backgroundColor = game.backgroundColor;
-			cam.farClipPlane = Mathf.Max(game.farClipPlane, Plugin.MinFarClip.Value);
+			cam.farClipPlane = Mathf.Max(game.farClipPlane, MinFarClip);
 			cam.allowHDR = game.allowHDR;
 			cam.useOcclusionCulling = occlusion;
 			if (from != null)
@@ -339,7 +343,7 @@ internal sealed class EyeCameras
 		{
 			if (eyePost != lastPost)
 			{
-				Plugin.L.LogInfo("Eyes: post-processing " + (eyePost ? "on" : "off") + " (game " + post + ", [Camera] PostProcessing " + Plugin.PostProcessing.Value + ")");
+				Plugin.L.LogInfo("Eyes: post-processing " + (eyePost ? "on" : "off") + " (game " + post + ")");
 			}
 			if (occlusion != lastOcclusion)
 			{

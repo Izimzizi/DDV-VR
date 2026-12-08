@@ -66,7 +66,7 @@ internal static class Gestures
 	{
 		Vector3 toHead = (head.position - off.position).normalized;
 		// the top of the wrist (where a watch sits) is -x of the left hand's grip pose and +x of the right hand's
-		Vector3 back = Plugin.LeftHanded.Value ? off.right : -off.right;
+		Vector3 back = -off.right;
 		bool facing = Vector3.Dot(back, toHead) > 0.7f;
 		bool lookedAt = Vector3.Dot(head.forward, -toHead) > 0.8f;
 		bool near = (head.position - off.position).magnitude < 0.6f * VRRig.S;

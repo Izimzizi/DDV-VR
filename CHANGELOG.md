@@ -182,6 +182,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Changed
 
+- The game's own render effects (weather / haze, film look, painterly look, SSAO...) are switched on the Picture
+  page under "Game effects", with the other picture settings (they were test rows on the Eye matching page; the
+  choice is saved in `[Camera] DisabledRenderFeatures`, as before).
+- "Show the headset view on the monitor" (`[General] MirrorToDesktop`) is in the settings menu's General page.
 - The character's hands line up with the controller as SteamVR (the OpenXR runtime) defines it: the middle of
   the fist on its grip pose, the knuckles along its aim pose (the controller's pointing ray), the thumb on top.
   This replaces the mod's own 5 cm drop and 25° forward tilt. `[Hands] HandOffsets` and "Calibrate left / right
@@ -228,6 +232,12 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Removed
 
+- `[General] LeftHanded` and its menu row: the right controller is the main hand; tools go in either hand and
+  interactions work with both.
+- `[Camera] PostProcessing` and its menu row: the eyes use the game's post-processing as the game does; single
+  effects are switched on the Picture page.
+- `[Camera] NearClip` and `MinFarClip`: the eyes keep 0.03 m and 300 m, the old defaults.
+- Opening the VR settings menu by holding Y + left stick click: both stick clicks open it.
 - The pointer (right grip + A, `[Controls] PointerInteract`) and the VR screen's follow modes (`[UI] FollowMode`,
   `HandWidth`, `HandOffset`, `ResolutionX`, `ResolutionY`, `MatchGameResolution`, `UIPlainRender`): menus are
   pressed with a finger now; the screen always matches the game window and never takes the game's picture effects.

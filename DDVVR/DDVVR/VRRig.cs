@@ -45,10 +45,10 @@ internal class VRRig
 	/// <summary>Raised every frame once the eyes and hands are placed (before the frame is drawn).</summary>
 	public static event System.Action OnPoseUpdated;
 
-	public Transform MainHand => Plugin.LeftHanded.Value ? LeftHand : RightHand;
-	public Transform OffHand => Plugin.LeftHanded.Value ? RightHand : LeftHand;
-	public Transform MainAim => Plugin.LeftHanded.Value ? LeftAim : RightAim;
-	public Transform OffAim => Plugin.LeftHanded.Value ? RightAim : LeftAim;
+	public Transform MainHand => RightHand;
+	public Transform OffHand => LeftHand;
+	public Transform MainAim => RightAim;
+	public Transform OffAim => LeftAim;
 
 	public float HeadWorldYaw => Head.eulerAngles.y;
 
