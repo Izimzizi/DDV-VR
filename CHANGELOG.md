@@ -198,6 +198,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
   instead of searches through the whole scene; whether the player is busy is worked out once a frame. The code is
   split into `HeldItem` (hands, item, placing), its parts for offsets, hands, grabbing, loose tools and the rod,
   and `HandVfx` and `ShownItems`.
+- The settings and the VR settings menu are rewritten (no King-EJ code left): every config key and default is
+  the same, so existing `ddv.vr.cfg` files keep working, and the menu has the same pages and rows. The settings
+  are in `Settings.cs`, the menu in `SettingsMenu` (input), `.Pages` (rows) and `.Panel` (drawing). Edits to
+  `ddv.vr.cfg` outside the game are now noticed by a file watcher instead of checking the file every second.
 - **Menus stay in first person:** with the first person view, the map, quest log, settings and other menus open
   on the screen in front of you instead of switching to the game's camera. Menus that show something
   with the game's camera (wardrobe, photo mode, house expansion, mounts) still use it. `[UI] MenusInFirstPerson` (on
@@ -260,6 +264,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Fixed
 
+- The settings menu's help for Gestures said a wave or clap is an emote; it now says what the gesture does: wave
+  a raised hand at a villager to talk to them.
 - Return to title closed the game in VR. The game resets itself for it: it destroys every object that lives across
   scene loads except its own list, and that took the VR rig, the eye cameras and the mod's other objects with it.
   The mod's objects are now on that list ("Keep on reset" in the log), and the VR controller is made again
