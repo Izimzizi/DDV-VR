@@ -22,18 +22,19 @@ internal static partial class HeldItem
 	// no dangle when the centre of mass is this near the handle line (metres): gravity has no lever
 	private const float DangleMinLever = 0.02f;
 
-	// The spring for the other tools, per unit of the tool's mass: a stiffness round the fist (K, N m/rad per kg) and
-	// the tool's inertia round it taken as its centre of mass's lever squared plus a spread (R0^2, m^2: the tool isn't
-	// a point). Gravity pulls the centre of mass; the damping is on the turn relative to your hand's (no drag while
-	// you turn steadily), ZETA a little under critical so a quick move overshoots a touch and springs back.
-	// Resting droop, held level: g r / K = 9.81 r / 66 rad - pickaxe held at the butt (r 0.48 m) 4.1 deg, rod (r 0.58)
-	// 4.9 deg (capped), shovel held mid-shaft (r ~0.2) 1.7 deg. A quick 300 deg/s turn started from rest lags about
-	// 0.6 * 5.24 / sqrt(K / (r^2 + R0^2)) rad: the pickaxe ~11 deg, capped to WeightMax.
-	private const float WeightK = 66f;
+	// The spring for the other tools, per unit of the tool's mass: a stiffness round the fist (K, N m/rad per kg,
+	// divided by the tool's weight setting) and the tool's inertia round it taken as its centre of mass's lever squared
+	// plus a spread (R0^2, m^2: the tool isn't a point). Gravity pulls the centre of mass; the damping is on the turn
+	// relative to your hand's (no drag while you turn steadily), ZETA a little under critical so a quick move
+	// overshoots a touch and springs back.
+	// Resting droop at weight 1, held level: g r / K = 9.81 r / 30 rad - pickaxe held at the butt (r 0.48 m) 8.9 deg,
+	// rod (r 0.58) 10.9 deg, shovel held mid-shaft (r ~0.2) 3.7 deg; weight 2 doubles it (to the cap). A quick 300
+	// deg/s turn started from rest lags about 0.6 * 5.24 / sqrt(K / (r^2 + R0^2)) rad: the pickaxe ~17 deg, capped.
+	private const float WeightK = 30f;
 	private const float WeightR0 = 0.2f;
 	private const float WeightZeta = 0.55f;
-	// how far gravity and lag may turn the tool off your hand (degrees)
-	private const float WeightMax = 7f;
+	// how far gravity and lag may turn the tool off your hand (degrees; it never tips)
+	private const float WeightMax = 15f;
 	// the effect easing in / out when a hand takes hold or lets go (seconds)
 	private const float WeightBlend = 0.2f;
 
@@ -66,12 +67,22 @@ internal static partial class HeldItem
 
 	private static bool Dangles => HeldName == "acc_wateringcan";
 
+	// the held tool's weight setting ([Hands] Weight...)
+	private static float ToolWeightScale => Mathf.Clamp(HeldName switch
+	{
+		"acc_pickaxe" => Plugin.WeightPickaxe.Value,
+		"acc_gardeningShovel" => Plugin.WeightShovel.Value,
+		"acc_wateringcan" => Plugin.WeightCan.Value,
+		"FishingRod" => Plugin.WeightRod.Value,
+		_ => 1f
+	}, 0f, 3f);
+
 	/// <summary>HeldFrame, after the tool's frame is set: its weight in one hand (toolX is changed).</summary>
 	private static void ApplyWeight()
 	{
 		float dt = Mathf.Clamp(Time.unscaledDeltaTime, 0.001f, 0.05f);
 		toolRigid = toolX;
-		bool want = Plugin.ToolWeight.Value && !TwoHanded && holds[0].On && comLine != null && !ItemCalibration.Active;
+		bool want = Plugin.ToolWeight.Value && ToolWeightScale > 0.01f && !TwoHanded && holds[0].On && comLine != null && !ItemCalibration.Active;
 		weightW = Mathf.MoveTowards(weightW, want ? 1f : 0f, dt / WeightBlend);
 		if (!holds[0].On || comLine == null)
 		{
@@ -82,6 +93,11 @@ internal static partial class HeldItem
 		Vector3 com = toolX.Point(comLine.P[0]);
 		float g = 9.81f * VRRig.S;
 		float w = Mathf.SmoothStep(0f, 1f, weightW);
+		if (w <= 0f)
+		{
+			dangleSet = springSet = false;
+			return;
+		}
 		if (Dangles)
 		{
 			Vector3 u = (toolX.R * holds[0].DirX).normalized;
@@ -101,7 +117,8 @@ internal static partial class HeldItem
 			// the backpack's pendulum, on a circle round the handle line
 			Vector3 v = (dangle - danglePrev) * Mathf.Pow(DangleDamping, dt * 90f);
 			danglePrev = dangle;
-			dangle += v + Vector3.down * (g * dt * dt);
+			// the swing setting scales gravity on it: stronger, it swings faster and further
+			dangle += v + Vector3.down * (g * Mathf.Max(ToolWeightScale, 0.01f) * dt * dt);
 			Vector3 d = dangle - pivot;
 			Vector3 r = d - Vector3.Dot(d, u) * u;
 			r = r.sqrMagnitude > 1e-10f ? r.normalized * lever : radial;
@@ -125,9 +142,10 @@ internal static partial class HeldItem
 		Vector3 err = RotVec(target * Quaternion.Inverse(springR));
 		Vector3 lev = springR * Quaternion.Inverse(target) * (com - pivot);
 		float inertia = lev.sqrMagnitude + WeightR0 * WeightR0;
-		float damping = 2f * WeightZeta * Mathf.Sqrt(WeightK * inertia);
+		float k = WeightK / Mathf.Max(ToolWeightScale, 0.25f);
+		float damping = 2f * WeightZeta * Mathf.Sqrt(k * inertia);
 		// torque per kg: the spring, the damping (relative to your hand's turn) and gravity (r x g)
-		Vector3 torque = WeightK * err - damping * (springW - handW) + Vector3.Cross(lev, Vector3.down * g);
+		Vector3 torque = k * err - damping * (springW - handW) + Vector3.Cross(lev, Vector3.down * g);
 		springW += torque / inertia * dt;
 		float spin = springW.magnitude * dt;
 		if (spin > 1e-7f)

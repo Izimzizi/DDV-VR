@@ -346,6 +346,7 @@ internal static partial class HeldItem
 	public static void Tick()
 	{
 		ItemCalibration.Tick();
+		FloatEditTick();
 		FingerEditor.Tick();
 		if (VRRig.I != null && !hooked)
 		{

@@ -106,6 +106,12 @@ internal static partial class SettingsMenu
 			"A tool you pick floats in front of you until you grip it; let go and it floats back. Off = it goes straight into your tools hand and stays there.");
 		Toggle("  tools have weight", Plugin.ToolWeight,
 			"Held in one hand, the watering can dangles from its handle and the other tools feel heavy (a little lag and droop). In both hands they are held still.");
+		Slider("    pickaxe weight", Plugin.WeightPickaxe, 0.25f, 0f, 3f, "0.00", "0 = no weight, 1 = normal.");
+		Slider("    shovel weight", Plugin.WeightShovel, 0.25f, 0f, 3f, "0.00", "0 = no weight, 1 = normal.");
+		Slider("    watering can swing", Plugin.WeightCan, 0.25f, 0f, 3f, "0.00", "0 = held still, 1 = normal.");
+		Slider("    fishing rod weight", Plugin.WeightRod, 0.25f, 0f, 3f, "0.00", "0 = no weight, 1 = normal.");
+		Button("  Set float position ...", LeaveFor(HeldItem.StartFloatEdit),
+			"With a tool floating: grip it with either hand to move and turn it, A = save for that tool, B = default, right stick click = cancel.");
 		Options("  tools in which hand", Plugin.ToolsHand);
 		Button("  Calibrate left hand ...", LeaveFor(() => ItemCalibration.StartHand(leftController: true)),
 			"Right grip = grab and move it, A = save, B = default, right stick click = cancel.");

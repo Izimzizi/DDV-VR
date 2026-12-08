@@ -158,6 +158,7 @@ internal static partial class HeldItem
 			Vector3 at = head.position + fwd * FloatAhead + Vector3.down * FloatBelow;
 			floatP = rig.Root.InverseTransformPoint(at);
 			floatR = Quaternion.Inverse(rig.Root.rotation) * Quaternion.LookRotation(fwd);
+			FloatSavedForPick(rig);
 			Plugin.L.LogInfo("Grab: " + HeldName + " floats in front of you - grip near it to take it");
 		}
 		// who takes, holds and lets go of it this frame (HeldItem.Handles.cs)
@@ -189,10 +190,16 @@ internal static partial class HeldItem
 				FloatTurn(fr, ref hp, ref hr);
 				// the big can wholly in front of you (HeldItem.Weight.cs)
 				FloatCentre(rig.Root.TransformPoint(floatP), fr, ref hp, hr);
-				// a slow magic bob and sway (HeldItem.Weight.cs)
-				FloatSway(ref hp, ref hr);
-				// used while floating: it moves as the character's hand does in the game's animation (a swing, a dig...)
-				AddHandAnimation(ref hp, ref hr);
+				// or where you set it (HeldItem.FloatEdit.cs)
+				FloatPlace(rig, hp, hr, out hp, out hr);
+				if (!FloatEditing)
+				{
+					// a slow magic bob and sway (HeldItem.Weight.cs)
+					FloatSway(ref hp, ref hr);
+					// used while floating: it moves as the character's hand does in the game's animation (a swing, a
+					// dig...)
+					AddHandAnimation(ref hp, ref hr);
+				}
 			}
 		}
 		else

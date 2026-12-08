@@ -440,7 +440,7 @@ internal static partial class HeldItem
 	private static void HandsTick(VRRig rig)
 	{
 		BuildLines();
-		if (ItemCalibration.Active)
+		if (ItemCalibration.Active || FloatEditing)
 		{
 			return;
 		}
