@@ -20,7 +20,7 @@ namespace DreamlightVR;
 // round buttons at the panel's right edge; touch one with a fingertip to show that page. The companion's slots (the
 // backpack's extra slots, SizeWithoutExtras .. Size - 1) are a row below the panel with the pet's picture at its
 // left, and a pouch card on the bag's side.
-// A fingertip near an item makes it grow a little, with a light buzz. Nothing is taken or moved yet.
+// The hand at an item makes it grow a little, with a light buzz; gripping there takes it (Backpack.Use.cs).
 // The models are not the game's prefabs: each prefab is loaded (MdlAddressables) and its meshes are drawn by our
 // own renderers (without the "Grass Mask" quad and the LOD1 / LOD2 copies), sized so the largest side is
 // [UI] BackpackItemSize. Items without meshes show their icon on a card. The loads are kept while the bag is out
@@ -49,6 +49,9 @@ internal static partial class Backpack
 		public bool Companion;
 		public Vector3 Home;
 		public int Order;
+		// the count under it, and what it shows (what is left while some is in a hand)
+		public TextMeshPro Count;
+		public int Shown;
 	}
 
 	private sealed class Tab
@@ -235,6 +238,7 @@ internal static partial class Backpack
 
 	private static void CloudClose()
 	{
+		UseClose();
 		ClearCloud();
 		TipDots(false);
 		foreach (Loaded l in prefabs.Values)
@@ -281,6 +285,7 @@ internal static partial class Backpack
 		{
 			cloudDirty = false;
 			ReadInventory();
+			CheckHeld();
 			BuildCloud();
 		}
 		// models that finished loading
@@ -499,10 +504,8 @@ internal static partial class Backpack
 		Quad(spot.T, "Ring", new Vector2(size * 1.2f, size * 1.2f), new Color(1f, 1f, 1f, s.Id != 0 ? 0.08f : 0.18f), Vector3.forward * size * 0.4f);
 		if (s.Id != 0)
 		{
-			if (s.Amount > 1)
-			{
-				Text(spot.T, s.Amount.ToString(), 0.12f, new Vector2(size * 1.2f, size * 0.4f), new Vector3(0f, -size * 0.75f, 0f));
-			}
+			spot.Count = Text(spot.T, s.Amount > 1 ? s.Amount.ToString() : "", 0.12f, new Vector2(size * 1.2f, size * 0.4f), new Vector3(0f, -size * 0.75f, 0f));
+			spot.Shown = s.Amount;
 			Request(s);
 		}
 		return spot;
@@ -706,6 +709,7 @@ internal static partial class Backpack
 
 		Rise();
 		Hover(rig);
+		UsePlace();
 	}
 
 	// a small dot on each free hand's fingertip while the bag is out, to see what touches
@@ -750,14 +754,15 @@ internal static partial class Backpack
 		Hand who = Hand.Main;
 		foreach (Hand h in new[] { Hand.Main, Hand.Off })
 		{
-			if (state == State.InHand && h == holder)
+			if (!Free(h) || held[(int)h] != null)
 			{
 				continue;
 			}
-			Vector3 tip = Tip(h);
+			// the hand's grip point, the one that takes the item (Backpack.Use.cs)
+			Vector3 tip = HandT(h).position;
 			foreach (Spot sp in spots)
 			{
-				if (sp.Slot.Id == 0)
+				if (sp.Slot.Id == 0 || sp.Slot.Lock != 0)
 				{
 					continue;
 				}
@@ -770,7 +775,7 @@ internal static partial class Backpack
 				}
 			}
 		}
-		float reach = Plugin.BackpackItemSize.Value * 0.8f * VRRig.S;
+		float reach = Plugin.BackpackItemSize.Value * VRRig.S;
 		if (near != null && best < reach)
 		{
 			if (near != hovered)
@@ -944,7 +949,7 @@ internal static partial class Backpack
 		}
 	}
 
-	private static void Text(Transform parent, string s, float fontSize, Vector2 box, Vector3 at)
+	private static TextMeshPro Text(Transform parent, string s, float fontSize, Vector2 box, Vector3 at)
 	{
 		GameObject g = new GameObject("Text");
 		g.layer = UiPass.Layer;
@@ -963,6 +968,7 @@ internal static partial class Backpack
 		{
 			t.font = f;
 		}
+		return t;
 	}
 
 	// the game's own font (a new text has none)

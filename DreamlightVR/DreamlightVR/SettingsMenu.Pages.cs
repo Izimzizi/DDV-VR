@@ -136,6 +136,8 @@ internal static partial class SettingsMenu
 		Slider("  rows: slots per page", Plugin.BackpackSlotsPerPage, 1f, 4f, 40f, "0");
 		Slider("  rows: slots per row", Plugin.BackpackSlotsPerRow, 1f, 2f, 10f, "0");
 		Slider("  let go: away at (m)", Plugin.BackpackFloatDistance, 0.5f, 0.5f, 10f, "0.0");
+		Slider("  hand on item: whole stack after (s)", Plugin.BackpackTakeAllHold, 0.1f, 0.2f, 2f, "0.0");
+		Slider("  throw to drop: speed (m/s)", Plugin.BackpackThrowSpeed, 0.1f, 0.5f, 5f, "0.0");
 
 		NewPage("Tool wheel");
 		Toggle("Real tools in a ring", Plugin.ToolRing, "Hold the tool button: your tools float around your hand; reach into one to pick it.");

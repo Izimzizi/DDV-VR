@@ -55,7 +55,7 @@ public partial class Plugin
 
 	// [UI]: screens, panels, prompts, the tool ring and the backpack
 	internal static ConfigEntry<bool> Backpack;
-	internal static ConfigEntry<float> BackpackItemSize, BackpackFloatDistance;
+	internal static ConfigEntry<float> BackpackItemSize, BackpackFloatDistance, BackpackTakeAllHold, BackpackThrowSpeed;
 	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackLayout /* BackpackLayout2 */;
 	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
 	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater;
@@ -323,6 +323,8 @@ public partial class Plugin
 		BackpackSlotsPerPage = ui.Number("BackpackSlotsPerPage4", 14f, "Rows layout: how many slots show at a time; more slots go on further pages (14: two of the game's sets of 7).");
 		BackpackSlotsPerRow = ui.Number("BackpackSlotsPerRow3", 5f, "Rows layout: how many slots side by side in a row.");
 		BackpackPanelGap = ui.Number("BackpackPanelGap", 0.15f, "How far the items float in front of the bag's front face (metres).");
+		BackpackTakeAllHold = ui.Number("BackpackTakeAllHold", 0.5f, "Keep your hand on an item this long after gripping it and you hold the whole stack (seconds); pull away sooner and you hold one.");
+		BackpackThrowSpeed = ui.Number("BackpackThrowSpeed", 1.5f, "Letting go of an item from the bag with the hand moving faster than this, away from the bag, drops it on the ground (metres per second).");
 		BackpackHold = ui.Text("BackpackHold", "0,-0.02,0.02", "The backpack's handle relative to the hand holding it (metres; x right, y up, z forward).");
 		BackpackHoldTurn = ui.Text("BackpackHoldTurn", "0,0,0", "The backpack's turn in the hand holding it (degrees: pitch, yaw, roll).");
 		ToolCloudScale = ui.Number("ToolCloudScale2", 0.6f, "Size of the purple tool cloud at the centre of the tool ring.");

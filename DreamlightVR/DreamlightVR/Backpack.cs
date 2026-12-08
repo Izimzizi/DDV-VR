@@ -14,7 +14,8 @@ namespace DreamlightVR;
 //  - Grip near the bag (either hand): it comes back into that hand.
 //  - Bring the bag back over your shoulder and let go, or go more than [UI] BackpackFloatDistance away from the
 //    bag you left: it is put away.
-// The flat inventory never opens while this is on; the HUD's inventory button still opens it.
+// Taking items out, moving, dropping and eating them: Backpack.Use.cs. The flat inventory never opens while this is
+// on; the HUD's inventory button still opens it.
 internal static partial class Backpack
 {
 	private enum State { Away, InHand, Left }
@@ -40,9 +41,14 @@ internal static partial class Backpack
 	/// <summary>That hand's grip and trigger belong to the bag: it holds it, or it is near the bag left in the world.</summary>
 	public static bool OwnsHand(Hand h)
 	{
-		if (state == State.InHand)
+		if (state == State.InHand && h == holder)
 		{
-			return h == holder;
+			return true;
+		}
+		// the free hand holding an item from the bag, or at one
+		if (UsesHand(h))
+		{
+			return true;
 		}
 		return state == State.Left && NearBag(h);
 	}
@@ -68,6 +74,7 @@ internal static partial class Backpack
 			HookOnce();
 			ModelEnsure();
 			CloudOpen();
+			WarmMenu();
 			Plugin.L.LogInfo("Backpack: out, in your " + (h == Hand.Main ? "main" : "off") + " hand");
 		}
 		catch (Exception ex)
@@ -120,6 +127,7 @@ internal static partial class Backpack
 	/// <summary>Each frame (VrHost): the grip moves the bag between hand, world and away.</summary>
 	public static void Tick()
 	{
+		WarmTick();
 		if (state == State.Away)
 		{
 			ModelTick();
@@ -155,7 +163,8 @@ internal static partial class Backpack
 			{
 				foreach (Hand h in new[] { Hand.Main, Hand.Off })
 				{
-					if (Controls.Pressed(h, Btn.Grip) && NearBag(h))
+					// a hand that holds an item or is at one takes that, not the bag
+					if (Controls.Pressed(h, Btn.Grip) && NearBag(h) && !UsesHand(h))
 					{
 						Hold(h);
 						Controls.Haptic(h, 0.4f, 0.05f);
@@ -169,6 +178,7 @@ internal static partial class Backpack
 				}
 			}
 			CloudTick();
+			UseTick();
 		}
 		catch (Exception ex)
 		{
@@ -180,6 +190,7 @@ internal static partial class Backpack
 	// Just before the frame is drawn: the bag hanging from its hand, the items by it.
 	private static void Place()
 	{
+		WarmTick();
 		if (state == State.Away || root == null || root.WasCollected)
 		{
 			return;

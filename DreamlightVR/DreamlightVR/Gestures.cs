@@ -11,7 +11,7 @@ namespace DreamlightVR;
 ///  - look at the back of the off-hand wrist (like checking a watch): WristLook is on while you do;
 ///  - reach over a shoulder and squeeze the grip there: the backpack comes into that hand ([UI] Backpack; off: the
 ///    inventory opens, like the HUD's inventory button);
-///  - bring a hand to the mouth: logged for now (eating comes with the held-items rework);
+///  - bring a hand to the mouth: AtMouth (the backpack eats / drinks the item you hold from it);
 ///  - wave a raised hand from side to side at a villager: you start talking to them (like pressing A).
 /// Measured in the head's frame (yaw only), so they work wherever you face. [Gestures] Enabled switches them off.
 /// </summary>
@@ -36,6 +36,7 @@ internal static class Gestures
 		{
 			WristLook = false;
 			wristSince = -1f;
+			atMouth[0] = atMouth[1] = false;
 			return;
 		}
 		float now = Time.unscaledTime;
@@ -150,10 +151,17 @@ internal static class Gestures
 		}
 	}
 
+	private static readonly bool[] atMouth = new bool[2];
+
+	/// <summary>That hand is at your mouth.</summary>
+	public static bool AtMouth(Hand h) => atMouth[(int)h];
+
 	private static void Mouth(Vector3 mainLocal, Vector3 offLocal, float now)
 	{
 		Vector3 mouth = new Vector3(0f, -0.1f, 0.08f);
-		if (((mainLocal - mouth).magnitude < 0.12f || (offLocal - mouth).magnitude < 0.12f) && now > mouthLogged)
+		atMouth[(int)Hand.Main] = (mainLocal - mouth).magnitude < 0.12f;
+		atMouth[(int)Hand.Off] = (offLocal - mouth).magnitude < 0.12f;
+		if ((atMouth[0] || atMouth[1]) && now > mouthLogged)
 		{
 			mouthLogged = now + 3f;
 			Plugin.Verbose("Gesture: hand to mouth");
