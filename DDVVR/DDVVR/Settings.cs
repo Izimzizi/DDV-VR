@@ -14,15 +14,15 @@ namespace DDVVR;
 public partial class Plugin
 {
 	// [General]
-	internal static ConfigEntry<bool> LeftHanded, MirrorToDesktop, SnapTurn, SkipIntros, VerboseLogging, Haptics;
+	internal static ConfigEntry<bool> MirrorToDesktop, SnapTurn, SkipIntros, VerboseLogging, Haptics;
 	internal static ConfigEntry<float> SnapTurnAngle, SmoothTurnSpeed;
 	internal static ConfigEntry<string> MovementDirection;
 
 	// [Camera]: what the eyes draw and how
 	internal static ConfigEntry<string> SmartCull, DisabledRenderFeatures, AntiAliasing, UiAntiAliasing, DlssPreset, DlssSigns;
-	internal static ConfigEntry<bool> OcclusionCulling, ExtraLights, UnityFrameLimiter, PostProcessing;
+	internal static ConfigEntry<bool> OcclusionCulling, ExtraLights, UnityFrameLimiter;
 	internal static ConfigEntry<bool> MatchEyeShadows, MatchEyeEffects, SkyNoise, NoDepthOfField, NoFog;
-	internal static ConfigEntry<float> SmartCullSize, CullDistance, MaxShadowCascades, AnchorSmoothing, NearClip, MinFarClip;
+	internal static ConfigEntry<float> SmartCullSize, CullDistance, MaxShadowCascades, AnchorSmoothing;
 	internal static ConfigEntry<float> GrassDistance, DetailDistance;
 
 	// [Diagnostics]
@@ -90,7 +90,6 @@ public partial class Plugin
 	private void BindSettings()
 	{
 		Section general = new Section(Config, "General");
-		LeftHanded = general.Flag("LeftHanded", false, "The left hand aims; the right stick moves.");
 		MirrorToDesktop = general.Flag("MirrorToDesktop", true, "The desktop window shows what the left eye sees.");
 		SnapTurn = general.Flag("SnapTurn", false,
 			"First person: the right stick turns in steps (off = it turns smoothly). Applies with AimWithHand on and RightStickInGameplay off.");
@@ -121,13 +120,10 @@ public partial class Plugin
 		DisabledRenderFeatures = camera.Text("DisabledRenderFeatures", "DepthOfField,MotionBlur,AmbientOcclusion",
 			"Comma-separated game render effects turned off in the headset: post-processing effects such as DepthOfField, MotionBlur, Bloom, Vignette, Grain, ChromaticAberration, AmbientOcclusion, ColorGrading, plus Fog. The log names the effects the game has.");
 		AnchorSmoothing = camera.Number("AnchorSmoothing", 0f, "Evens out jolts in the view position (try 15). 0 = off.");
-		NearClip = camera.Number("NearClip", 0.03f, "How close to the eyes things are still drawn (metres).");
-		MinFarClip = camera.Number("MinFarClip", 300f, "The eyes draw at least this far.");
-		PostProcessing = camera.Flag("PostProcessing", true, "The game's post-processing (colour grading, bloom and so on) in the headset.");
 		AntiAliasing = camera.Choice("AntiAliasing", "MSAA4",
 			"How the headset smooths jagged edges. MSAA2 / MSAA4 / MSAA8: hardware multisampling, stable edges and the usual VR choice; more samples cost more GPU. "
-			+ "FXAA / SMAA: a cheap edge-blur pass, a little soft; needs PostProcessing and the game's post-processing. "
-			+ "TAA: temporal, gathered over several frames; also smooths foliage and fine detail that MSAA misses, may smear slightly in fast motion; needs post-processing. "
+			+ "FXAA / SMAA: a cheap edge-blur pass, a little soft; needs the game's post-processing on. "
+			+ "TAA: temporal, gathered over several frames; also smooths foliage and fine detail that MSAA misses, may smear slightly in fast motion; needs the game's post-processing on. "
 			+ "DLAA: NVIDIA DLSS at native resolution (RTX cards only); temporal like TAA but sharper, smooths foliage too, costs more than TAA. "
 			+ "DLSS Quality / Balanced / Performance: each eye rendered at 67 / 58 / 50 % per side and upscaled by DLSS; faster, softer at the lower settings; uses DlssPreset too. "
 			+ "Auto: what the game's graphics preset picks (its TAA turns into SMAA). None: no smoothing.",

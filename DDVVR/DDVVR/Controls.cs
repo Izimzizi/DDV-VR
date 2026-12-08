@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace DDVVR;
 
-/// <summary>Which controller: the one you aim / use tools with (Main, right unless LeftHanded) or the other one.</summary>
+/// <summary>Which controller: the one you aim / use tools with (Main = the right controller) or the other one.</summary>
 internal enum Hand { Main, Off }
 
 /// <summary>The buttons every supported VR controller has, per hand. On the Steam Frame all four face buttons sit
@@ -36,7 +36,7 @@ internal static class Controls
 	private static int frame = -1;
 
 	/// <summary>XR hand index (0 = left, 1 = right) of a hand.</summary>
-	public static int Index(Hand h) => (h == Hand.Main) != Plugin.LeftHanded.Value ? 1 : 0;
+	public static int Index(Hand h) => h == Hand.Main ? 1 : 0;
 
 	/// <summary>Steam Frame controllers are in use (all gamepad buttons exist for real).</summary>
 	public static bool Frame => FrameControls.FrameActive;

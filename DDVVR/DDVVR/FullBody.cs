@@ -155,6 +155,25 @@ internal static class FullBody
 	private static float eyeUp = 0.08f, eyeFwd = 0.08f;
 	private static Transform gameEyeL, gameEyeR;
 
+	// The view's eye height (EyeHeight), measured once while the character stands idle and then held: the eye bones
+	// bob with every step and turn, and following them changed the world's scale (and so the eyes' near plane and the
+	// shadow cascades) every frame - every shadow edge swam while you moved (shadow diag: scale 1.199-1.219 in 10 s).
+	// Measured again only on a real change: full body switched on, the body built (character or outfit), the end of
+	// a loading screen, or Match character size changed.
+	private static float eyeHeld;
+	private static bool eyeHasHeld, eyeWanted = true;
+	private static string eyeWhy = "first measure";
+	private static bool lastFullBody, lastCameraOn, eyeHooked;
+	private const float EyeIdle = 1f;
+
+	private static void RemeasureEyes(string why)
+	{
+		eyeWanted = true;
+		eyeWhy = why;
+	}
+
+	private static void MatchSizeChanged(object sender, EventArgs e) => RemeasureEyes("Match character size changed");
+
 	/// <summary>[View] FullBody in first person: the clone is shown (FirstPersonBody draws the game's character as
 	/// shadow only, CharacterHands steps aside, HeldItem keeps each hand on its own controller).</summary>
 	public static bool On => Plugin.FullBody.Value && Game.FirstPerson && VRRig.Ready;
@@ -173,6 +192,27 @@ internal static class FullBody
 		{
 			player = Game.PlayerT;
 			Destroy("the player changed");
+		}
+		if (!eyeHooked)
+		{
+			eyeHooked = true;
+			Plugin.MatchCharacterSize.SettingChanged += MatchSizeChanged;
+		}
+		if (Plugin.FullBody.Value != lastFullBody)
+		{
+			lastFullBody = Plugin.FullBody.Value;
+			if (lastFullBody)
+			{
+				RemeasureEyes("full body switched on");
+			}
+		}
+		if (Game.CameraOn != lastCameraOn)
+		{
+			lastCameraOn = Game.CameraOn;
+			if (lastCameraOn)
+			{
+				RemeasureEyes("a loading screen ended");
+			}
 		}
 		if (!On)
 		{
@@ -560,6 +600,7 @@ internal static class FullBody
 		}
 		built = true;
 		shown = false;
+		RemeasureEyes("the body was built (character or outfit)");
 		Plugin.L.LogInfo("Full body: clone of " + Util.Path(visualRoot) + " with " + pairs.Count + " bones; drawn: " + string.Join(", ", taken)
 			+ "; left out: " + (left.Count == 0 ? "nothing" : string.Join(", ", left)) + "; spine " + string.Join(" > ", spine.ConvertAll(t => t.name))
 			+ ", legs " + (legL != null ? "L" : "-") + (legR != null ? "R" : "-") + ", forearm twist bones " + armL.Twist.Count + " / " + armR.Twist.Count
@@ -2003,7 +2044,8 @@ internal static class FullBody
 	}
 
 	/// <summary>Full body: the character's eyes (between its eye bones) above its feet, game metres - the view's
-	/// eye height (the game's first-person spot sits lower than the eyes).</summary>
+	/// eye height (the game's first-person spot sits lower than the eyes). Held fixed between measures (eyeHeld);
+	/// false until the first measure.</summary>
 	public static bool EyeHeight(out float h)
 	{
 		h = 0f;
@@ -2011,8 +2053,19 @@ internal static class FullBody
 		{
 			return false;
 		}
-		h = 0.5f * (gameEyeL.position.y + gameEyeR.position.y) - player.position.y;
-		return true;
+		if (eyeWanted && stillFor >= EyeIdle && !HeldItem.PlayerBusy())
+		{
+			float m = 0.5f * (gameEyeL.position.y + gameEyeR.position.y) - player.position.y;
+			if (m > 0.5f && m < 3.5f)
+			{
+				eyeWanted = false;
+				Plugin.L.LogInfo("Full body: eye height measured " + m.ToString("F3") + " m (" + eyeWhy + ")" + (eyeHasHeld ? ", was " + eyeHeld.ToString("F3") : "") + "; held until the next change");
+				eyeHeld = m;
+				eyeHasHeld = true;
+			}
+		}
+		h = eyeHeld;
+		return eyeHasHeld;
 	}
 
 	// Between the game's eye bones (bn_eye_L/R_01 under the head), relative to its head bone: up and along the

@@ -352,7 +352,7 @@ internal static class Watch
 			return;
 		}
 		float s = VRRig.S;
-		bool left = !Plugin.LeftHanded.Value;
+		const bool left = true; // the watch is on the left (off-hand) wrist
 		// the back of the wrist: -x of the left grip pose, +x of the right
 		Vector3 back = left ? -wrist.right : wrist.right;
 		Vector3 off = Plugin.Vec(Plugin.WatchOffset.Value);

@@ -4,7 +4,7 @@ namespace DDVVR;
 
 /// <summary>
 /// The mod's own settings menu in the headset: a column of pages on the left, the chosen page's rows on the right.
-/// Both stick clicks open and close it (or the older Y + left stick click hold); holding both stick clicks re-centres.
+/// Both stick clicks open and close it; holding both stick clicks re-centres.
 /// In the column: up / down picks a page, right, A or the trigger goes into it, B closes. On a page: up / down picks
 /// a row, left / right changes it, A or the trigger toggles or runs it, B goes back to the column. The bumpers (Steam
 /// Frame) or grips (other controllers) flip pages from anywhere.
@@ -30,7 +30,7 @@ internal static partial class SettingsMenu
 
 	private const float StickTilt = 0.6f;
 
-	private const float RecentreHold = 0.8f, LegacyComboHold = 1.7f;
+	private const float RecentreHold = 0.8f;
 
 	private static int frameButtonsBefore;
 
@@ -38,11 +38,6 @@ internal static partial class SettingsMenu
 	private static float bothSticksAt = -1f;
 
 	private static bool bothSticksRecentred;
-
-	// Y + left stick click (the older way to open the menu).
-	private static float comboAt = -1f;
-
-	private static bool comboDone;
 
 	/// <summary>Turns a held direction into steps: one at once, then repeats after a pause.</summary>
 	private struct Repeater
@@ -88,7 +83,6 @@ internal static partial class SettingsMenu
 			WaitRelease = false;
 		}
 		WatchStickClicks();
-		WatchLegacyCombo();
 		int frameButtons = FrameControls.Buttons;
 		int frameDown = frameButtons & ~frameButtonsBefore;
 		frameButtonsBefore = frameButtons;
@@ -166,26 +160,6 @@ internal static partial class SettingsMenu
 		bothSticksAt = -1f;
 		if (!bothSticksRecentred && !ItemCalibration.Active)
 		{
-			ShowOrHide();
-		}
-	}
-
-	private static void WatchLegacyCombo()
-	{
-		if (!Controls.Held(Hand.Off, Btn.Secondary) || !Controls.Held(Hand.Off, Btn.StickClick))
-		{
-			comboAt = -1f;
-			comboDone = false;
-			return;
-		}
-		if (comboAt < 0f)
-		{
-			comboAt = Time.unscaledTime;
-		}
-		else if (!comboDone && Time.unscaledTime - comboAt > LegacyComboHold)
-		{
-			comboDone = true;
-			bothSticksAt = -1f;
 			ShowOrHide();
 		}
 	}

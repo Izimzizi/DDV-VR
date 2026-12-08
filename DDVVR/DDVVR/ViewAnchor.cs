@@ -143,8 +143,9 @@ internal static class ViewAnchor
 		{
 			return;
 		}
-		if (!eyeKnown)
+		if (!eyeKnown || full)
 		{
+			// full body's height is already held steady (FullBody.EyeHeight): taken as it is, never eased
 			eyeKnown = true;
 			CharacterEyeHeight = h;
 		}

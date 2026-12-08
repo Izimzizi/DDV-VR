@@ -54,11 +54,11 @@ internal static partial class SettingsMenu
 		pages.Clear();
 
 		NewPage("General");
-		Toggle("Left handed", Plugin.LeftHanded, "Aim / point with the left hand, walk with the right stick.");
 		Button("Re-centre view", () => VRRig.I?.RequestRecenter(full: true),
 			"Also: hold both stick clicks. Seated: takes how far you are lifted again; the diorama goes back to the character.");
 		Toggle("Skip startup logos / intro video", Plugin.SkipIntros, "Takes effect the next time the game starts.");
 		Toggle("Hear from your head", Plugin.HearFromHead, "Sounds come from around you as you turn your head. Off = from the game's camera.");
+		Toggle("Show the headset view on the monitor", Plugin.MirrorToDesktop, "The game window shows what your left eye sees. Off = the window keeps its last picture (saves a little GPU).");
 
 		NewPage("View");
 		Options("View", Plugin.ViewMode, "Diorama = the valley as a model on a table in front of you. FirstPerson = you are the character.");
@@ -166,9 +166,8 @@ internal static partial class SettingsMenu
 		Toggle("VR button pictures", Plugin.VRButtonPictures, "Button prompts show your VR controller's buttons. Off: Xbox pictures.");
 
 		NewPage("Picture");
-		Toggle("Post processing", Plugin.PostProcessing, "The game's colour grading, bloom...");
 		Options("Anti-aliasing", Plugin.AntiAliasing,
-			"Smooths jagged edges. MSAA = steadiest in VR, costs GPU (more samples, more cost). FXAA / SMAA = cheap blur pass, needs post processing. "
+			"Smooths jagged edges. MSAA = steadiest in VR, costs GPU (more samples, more cost). FXAA / SMAA = cheap blur pass. "
 			+ "TAA = temporal, also smooths leaves, a little soft; may smear a little on fast moves. DLAA = NVIDIA DLSS, temporal and sharper (RTX cards). "
 			+ "DLSS Quality / Balanced / Performance = drawn smaller and upscaled by DLSS: faster, softer. Auto = the game's preset.");
 		Options("DLSS preset", Plugin.DlssPreset,
@@ -190,6 +189,7 @@ internal static partial class SettingsMenu
 		Slider("Shadow layers (0 = game)", Plugin.MaxShadowCascades, 1f, 0f, 4f, "0",
 			"At most this many sun shadow layers; each is drawn for both eyes. Fewer = less work, coarser far shadows.");
 		Toggle("Unity frame limiter", Plugin.UnityFrameLimiter, "Off = only the VR runtime paces the frames. Try off if the view judders.");
+		RenderPassRows();
 
 		NewPage("Eye matching", testing: true);
 		Toggle("Match shadows in both eyes", Plugin.MatchEyeShadows);
@@ -198,7 +198,6 @@ internal static partial class SettingsMenu
 		Toggle("Match grass / sky / fog in both eyes", Plugin.MatchEyeEffects);
 		Slider("  grass distance (x game)", Plugin.GrassDistance, 0.25f, 0.5f, 4f);
 		Toggle("  sky / fog noise", Plugin.SkyNoise);
-		RenderPassRows();
 
 		if (Current == null || Current.Heading != null)
 		{
@@ -206,10 +205,10 @@ internal static partial class SettingsMenu
 		}
 	}
 
-	// Each of the game's render passes on / off, to find one that looks different in each eye (not saved).
+	// Each of the game's own render effects on / off (saved in [Camera] DisabledRenderFeatures).
 	private static void RenderPassRows()
 	{
-		Heading("Game render passes (testing)");
+		Heading("Game effects");
 		HashSet<string> listed = new HashSet<string>();
 		foreach (ScriptableRendererFeature feature in RenderFix.Features)
 		{
@@ -222,7 +221,7 @@ internal static partial class SettingsMenu
 			Add(new Row
 			{
 				Label = "  " + pass.name,
-				Help = "Switch a game pass off to see whether it is the one that looks different in each eye. Not saved.",
+				Help = "One of the game's own render effects (weather / haze, film look, painterly look, SSAO...). Off = skipped in the headset. Saved.",
 				Shows = () => RenderFix.IsOff(pass) ? "off" : "ON",
 				Step = _ => flip(),
 				Press = flip,
