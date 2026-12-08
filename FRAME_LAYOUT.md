@@ -45,8 +45,8 @@ and move the hand to drag the valley; hold both grips and pull apart / push toge
 Right stick: left / right turns the table in steps, up / down zooms. Re-centre (hold both stick clicks) puts the
 character back in the middle at the starting size.
 
-**Gestures** (`[Gestures]`): reach over a shoulder and squeeze the grip = inventory; wave a raised hand at a
-villager = start talking to them (like A).
+**Gestures** (`[Gestures]`): reach over a shoulder and squeeze the grip = the backpack
+(`[UI] Backpack`; off: the inventory); wave a raised hand at a villager = start talking to them (like A).
 
 ## Ideas not done yet
 
