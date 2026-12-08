@@ -256,7 +256,7 @@ public partial class Plugin
 		FingerTouch = hands.Flag("FingerTouch", true,
 			"The character's fingers copy yours on the controller: the grip curls the middle, ring and little fingers, the index curls when it touches the trigger and further as you pull, the thumb curls when it rests on the stick, the thumb rest or a face button. A hand holding a tool keeps the game's grip.");
 		GrabTools = hands.Flag("GrabTools", true,
-			"Hands: a tool you choose floats in front of you; grip close to it to take it, in exactly the spot and way you grab it (either hand can take it again at any time). Off = it appears in the character's hand.");
+			"Hands: a tool you choose floats in front of you; grip close to it to take it: it goes into your fist the way the character holds it, on its handle and turned the same way every time (grab it with the other hand to switch hands). Off = it appears in the character's hand.");
 		PhysicalSwing = hands.Flag("PhysicalSwing", true, "First person: a quick downward swing of the pickaxe or shovel uses it, like the use-tool button.");
 		SwingSpeed = hands.Number("SwingSpeed", 2.5f, "PhysicalSwing: the speed the tool head needs (metres per second, relative to your head).");
 		AimWithTool = hands.Flag("AimWithTool", true,

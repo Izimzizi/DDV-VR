@@ -182,6 +182,12 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Changed
 
+- **Grabbed tools sit in the hand the game's way:** gripping near a floating tool puts it in your fist as the
+  character holds it, with the hand on the handle at the game's grip and the fingers in the game's grip round it,
+  turned the same way every time (it no longer stays wherever you happened to grab it, or floats off the hand). The
+  fingers keep the grip after you let go of the grip button, also on the fishing rod. Each tool's hold is recorded
+  once per session (`Tool hold:` lines in the log, meshes in `BepInEx\dreamlightvr_tool_holds\`) to set a
+  ready-to-use turn per tool next.
 - **The mod is now DreamlightVR** (it was DDV-VR) and is **MIT-licensed** (`LICENSE`, copyright Izimzizi and
   contributors): all of King-EJ's code has been replaced, so none of it is left. It still credits King-EJ's
   original mod as its starting point. Releases up to 0.2.0 stay under that mod's licence.

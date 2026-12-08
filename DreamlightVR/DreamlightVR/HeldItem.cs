@@ -92,12 +92,20 @@ internal static partial class HeldItem
 		return node != null && ((Alive(rightBone) && node.IsChildOf(rightBone)) || (Alive(leftBone) && node.IsChildOf(leftBone)));
 	}
 
-	/// <summary>The bone holds a tool or item the game put in it (something drawn under it besides the fingers).</summary>
+	/// <summary>
+	/// The bone holds a tool or item the game put in it (something drawn under it besides the fingers), so its fingers
+	/// keep the game's grip. Grabbing tools: only once the tool is taken (floating, the hand is empty), and then also
+	/// for a tool on its own bone (the rod), and with the grip let go.
+	/// </summary>
 	internal static bool HoldsItem(Transform bone)
 	{
 		if (!Alive(itemHand) || bone == null || bone.Pointer != itemHand.Pointer)
 		{
 			return false;
+		}
+		if (Grabbing)
+		{
+			return grabState == GrabState.Held && Time.unscaledTime - grabLastSeen < PutAwaySeconds;
 		}
 		for (int c = 0; c < itemHand.childCount; c++)
 		{

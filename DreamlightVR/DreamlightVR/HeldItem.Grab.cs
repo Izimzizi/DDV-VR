@@ -8,9 +8,10 @@ namespace DreamlightVR;
 /// <summary>
 /// Grabbing tools ([Hands] GrabTools, with character hands).
 /// A tool you pick floats in front of you (as if held upright at chest height; it moves with you). Press a grip with
-/// a controller near it and it attaches to that controller exactly where and how you grabbed it - no need to keep
-/// holding the grip. Grab it again (with either hand) whenever you want to hold it differently or move it to the other
-/// hand; the character's gripping hand goes with it (ToolsHand follows). Nothing is saved: every time a tool is
+/// a controller near it and it goes into that hand the way the game's character holds it: the hand on the handle at
+/// the game's grip, the fingers in the game's grip round it, and the tool always turned the same way in the hand
+/// (whatever way you reached for it) - no need to keep holding the grip. Grab it with the other hand to move it
+/// there; the character's gripping hand goes with it (ToolsHand follows). Nothing is saved: every time a tool is
 /// picked it floats again.
 /// The tool is moved as a whole through a "virtual hand": the pose the character's item hand would need to hold it
 /// there; everything carried (the tool, its anchors on the hand) keeps its place relative to it.
@@ -37,9 +38,6 @@ internal static partial class HeldItem
 	private static string grabKey = "";
 	private static float grabLastSeen;
 
-	// the virtual hand relative to the holding controller
-	private static Vector3 grabP;
-	private static Quaternion grabR;
 	private static Vector3 floatP;
 	private static Quaternion floatR;
 	private static bool heldLeft;
@@ -176,21 +174,25 @@ internal static partial class HeldItem
 		}
 		else
 		{
+			// in the holding controller's fist, as the game's (unmirrored) hand holds it: the handle's line runs through
+			// the grip point along the thumb side, so a mirrored hand drawn there closes round the same handle, and the
+			// tool keeps its own turn in the hand whichever way you reached for it
 			Transform c = heldLeft ? rig.LeftHand : rig.RightHand;
-			hp = c.position + c.rotation * grabP;
-			hr = c.rotation * grabR;
+			if (c == null || !HandTargetAt(itemHand, c.position, c.rotation * HandFrame(heldLeft), drawnMirrored: false, out hp, out hr))
+			{
+				return;
+			}
 		}
 		Quaternion inv = Quaternion.Inverse(itemHand.rotation);
 		foreach (Transform t in grabObjs)
 		{
-			if (grabState == GrabState.Float || !grabRel.ContainsKey(t.Pointer))
+			// a carried tool on its own bone (the rod) still settling in the game's hand keeps following it once held
+			bool settling = grabState == GrabState.Held && looseG.Contains(t);
+			if (grabState == GrabState.Float || settling || !grabRel.ContainsKey(t.Pointer))
 			{
 				Vector3 p = inv * (t.position - itemHand.position);
 				Quaternion r = inv * t.rotation;
-				if (grabState == GrabState.Float)
-				{
-					FloatPlace(t, ref p, ref r);
-				}
+				FloatPlace(t, ref p, ref r, grabState == GrabState.Float);
 				grabRel[t.Pointer] = new GrabRel
 				{
 					T = t,
@@ -218,6 +220,10 @@ internal static partial class HeldItem
 			}
 			t.SetPositionAndRotation(hp + hr * g.P, hr * g.R);
 		}
+		if (grabState == GrabState.Held)
+		{
+			ToolHoldLog.Held(grabObjs, looseT, hp, hr);
+		}
 		if (grabState == GrabState.Held && !heldLeft)
 		{
 			MirrorRodOnRight(rig.RightHand);
@@ -233,10 +239,11 @@ internal static partial class HeldItem
 	// A carried tool (the fishing rod) that hasn't settled in the character's hand yet is still moved by the game's
 	// take-out animation, which holds it at the character's side: floating, it would hang off to one side or
 	// inside you. Until it settles it floats with its grip on the float spot, in the pose it settled in last time
-	// it was picked (when known). Once settled, that pose is remembered for the next time.
+	// it was picked (when known); held, it sits in that pose too, or (never settled yet) moves as the game's hand
+	// holds it until it settles. Once settled, that pose is remembered for the next time.
 	private static readonly Dictionary<string, (Vector3 P, Quaternion R)> settledGrip = new Dictionary<string, (Vector3, Quaternion)>();
 
-	private static void FloatPlace(Transform t, ref Vector3 p, ref Quaternion r)
+	private static void FloatPlace(Transform t, ref Vector3 p, ref Quaternion r, bool floating)
 	{
 		int k = looseG.IndexOf(t);
 		if (k < 0 || k >= looseT.Count)
@@ -254,7 +261,7 @@ internal static partial class HeldItem
 			p = s.P;
 			r = s.R;
 		}
-		else
+		else if (floating)
 		{
 			p = Vector3.zero;
 		}
@@ -482,9 +489,6 @@ internal static partial class HeldItem
 		{
 			return;
 		}
-		Quaternion inv = Quaternion.Inverse(c.rotation);
-		grabP = inv * (hp - c.position);
-		grabR = inv * hr;
 		grabState = GrabState.Held;
 		heldLeft = left;
 		GrabVersion++;
@@ -495,7 +499,7 @@ internal static partial class HeldItem
 			Plugin.ToolsHand.Value = side;
 		}
 		Controls.Haptic(main ? global::DreamlightVR.Hand.Main : global::DreamlightVR.Hand.Off, 0.6f, 0.08f);
-		Plugin.L.LogInfo("Grab: " + HeldName + " in your " + side.ToLowerInvariant() + " hand");
+		Plugin.L.LogInfo("Grab: " + HeldName + " in your " + side.ToLowerInvariant() + " hand, at the game's grip");
 	}
 
 	// Close enough to grab: near a drawn part of the tool (the whole tool, not just its grip - the rod's mesh
