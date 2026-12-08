@@ -348,7 +348,9 @@ internal static partial class Backpack
 			// smaller slots: a row of up to 7 fits under a panel 4 or 5 wide
 			int pc = 7;
 			int rows = (petSlots.Count + pc - 1) / pc;
-			petCloud.localPosition = new Vector3(0f, -(panelHeight * 0.5f + size * 0.4f + rows * small * Spacing * 0.5f), 0f);
+			// above the bag the row is at the handle's height: moved towards you past the handle (only this row)
+			float clear = Plugin.BackpackItemsPlace.Value == "Above" ? HandleFront + HandleClear + small * 0.7f : 0f;
+			petCloud.localPosition = new Vector3(0f, -(panelHeight * 0.5f + size * 0.4f + rows * small * Spacing * 0.5f), -clear);
 			for (int i = 0; i < petSlots.Count; i++)
 			{
 				spots.Add(MakeSpot(petSlots[i], petCloud, Layout(i, petSlots.Count, pc, rows, small), small, true));
@@ -422,8 +424,12 @@ internal static partial class Backpack
 
 	private static bool Blocks => Plugin.BackpackLayout.Value == "Blocks";
 
-	// above the bag: the slots' clearance in front of the handle and the bag's front top edge (real metres)
-	private const float AboveClear = 0.04f;
+	// above the bag: the companion row (under the panel, at the handle's height) is moved towards you until its
+	// slots' backs are this far in front of the handle's front (real metres)
+	private const float HandleClear = 0.02f;
+
+	// how far the companion row's middle slot's back is in front of the handle's front (real metres)
+	private static float PetClearance() => -petCloud.localPosition.z - Plugin.BackpackItemSize.Value * 0.8f * 0.7f - HandleFront;
 
 	// Blocks: two sets of 7 a page; Rows: [UI] BackpackSlotsPerPage4
 	private static int PerPage => Blocks ? 14 : Mathf.Clamp(Mathf.RoundToInt(Plugin.BackpackSlotsPerPage.Value), 1, 64);
@@ -655,13 +661,11 @@ internal static partial class Backpack
 		towards = towards.sqrMagnitude > 1e-6f ? towards.normalized : -rig.Head.forward;
 		Vector3 at;
 		bool above = Plugin.BackpackItemsPlace.Value == "Above";
-		float frontEdge = -BagBounds.min.z, behind = Plugin.BackpackItemSize.Value * 0.7f;
 		if (above)
 		{
-			// over the bag, its lowest row just above the handle, pushed towards you so that the slots (and the
-			// companion row under them) clear the handle and the bag's front top edge by AboveClear
-			float ahead = frontEdge + AboveClear + behind;
-			at = root.position + towards * (ahead * s) + up * ((panelHeight * 0.5f + Plugin.BackpackItemSize.Value) * s);
+			// over the bag, its lowest row just above the handle (the companion row under it is moved clear of the
+			// handle in BuildCloud)
+			at = root.position + up * ((panelHeight * 0.5f + Plugin.BackpackItemSize.Value) * s);
 		}
 		else
 		{
@@ -679,9 +683,7 @@ internal static partial class Backpack
 			string where;
 			if (above)
 			{
-				float back = Vector3.Dot(at - root.position, towards) / s - behind;
-				where = "above the bag: the slots' back " + (back - frontEdge).ToString("F2") + " m in front of the bag's front top edge, "
-					+ back.ToString("F2") + " m in front of the handle";
+				where = "above the bag" + (petCloud != null ? "; the companion row's back " + PetClearance().ToString("F3") + " m in front of the handle's front" : "");
 			}
 			else
 			{

@@ -56,7 +56,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
   your hand); the plain backpack if none is worn, and it changes when your outfit does. Let go and it stays where it
   is in the world; grip near it to take it back; bring it over your shoulder and let go (or walk 2 m away) to put it
   away. Your items rise out of the middle of its top when it comes out or the page changes and float above the bag,
-  held 4 cm clear in front of its handle and front edge (or 15 cm in front of its front face), a page of 14 slots at
+  its companion row moved just clear of the handle (or 15 cm in front of its front face), a page of 14 slots at
   a time (two of the game's sets of 7: rows of 5, or each set a block of 4 over 3) in the game's slot order, as real
   3D models with their counts (an icon card for items without a model), empty slots as faint rings; after them the
   next set of slots you can buy (padlocked, with a buy button and its price over it: it opens the game's own

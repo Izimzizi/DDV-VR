@@ -216,7 +216,16 @@ internal static partial class Backpack
 		bagBounds = turned;
 		handleAxis = turn * axis;
 		riseLocal = turn * (riseAt - handle);
+		// the handle's front: its top band's reach towards the bag's front (-z here), from the handle's middle
+		Vector3 he = turn * handleBand.extents;
+		handleFront = bagPts.Count >= 20 ? Mathf.Max(Mathf.Abs(he.z), 0.01f) : 0.03f;
 	}
+
+	// the handle's top band (model space) and its reach towards the bag's front (bag space, metres)
+	private static Bounds handleBand;
+	private static float handleFront = 0.03f;
+
+	private static float HandleFront => handleFront;
 
 	// where the items come out: the middle of the bag body's top face, just in front of the handle (model space; the
 	// game's bags have no opening of their own: no lid or flap bone), and the same in the bag's space
@@ -325,6 +334,7 @@ internal static partial class Backpack
 		}
 		handle = hs / Mathf.Max(1, n);
 		axis = band.size.x >= band.size.z ? Vector3.right : Vector3.forward;
+		handleBand = band;
 
 		// the top face: the highest body vertex in the middle of the top, outside the handle's footprint (+2 cm)
 		float face = float.MinValue;
