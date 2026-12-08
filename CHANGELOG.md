@@ -280,6 +280,11 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Fixed
 
+- Full body: shadow edges near and far swam while you walked or turned your head. The view's eye height followed
+  the character's eye bones, which bob with every step, so the world's scale (and with it the eyes' near plane and
+  the shadow cascades) changed every frame. The eye height is now measured once while the character stands idle
+  and held until something real changes (full body switched on, a new character or outfit, a loading screen,
+  Match character size); the log says each time ("Full body: eye height measured").
 - The settings menu's help for Gestures said a wave or clap is an emote; it now says what the gesture does: wave
   a raised hand at a villager to talk to them.
 - Return to title closed the game in VR. The game resets itself for it: it destroys every object that lives across
