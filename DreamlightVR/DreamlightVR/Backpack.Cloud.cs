@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Definitions.Items;
 using Il2CppInterop.Runtime;
+using Mdl.Systems;
 using Mdl.Ui;
 using Mdl.Utils;
 using Meta;
@@ -192,24 +193,47 @@ internal static partial class Backpack
 	private static ProfileEventDispatcher.InventorySorted onSorted;
 	private static ProfileEventDispatcher.CurrentPetChanged onPet;
 
+	private static int eventsLogged;
+	private static readonly List<float> refreshAt = new List<float>();
+
+	// after something we asked the game for (move, drop, eat): read the inventory again in a moment
+	private static void RefreshSoon()
+	{
+		refreshAt.Add(Time.unscaledTime + 0.5f);
+		refreshAt.Add(Time.unscaledTime + 1.5f);
+	}
+
+	// an inventory event: the cloud is read again (the first 30 are logged)
+	private static void Changed(string what, int id, int amount)
+	{
+		cloudDirty = true;
+		if (eventsLogged++ < 30)
+		{
+			Plugin.L.LogInfo("Backpack: inventory event: " + what + (id != 0 ? " (item " + id + " x " + amount + ")" : ""));
+		}
+	}
+
 	private static void HookEvents()
 	{
 		try
 		{
-			ProfileEventDispatcher d = Game.LocalPlayer?.AvatarDispatcher;
+			// the local player's dispatcher, the one the game's inventory menu listens to (InventoryContent.Dispatcher:
+			// SystemRoot.Client.MetaClient.LocalPlayer.Dispatcher); the avatar's (PlayerAvatar.AvatarDispatcher) never
+			// sent these (backpack8)
+			ProfileEventDispatcher d = SystemRoot.Instance?.Client?.MetaClient?.LocalPlayer.Dispatcher;
 			if (d == null || d.Pointer == dispatcherHooked)
 			{
 				return;
 			}
 			onAdded ??= DelegateSupport.ConvertDelegate<ProfileEventDispatcher.ItemAdded>(
-				(Action<IInventory, Item, int, ItemState, AddDetail>)((a, b, c, e, f) => cloudDirty = true));
+				(Action<IInventory, Item, int, ItemState, AddDetail>)((a, b, c, e, f) => Changed("item added", b.ItemID, c)));
 			onRemoved ??= DelegateSupport.ConvertDelegate<ProfileEventDispatcher.ItemRemoved>(
-				(Action<IInventory, Item, int, ItemState, InvActionType>)((a, b, c, e, f) => cloudDirty = true));
+				(Action<IInventory, Item, int, ItemState, InvActionType>)((a, b, c, e, f) => Changed("item removed", b.ItemID, c)));
 			onMoved ??= DelegateSupport.ConvertDelegate<ProfileEventDispatcher.ItemMoved>(
 				(Action<ContainerInventory, int, ContainerInventory, Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<int>, Item, ItemState, int, Item, ItemState, int, ContainerInventoryMoveAction>)
-				((a, b, c, e, f, g, h, i, j, k, l) => cloudDirty = true));
-			onSorted ??= DelegateSupport.ConvertDelegate<ProfileEventDispatcher.InventorySorted>((Action<ContainerInventory>)(a => cloudDirty = true));
-			onPet ??= DelegateSupport.ConvertDelegate<ProfileEventDispatcher.CurrentPetChanged>((Action<int, Item, Item>)((a, b, c) => cloudDirty = true));
+				((a, b, c, e, f, g, h, i, j, k, l) => Changed("item moved", f.ItemID, h)));
+			onSorted ??= DelegateSupport.ConvertDelegate<ProfileEventDispatcher.InventorySorted>((Action<ContainerInventory>)(a => Changed("sorted", 0, 0)));
+			onPet ??= DelegateSupport.ConvertDelegate<ProfileEventDispatcher.CurrentPetChanged>((Action<int, Item, Item>)((a, b, c) => Changed("companion changed", 0, 0)));
 			d.add_OnItemAdded(onAdded);
 			d.add_OnItemRemoved(onRemoved);
 			d.add_OnItemMoved(onMoved);
@@ -281,6 +305,15 @@ internal static partial class Backpack
 
 	private static void CloudTick()
 	{
+		// our own actions read the inventory again a moment later too, whatever the events do
+		for (int i = refreshAt.Count - 1; i >= 0; i--)
+		{
+			if (Time.unscaledTime >= refreshAt[i])
+			{
+				refreshAt.RemoveAt(i);
+				cloudDirty = true;
+			}
+		}
 		if (cloudDirty)
 		{
 			cloudDirty = false;

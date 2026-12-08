@@ -14,7 +14,8 @@ namespace DreamlightVR;
 //     - over another slot (yours or the companion's): it moves there (the game's container move; onto a different
 //       item they swap, when you hold the whole stack);
 //     - with a throw (the hand faster than [UI] BackpackThrowSpeed over the last 0.1 s, away from the bag): it
-//       drops on the ground (part of a stack is first moved to an empty slot, then that is dropped);
+//       drops on the ground (the game only drops whole slots: part of a stack is first moved to an empty slot,
+//       yours or the companion's, then that is dropped; with the bag full it buzzes no and goes back);
 //     - anywhere else: it flies back to its slot.
 //  - Bring it to your mouth (Gestures): food is eaten, an elixir drunk, a consumable used, one per touch (take the
 //    hand away from the mouth for the next); anything else gives a short "no" buzz.
@@ -261,13 +262,14 @@ internal static partial class Backpack
 				{
 					No(h);
 					FlyBack(h);
-					return "not dropped (part of a stack needs an empty slot to split into), back to its slot";
+					return "not dropped: the game only drops whole slots (DropContainerInventoryStack has no amount), and part of a stack needs an empty slot to split into first; the bag is full; back to its slot";
 				}
 				MoveInBag(hd.Slot, e, hd.Amount);
 				dropSlot = e;
 				dropId = hd.Id;
 				dropAmount = hd.Amount;
 				dropUntil = Time.unscaledTime + 3f;
+				Plugin.L.LogInfo("Backpack: dropping part of a stack: " + hd.Amount + " moved to slot " + e + " first");
 			}
 		}
 		catch (Exception ex)
@@ -293,6 +295,7 @@ internal static partial class Backpack
 		{
 			int at = dropSlot;
 			dropSlot = -1;
+			Plugin.L.LogInfo("Backpack: the split part is in slot " + at + ": dropping it");
 			try
 			{
 				DropStack(at);

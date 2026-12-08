@@ -226,6 +226,7 @@ internal static partial class Backpack
 				c.EatItem(index, stars);
 				break;
 		}
+		RefreshSoon();
 		return true;
 	}
 
@@ -238,6 +239,7 @@ internal static partial class Backpack
 			return false;
 		}
 		c.DropItem(index, false, Il2CppSystem.Threading.CancellationToken.None);
+		RefreshSoon();
 		return true;
 	}
 
@@ -256,10 +258,11 @@ internal static partial class Backpack
 		req.DestinationPosition = new Il2CppSystem.Nullable<int>(to);
 		req.AmountToMove = new Il2CppSystem.Nullable<int>(amount);
 		SystemRoot.Instance.Client.TransactionService.MoveInContainerInventoryAsync(req, Game.LocalPlayer.AvatarCallOptions, Il2CppSystem.Threading.CancellationToken.None);
+		RefreshSoon();
 		return true;
 	}
 
-	// the first empty slot of your own (not the companion's), or -1
+	// the first empty slot, yours first, then the companion's; -1: the bag is full
 	private static int FirstEmpty(int except)
 	{
 		ContainerInventory inv = BackpackContent.LocalPlayerBackpack;
@@ -267,7 +270,7 @@ internal static partial class Backpack
 		{
 			return -1;
 		}
-		for (int i = 0; i < inv.SizeWithoutExtras; i++)
+		for (int i = 0; i < inv.Size; i++)
 		{
 			ContainerInventory.Types.Slot s = inv.GetSlot(i);
 			if (i != except && (s == null || s.Amount <= 0))
