@@ -116,7 +116,47 @@ internal static class Fingers
 	/// <summary>VRRig.BeforeRender, before FullBody.CopyPose: the game's finger bones take your fingers.</summary>
 	public static void Apply()
 	{
-		if (!Plugin.FingerTouch.Value || !VRRig.Ready || !Game.FirstPerson || Game.CutsceneOn || (!HeldItem.Active && !Game.InMenu))
+		try
+		{
+			ApplyHands();
+		}
+		finally
+		{
+			// test: the grip markers and log, once the fingers are posed
+			HeldItem.GripDiagTick();
+		}
+	}
+
+	/// <summary>Test (HeldItem.GripDiag): why the fingers weren't posed this frame ("" = they were).</summary>
+	internal static string SkipWhy = "";
+
+	/// <summary>Test (HeldItem.GripDiag): per hand bone, what the fingers did last frame.</summary>
+	internal sealed class Diag
+	{
+		public int Frame = -1;
+		public string Why = "";
+		public bool Wrapped;
+		public readonly float[] Curl = new float[3];
+		public readonly float[] Tip = new float[3];
+	}
+
+	internal static readonly Dictionary<IntPtr, Diag> Diags = new Dictionary<IntPtr, Diag>();
+
+	private static Diag DiagOf(Transform bone)
+	{
+		if (!Diags.TryGetValue(bone.Pointer, out Diag d))
+		{
+			d = new Diag();
+			Diags[bone.Pointer] = d;
+		}
+		d.Frame = Time.frameCount;
+		return d;
+	}
+
+	private static void ApplyHands()
+	{
+		SkipWhy = !Plugin.FingerTouch.Value ? "FingerTouch off" : !VRRig.Ready ? "VR not ready" : !Game.FirstPerson ? "not first person" : Game.CutsceneOn ? "cutscene" : (!HeldItem.Active && !Game.InMenu) ? "HeldItem not active" : "";
+		if (SkipWhy.Length > 0)
 		{
 			return;
 		}
@@ -127,6 +167,7 @@ internal static class Fingers
 		}
 		catch (Exception ex)
 		{
+			SkipWhy = "error: " + ex.Message;
 			if (logs++ < 5)
 			{
 				Plugin.L.LogWarning("Fingers: " + ex.Message);
@@ -147,6 +188,9 @@ internal static class Fingers
 			rigs[bone.Pointer] = h;
 		}
 		bool onHandle = HeldItem.HandleFor(bone, out Vector3 hAt, out Vector3 hDir, out float hRad, out float hClose);
+		Diag dg = DiagOf(bone);
+		dg.Wrapped = false;
+		dg.Why = !h.Ok ? "finger joints not set up" : (!onHandle && HeldItem.HoldsItem(bone)) ? "holds an item but no handle at this hand: keeps the game's grip" : !onHandle ? "no handle at this hand: follows the controller" : "";
 		if (!h.Ok || (!onHandle && HeldItem.HoldsItem(bone)))
 		{
 			h.Seen = false;
@@ -312,6 +356,18 @@ internal static class Fingers
 				}
 				h.J[i].localPosition = h.Pos[i] + p;
 				h.Moved[i] = mm.sqrMagnitude > 1e-6f;
+			}
+		}
+		if (onHandle)
+		{
+			// test: the curl of each finger and its tip's distance from the handle's surface (with skin) as posed
+			dg.Wrapped = true;
+			dg.Curl[0] = h.Thumb;
+			dg.Curl[1] = h.Index;
+			dg.Curl[2] = h.Middle;
+			for (int g = 0; g < 3; g++)
+			{
+				dg.Tip[g] = Vector3.Cross(Tip(h, 2 * g + 1) - hAt, hDir).magnitude - hRad;
 			}
 		}
 		if (!h.Logged)

@@ -26,7 +26,7 @@ public partial class Plugin
 	internal static ConfigEntry<float> GrassDistance, DetailDistance;
 
 	// [Diagnostics]
-	internal static ConfigEntry<bool> PerfLog, ToolDiag;
+	internal static ConfigEntry<bool> PerfLog, ToolDiag, ToolGripDiag;
 
 	// [Gestures]
 	internal static ConfigEntry<bool> GesturesOn /* Enabled */, WristHud;
@@ -193,6 +193,9 @@ public partial class Plugin
 			"Every 10 s, log the frame rate and the time spent in each part of the mod and in the OpenXR frame calls, to find slowdowns.");
 		ToolDiag = diagnostics.Flag("ToolDiag", false,
 			"Log tool use, fishing steps and the fishing rod's position, and record the controller motion around them to BepInEx\\dreamlightvr_tooldiag.csv (for working on physical tool use).");
+
+		ToolGripDiag = diagnostics.Flag("ToolGripDiag", true,
+			"Test: show markers on a grabbed tool (white = its handle lines, red = where a hand holds / rests on it, blue = the hand's computed grip point, yellow = where the game's own hold puts the handle in the hand, green = the middle of the finger bones) and log the grip and finger distances (Grip diag: lines).");
 
 		Section gestures = new Section(Config, "Gestures");
 		GesturesOn = gestures.Flag("Enabled", true,
