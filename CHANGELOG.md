@@ -188,7 +188,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   (without full body they were a separate set of hand meshes, and showed a second, half-tracked pair after full
   body had been on). An existing FullBody = true becomes Full body, false becomes Hand and forearm. The game's
   character is always drawn as shadow only in first person. Where the hands are cut, the openings are closed, so you
-  can't see into the arm.
+  can't see into the arm. Match character size scales the world the same in all three: the eye height comes from
+  the character's eyes whatever is drawn (the hands used to start sized for the lower first-person spot until
+  full body had been on once).
 - Turning full body on in play no longer twists the arms: the body is already built at load-in, so it is never
   measured from a skeleton whose hands were just moved to the controllers.
 - The game's own render effects (weather / haze, film look, painterly look, SSAO...) are switched on the Picture
@@ -294,7 +296,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - Full body: shadow edges near and far swam while you walked or turned your head. The view's eye height followed
   the character's eye bones, which bob with every step, so the world's scale (and with it the eyes' near plane and
   the shadow cascades) changed every frame. The eye height is now measured once while the character stands idle
-  and held until something real changes (full body switched on, a new character or outfit, a loading screen,
+  and held until something real changes (a new character or outfit, a loading screen,
   Match character size); the log says each time ("Full body: eye height measured").
 - The settings menu's help for Gestures said a wave or clap is an emote; it now says what the gesture does: wave
   a raised hand at a villager to talk to them.

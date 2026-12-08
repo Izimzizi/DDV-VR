@@ -164,12 +164,13 @@ internal static class FullBody
 	// The view's eye height (EyeHeight), measured once while the character stands idle and then held: the eye bones
 	// bob with every step and turn, and following them changed the world's scale (and so the eyes' near plane and the
 	// shadow cascades) every frame - every shadow edge swam while you moved (shadow diag: scale 1.199-1.219 in 10 s).
-	// Measured again only on a real change: full body switched on, the body built (character or outfit), the end of
-	// a loading screen, or Match character size changed.
+	// Measured again only on a real change: the body built (character or outfit), the end of a loading screen, or
+	// Match character size changed. The same in all three of [View] BodyShown, so the world's scale and the arms'
+	// fit don't change with what is drawn (the hands were sized for the first-person spot's lower eye height).
 	private static float eyeHeld;
 	private static bool eyeHasHeld, eyeWanted = true;
 	private static string eyeWhy = "first measure";
-	private static bool lastFullBody, lastCameraOn, eyeHooked;
+	private static bool lastCameraOn, eyeHooked;
 	private const float EyeIdle = 1f;
 
 	private static void RemeasureEyes(string why)
@@ -212,14 +213,6 @@ internal static class FullBody
 		{
 			eyeHooked = true;
 			Plugin.MatchCharacterSize.SettingChanged += MatchSizeChanged;
-		}
-		if (WholeChosen != lastFullBody)
-		{
-			lastFullBody = WholeChosen;
-			if (lastFullBody)
-			{
-				RemeasureEyes("full body switched on");
-			}
 		}
 		if (built && HandsCut != cutAt)
 		{
@@ -2501,7 +2494,7 @@ internal static class FullBody
 	public static bool EyeHeight(out float h)
 	{
 		h = 0f;
-		if (!Whole || !built || gameEyeL == null || gameEyeR == null || gameEyeL.WasCollected || gameEyeR.WasCollected || player == null)
+		if (!On || !built || gameEyeL == null || gameEyeR == null || gameEyeL.WasCollected || gameEyeR.WasCollected || player == null)
 		{
 			return false;
 		}
