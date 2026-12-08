@@ -27,14 +27,15 @@ internal static partial class HeldItem
 	// plus a spread (R0^2, m^2: the tool isn't a point). Gravity pulls the centre of mass; the damping is on the turn
 	// relative to your hand's (no drag while you turn steadily), ZETA a little under critical so a quick move
 	// overshoots a touch and springs back.
-	// Resting droop at weight 1, held level: g r / K = 9.81 r / 30 rad - pickaxe held at the butt (r 0.48 m) 8.9 deg,
-	// rod (r 0.58) 10.9 deg, shovel held mid-shaft (r ~0.2) 3.7 deg; weight 2 doubles it (to the cap). A quick 300
-	// deg/s turn started from rest lags about 0.6 * 5.24 / sqrt(K / (r^2 + R0^2)) rad: the pickaxe ~17 deg, capped.
-	private const float WeightK = 30f;
+	// Resting droop at weight 1 (what 3 was before), held level: g r / K = 9.81 r / 10 rad - pickaxe held at the butt
+	// (r 0.48 m) 27 deg and rod (r 0.58) 33 deg, both held at the cap; shovel held mid-shaft (r ~0.2) 11 deg; held near
+	// its centre of mass a tool barely droops. A quick 300 deg/s turn started from rest lags about
+	// 0.6 * 5.24 / sqrt(K / (r^2 + R0^2)) rad: the pickaxe ~30 deg, capped.
+	private const float WeightK = 10f;
 	private const float WeightR0 = 0.2f;
 	private const float WeightZeta = 0.55f;
 	// how far gravity and lag may turn the tool off your hand (degrees; it never tips)
-	private const float WeightMax = 15f;
+	private const float WeightMax = 25f;
 	// the effect easing in / out when a hand takes hold or lets go (seconds)
 	private const float WeightBlend = 0.2f;
 
@@ -65,7 +66,11 @@ internal static partial class HeldItem
 	private static Quaternion springR, lastTarget;
 	private static Vector3 springW;
 
-	private static bool Dangles => HeldName == "acc_wateringcan";
+	// A pendulum round the handle held: the watering can by its top / back handle (its body hangs under it) and the
+	// shovel by its D-grip's bar (it swings forward and back round the bar). Held elsewhere (the can's lower or front
+	// handle past the knob, with its body in front of the hand; the shovel's shaft) it is a solid weight.
+	private static bool Dangles => (HeldName == "acc_wateringcan" && (holds[0].Part == "top" || holds[0].Part == "back"))
+		|| (HeldName == "acc_gardeningShovel" && holds[0].Part == "dgrip");
 
 	// the held tool's weight setting ([Hands] Weight...)
 	private static float ToolWeightScale => Mathf.Clamp(HeldName switch

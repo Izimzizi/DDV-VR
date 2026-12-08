@@ -201,7 +201,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
   can dangles from its handle and swings as you move, the other tools lag your hand a little and droop a few
   degrees; in both hands they are held still. Each tool's weight has its own slider (`[Hands] WeightPickaxe`,
   `WeightShovel`, `WeightCan`, `WeightRod`). "Set float position ..." on the Hands page lets you grab a floating
-  tool, move and turn it where you like and save that as its float place (`[Hands] FloatPoses`).
+  tool, move and turn it where you like and save that as its float place (`[Hands] FloatPoses`); the
+  built-in places were set that way, for the right hand, and are mirrored when the tools hand is left. Held by its
+  D-grip the shovel swings forward and back round the grip's bar; the watering can held by its lower handle is a
+  solid weight (its body is in front of the hand).
   `[Hands] FloatTools` off (settings: "tools float in front") puts a picked tool straight into your tools hand,
   where it stays until the other hand takes it. `[Diagnostics] ToolGripDiag` (off) shows and logs the handles and
   hands for testing.

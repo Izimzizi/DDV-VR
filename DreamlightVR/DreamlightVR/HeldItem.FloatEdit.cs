@@ -12,6 +12,9 @@ namespace DreamlightVR;
 /// click = cancel. The game gets no input while it is on. A saved place is kept relative to your head's level frame
 /// (your head, facing level forward) and replaces the built-in spot and turn (FloatTurns) whenever that tool floats;
 /// the bob and sway go on top of it.
+/// Places are kept for the right hand. When the tools hand is Left (as [Hands] ToolsHand is when the tool is
+/// picked - it changes to the hand that last held a tool), each place is mirrored across your head's level frame's
+/// middle (x -> -x, the turn mirrored the same way), and the editor stores what it saves in its right-hand form.
 /// </summary>
 internal static partial class HeldItem
 {
@@ -30,6 +33,27 @@ internal static partial class HeldItem
 	private static Pose floatSaved;
 	// the built-in place this frame (before the bob and sway), in the rig root's space
 	private static Pose floatBuiltIn;
+	// this pick's default place (DefaultFloatPoses, mirrored for the left hand), in the rig root's space
+	private static bool floatDefaultOn;
+	private static Pose floatDefault;
+	// the tools hand when the tool was picked (its float places are mirrored for the left hand)
+	private static bool floatLeft;
+
+	private static Pose P(float x, float y, float z, float rx, float ry, float rz) => new Pose(new Vector3(x, y, z), Quaternion.Euler(rx, ry, rz));
+
+	/// <summary>A place mirrored across your head's level frame's middle (x -> -x; the turn mirrored the same way).</summary>
+	private static Pose MirrorX(Pose p) => new Pose(new Vector3(0f - p.P.x, p.P.y, p.P.z), new Quaternion(p.R.x, 0f - p.R.y, 0f - p.R.z, p.R.w));
+
+	// The built-in float places (right hand), set with the float position editor in play (2026-12-08). The pickaxe's
+	// was set with the tools hand left: mirrored here into its right-hand form.
+	private static readonly Dictionary<string, Pose> DefaultFloatPoses = new Dictionary<string, Pose>
+	{
+		["acc_wateringcan"] = P(0.113f, -0.112f, 0.539f, 13.7f, 118.2f, 102.3f),
+		["acc_pickaxe"] = MirrorX(P(-0.078f, -0.321f, 0.679f, 88.0f, 5.5f, 169.1f)),
+		["FishingRod"] = P(-0.012f, -0.342f, 0.482f, 48.8f, 162.2f, 63.4f),
+		["acc_gardeningShovel"] = P(-0.016f, -0.497f, 0.624f, 298.4f, 125.9f, 336.3f),
+		["acc_phone"] = P(-0.082f, -0.328f, 0.573f, 53.2f, 141.1f, 327.6f)
+	};
 
 	/// <summary>Settings menu: start the float position editor.</summary>
 	internal static void StartFloatEdit() => floatEditWant = true;
@@ -50,10 +74,22 @@ internal static partial class HeldItem
 	/// <summary>A new pick: the tool's saved float place (if any), from your head where you are now.</summary>
 	private static void FloatSavedForPick(VRRig rig)
 	{
-		floatSavedOn = FloatPoses().TryGetValue(HeldName, out Pose saved);
-		if (floatSavedOn)
+		floatLeft = Plugin.ToolsHand.Value == "Left";
+		Pose toRoot = new Pose(rig.Root).Inverse() * HeadLevel(rig);
+		floatDefaultOn = DefaultFloatPoses.TryGetValue(HeldName, out Pose def);
+		if (floatDefaultOn)
 		{
-			floatSaved = new Pose(rig.Root).Inverse() * (HeadLevel(rig) * saved);
+			floatDefault = toRoot * (floatLeft ? MirrorX(def) : def);
+		}
+		bool own = FloatPoses().TryGetValue(HeldName, out Pose saved);
+		floatSavedOn = own || floatDefaultOn;
+		if (own)
+		{
+			floatSaved = toRoot * (floatLeft ? MirrorX(saved) : saved);
+		}
+		else if (floatDefaultOn)
+		{
+			floatSaved = floatDefault;
 		}
 	}
 
@@ -101,7 +137,7 @@ internal static partial class HeldItem
 			FloatEditing = true;
 			floatEditKey = HeldName;
 			floatEdit = floatSavedOn ? floatSaved : floatBuiltIn;
-			floatEditDefault = !floatSavedOn;
+			floatEditDefault = !FloatPoses().ContainsKey(HeldName);
 			floatEditGrabber = -1;
 			Controls.Haptic(global::DreamlightVR.Hand.Main, 0.5f, 0.1f);
 			Plugin.L.LogInfo("Float position: " + floatEditKey + " - grip it to move it, A = save, B = default, right stick click = cancel");
@@ -123,11 +159,14 @@ internal static partial class HeldItem
 			if (floatEditDefault)
 			{
 				all.Remove(floatEditKey);
-				floatSavedOn = false;
+				floatSavedOn = floatDefaultOn;
+				floatSaved = floatDefault;
 			}
 			else
 			{
-				all[floatEditKey] = HeadLevel(rig).Inverse() * (new Pose(rig.Root) * floatEdit);
+				// kept in its right-hand form
+				Pose rel = HeadLevel(rig).Inverse() * (new Pose(rig.Root) * floatEdit);
+				all[floatEditKey] = floatLeft ? MirrorX(rel) : rel;
 				floatSavedOn = true;
 				floatSaved = floatEdit;
 			}
@@ -146,7 +185,7 @@ internal static partial class HeldItem
 		}
 		if (Controls.Pressed(main, Btn.Secondary))
 		{
-			floatEdit = floatBuiltIn;
+			floatEdit = floatDefaultOn ? floatDefault : floatBuiltIn;
 			floatEditDefault = true;
 			floatEditGrabber = -1;
 			Controls.Haptic(main, 0.5f, 0.1f);

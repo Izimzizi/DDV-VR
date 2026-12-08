@@ -266,12 +266,13 @@ public partial class Plugin
 			"GrabTools: a tool you choose floats in front of you until you grip it. Off = it goes straight into the tools hand (ToolsHand) at the game's grip and stays there until the other hand takes it (grip with the other hand while the first lets go).");
 		ToolWeight = hands.Flag("ToolWeight", true,
 			"GrabTools: a tool held in one hand has weight: the watering can dangles from its handle, the other tools lag your hand a little and droop a few degrees. In both hands it is held still.");
-		WeightPickaxe = hands.Number("WeightPickaxe", 1f, "ToolWeight: how heavy the pickaxe feels (0 = no weight, 1 = normal, up to 3).");
-		WeightShovel = hands.Number("WeightShovel", 1f, "ToolWeight: how heavy the shovel feels (0 = no weight, 1 = normal, up to 3).");
-		WeightCan = hands.Number("WeightCan", 1f, "ToolWeight: how strongly the watering can swings on its handle (0 = held still, 1 = normal, up to 3).");
-		WeightRod = hands.Number("WeightRod", 1f, "ToolWeight: how heavy the fishing rod feels (0 = no weight, 1 = normal, up to 3).");
+		// new keys: 1 is now what 3 was under the old WeightPickaxe / ... keys
+		WeightPickaxe = hands.Number("PickaxeWeight", 1f, "ToolWeight: how heavy the pickaxe feels (0 = no weight, 1 = normal, up to 3).");
+		WeightShovel = hands.Number("ShovelWeight", 1f, "ToolWeight: how heavy the shovel feels (0 = no weight, 1 = normal, up to 3).");
+		WeightCan = hands.Number("CanWeight", 1f, "ToolWeight: how heavy the watering can feels and how strongly it swings on its handle (0 = held still, 1 = normal, up to 3).");
+		WeightRod = hands.Number("RodWeight", 1f, "ToolWeight: how heavy the fishing rod feels (0 = no weight, 1 = normal, up to 3).");
 		FloatPoses = hands.Text("FloatPoses", "",
-			"FloatTools: where each tool floats, set with \"Set float position\" in the VR settings (name=x,y,z,pitch,yaw,roll;... in metres and degrees, from your head facing level forward). Empty = the built-in places.");
+			"FloatTools: where each tool floats, set with \"Set float position\" in the VR settings (name=x,y,z,pitch,yaw,roll;... in metres and degrees, from your head facing level forward). Kept for the right hand (mirrored for a left tools hand). Empty = the built-in places.");
 		PhysicalSwing = hands.Flag("PhysicalSwing", true, "First person: a quick downward swing of the pickaxe or shovel uses it, like the use-tool button.");
 		SwingSpeed = hands.Number("SwingSpeed", 2.5f, "PhysicalSwing: the speed the tool head needs (metres per second, relative to your head).");
 		AimWithTool = hands.Flag("AimWithTool", true,
