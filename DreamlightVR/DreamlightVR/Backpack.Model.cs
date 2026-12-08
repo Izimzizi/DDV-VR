@@ -156,6 +156,8 @@ internal static partial class Backpack
 		}
 		Bounds b = default;
 		bool any = false;
+		bagPts.Clear();
+		strapPts.Clear();
 		Quaternion inv = Quaternion.Inverse(src.rotation);
 		foreach (SkinnedMeshRenderer sr in src.GetComponentsInChildren<SkinnedMeshRenderer>(true))
 		{
@@ -169,6 +171,7 @@ internal static partial class Backpack
 			baked.name = sr.sharedMesh.name;
 			Matrix4x4 rel = Matrix4x4.TRS(inv * (sr.transform.position - src.position), inv * sr.transform.rotation, Vector3.one);
 			AddMesh(body.transform, baked, sr.sharedMaterials, rel, ref b, ref any);
+			SplitBagAndStraps(sr, baked, rel);
 		}
 		foreach (MeshRenderer mr in src.GetComponentsInChildren<MeshRenderer>(true))
 		{
@@ -190,11 +193,143 @@ internal static partial class Backpack
 			Plugin.L.LogWarning("Backpack: " + prefab.name + " has no meshes");
 			return;
 		}
-		// the handle (the top of the bag, in the middle) at the origin
-		Vector3 top = new Vector3(b.center.x, b.max.y, b.center.z);
-		body.transform.localPosition = -top;
-		bagBounds = new Bounds(b.center - top, b.size);
 		Plugin.L.LogInfo("Backpack: model " + prefab.name + " from the " + from + " instance, size " + b.size.ToString("F3") + " m");
+		FindHandleAndFront(b, out Vector3 handle, out Vector3 front, out Vector3 axis, out Bounds bag);
+		// turned so the bag's front is -z (root's -z faces you) and the handle is at the origin
+		Quaternion turn = Quaternion.FromToRotation(front, Vector3.back);
+		body.transform.localRotation = turn;
+		body.transform.localPosition = -(turn * handle);
+		Vector3 bc = turn * (bag.center - handle);
+		Vector3 bs = turn * bag.size;
+		bagBounds = new Bounds(bc, new Vector3(Mathf.Abs(bs.x), Mathf.Abs(bs.y), Mathf.Abs(bs.z)));
+		handleAxis = turn * axis;
+	}
+
+	// the bag body's vertices and the straps' (model space), from the bones that move them
+	private static readonly List<Vector3> bagPts = new List<Vector3>();
+	private static readonly List<Vector3> strapPts = new List<Vector3>();
+
+	/// <summary>The handle's grip axis (the way the hand closes around it), in the bag's space.</summary>
+	private static Vector3 handleAxis = Vector3.right;
+
+	// A vertex belongs to the bag body when the bone that moves it most is the bag's own bone (bn_backpack_*;
+	// failing that, the bone moving the most vertices); the others (spine, clavicles) are the shoulder straps.
+	private static void SplitBagAndStraps(SkinnedMeshRenderer sr, Mesh baked, Matrix4x4 rel)
+	{
+		try
+		{
+			Mesh mesh = sr.sharedMesh;
+			var bones = sr.bones;
+			int nb = bones != null ? bones.Length : 0;
+			if (!mesh.isReadable || nb == 0)
+			{
+				return;
+			}
+			var weights = mesh.boneWeights;
+			var verts = baked.vertices;
+			int bagBone = -1;
+			for (int i = 0; i < nb; i++)
+			{
+				if (bones[i] != null && bones[i].name.IndexOf("backpack", StringComparison.OrdinalIgnoreCase) >= 0)
+				{
+					bagBone = i;
+					break;
+				}
+			}
+			if (bagBone < 0)
+			{
+				int[] count = new int[nb];
+				foreach (BoneWeight w in weights)
+				{
+					if (w.boneIndex0 >= 0 && w.boneIndex0 < nb)
+					{
+						count[w.boneIndex0]++;
+					}
+				}
+				for (int i = 0; i < nb; i++)
+				{
+					if (bagBone < 0 || count[i] > count[bagBone])
+					{
+						bagBone = i;
+					}
+				}
+			}
+			for (int v = 0; v < verts.Length && v < weights.Length; v++)
+			{
+				Vector3 p = rel.MultiplyPoint3x4(verts[v]);
+				(weights[v].boneIndex0 == bagBone ? bagPts : strapPts).Add(p);
+			}
+		}
+		catch (Exception ex)
+		{
+			Warn("bag / straps", ex);
+		}
+	}
+
+	// The handle: the top of the bag body (the topmost 2 cm of its vertices, their middle); its grip axis: the way
+	// those vertices spread out level. The front: level, from the straps' middle to the body's middle (the straps
+	// are on the back). Without bone data: the top middle of the whole model, front -z.
+	private static void FindHandleAndFront(Bounds all, out Vector3 handle, out Vector3 front, out Vector3 axis, out Bounds bag)
+	{
+		handle = new Vector3(all.center.x, all.max.y, all.center.z);
+		front = Vector3.back;
+		axis = Vector3.right;
+		bag = all;
+		if (bagPts.Count < 20)
+		{
+			Plugin.L.LogInfo("Backpack: handle / front: no bone data, top middle of the model, front -z");
+			return;
+		}
+		bag = new Bounds(bagPts[0], Vector3.zero);
+		Vector3 sum = Vector3.zero;
+		foreach (Vector3 p in bagPts)
+		{
+			bag.Encapsulate(p);
+			sum += p;
+		}
+		Vector3 bodyMid = sum / bagPts.Count;
+		float top = bag.max.y;
+		Vector3 hs = Vector3.zero;
+		int n = 0;
+		Bounds band = default;
+		foreach (Vector3 p in bagPts)
+		{
+			if (p.y > top - 0.02f)
+			{
+				hs += p;
+				band = n == 0 ? new Bounds(p, Vector3.zero) : Enc(band, p);
+				n++;
+			}
+		}
+		handle = hs / Mathf.Max(1, n);
+		axis = band.size.x >= band.size.z ? Vector3.right : Vector3.forward;
+		string how = "no straps found: front -z";
+		if (strapPts.Count > 0)
+		{
+			Vector3 ss = Vector3.zero;
+			foreach (Vector3 p in strapPts)
+			{
+				ss += p;
+			}
+			Vector3 strapMid = ss / strapPts.Count;
+			Vector3 f = bodyMid - strapMid;
+			f.y = 0f;
+			if (f.sqrMagnitude > 1e-6f)
+			{
+				front = f.normalized;
+				how = "front away from the straps (straps' middle " + strapMid.ToString("F3") + ")";
+			}
+		}
+		Plugin.L.LogInfo("Backpack: handle " + handle.ToString("F3") + " (" + n + " top vertices over " + band.size.ToString("F3")
+			+ ", grip along " + (axis == Vector3.right ? "x" : "z") + "), body " + bag.min.ToString("F3") + " .. " + bag.max.ToString("F3")
+			+ ", body middle " + bodyMid.ToString("F3") + ", front " + front.ToString("F2") + ": " + how
+			+ "; " + bagPts.Count + " body / " + strapPts.Count + " strap vertices");
+	}
+
+	private static Bounds Enc(Bounds b, Vector3 p)
+	{
+		b.Encapsulate(p);
+		return b;
 	}
 
 	private static readonly HashSet<string> rigLogged = new HashSet<string>();

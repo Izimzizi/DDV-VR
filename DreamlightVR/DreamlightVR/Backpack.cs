@@ -220,11 +220,12 @@ internal static partial class Backpack
 		Vector3 rod = swing - handle;
 		swing = handle + (rod.sqrMagnitude > 1e-8f ? rod.normalized : Vector3.down) * len;
 
+		// the front (-z) towards your head, turned about the hanging line only
 		Vector3 up = (handle - swing).normalized;
-		Vector3 fwd = Vector3.ProjectOnPlane(hand.forward, up);
+		Vector3 fwd = Vector3.ProjectOnPlane(handle - rig.Head.position, up);
 		if (fwd.sqrMagnitude < 1e-6f)
 		{
-			fwd = Vector3.ProjectOnPlane(hand.up, up);
+			fwd = Vector3.ProjectOnPlane(hand.forward, up);
 		}
 		root.position = handle;
 		root.rotation = Quaternion.LookRotation(fwd, up) * Quaternion.Euler(Plugin.Vec(Plugin.BackpackHoldTurn.Value));

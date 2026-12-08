@@ -85,7 +85,7 @@ internal static partial class Backpack
 	private static IntPtr dispatcherHooked;
 
 	// spacing of the spots, in item sizes
-	private const float Spacing = 1.7f;
+	private const float Spacing = 1.4f;
 
 	// ---- the inventory ----
 
@@ -280,7 +280,7 @@ internal static partial class Backpack
 		int per = PerPage;
 		int first = page * per;
 		int n = Mathf.Clamp(mainSlots.Count - first, 0, per);
-		int cols = Mathf.Clamp(Mathf.CeilToInt(Mathf.Sqrt(per * 1.4f)), 1, 8);
+		int cols = Mathf.Clamp(Mathf.RoundToInt(Plugin.BackpackSlotsPerRow.Value), 1, 12);
 		int rowsAll = (per + cols - 1) / cols;
 		for (int i = 0; i < n; i++)
 		{
@@ -333,6 +333,11 @@ internal static partial class Backpack
 	private static int PerPage => Mathf.Clamp(Mathf.RoundToInt(Plugin.BackpackSlotsPerPage.Value), 1, 64);
 
 	private const float TabW = 0.035f, TabH = 0.03f;
+
+	// the item panel's distance in front of the bag's front face (real metres)
+	private const float FrontGap = 0.06f;
+
+	private static float distLogAt;
 
 	// the height of the item panel (local), for placing it above the bag
 	private static float panelHeight;
@@ -527,13 +532,19 @@ internal static partial class Backpack
 		else
 		{
 			// in front of the bag, between it and you, at the bag's middle height
-			float gap = Mathf.Min(0.25f * s, Vector3.ProjectOnPlane(head - c, up).magnitude * 0.5f);
-			at = c + towards * (BagBounds.extents.z * s + gap);
+			// just off the bag's front, within reach of the other hand
+			at = c + towards * ((BagBounds.extents.z + FrontGap) * s);
 		}
 		Vector3 look = Vector3.ProjectOnPlane(at - head, up);
 		Quaternion face = Quaternion.LookRotation(look.sqrMagnitude > 1e-6f ? look : rig.Head.forward, up);
 		cloud.position = at;
 		cloud.rotation = face;
+		if (Time.unscaledTime > distLogAt)
+		{
+			distLogAt = Time.unscaledTime + 5f;
+			Plugin.Verbose("Backpack: items " + ((at - c).magnitude / s).ToString("F2") + " m from the bag's middle, "
+				+ ((at - head).magnitude / s).ToString("F2") + " m from your head; bag " + ((c - head).magnitude / s).ToString("F2") + " m (view scale " + s.ToString("F2") + ")");
+		}
 
 		// page buttons and pouch on the bag's side towards you
 		float depth = BagBounds.extents.z * s;
