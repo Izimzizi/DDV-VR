@@ -8,11 +8,11 @@ namespace DreamlightVR;
 /// <summary>
 /// Grabbing tools ([Hands] GrabTools, with character hands).
 /// A tool you pick floats in front of you (as if held upright at chest height; it moves with you). Press a grip with
-/// a controller near it and it goes into that hand the way the game's character holds it: the hand on the handle at
-/// the game's grip, the fingers in the game's grip round it, and the tool always turned the same way in the hand
-/// (whatever way you reached for it) - no need to keep holding the grip. Grab it with the other hand to move it
-/// there; the character's gripping hand goes with it (ToolsHand follows). Nothing is saved: every time a tool is
-/// picked it floats again.
+/// a controller near it and it goes into that hand the way the game's character holds it: the hand on the handle (at
+/// the game's grip, or where you take a long handle: HeldItem.Handles.cs), the fingers in the game's grip round it,
+/// and the tool always turned the same way in the hand, in either hand (whatever way you reached for it) - no need
+/// to keep holding the grip. Grab it with the other hand to move it there; the character's gripping hand goes with
+/// it (ToolsHand follows). Nothing is saved: every time a tool is picked it floats again.
 /// The tool is moved as a whole through a "virtual hand": the pose the character's item hand would need to hold it
 /// there; everything carried (the tool, its anchors on the hand) keeps its place relative to it.
 /// Also here: what the hand carries (CollectHeld, FindHeld) and the tool's ends and head (ToolEnds, ToolHeadInTool).
@@ -174,11 +174,10 @@ internal static partial class HeldItem
 		}
 		else
 		{
-			// in the holding controller's fist, as the game's (unmirrored) hand holds it: the handle's line runs through
-			// the grip point along the thumb side, so a mirrored hand drawn there closes round the same handle, and the
-			// tool keeps its own turn in the hand whichever way you reached for it
+			// in the holding controller's fist, as the game's (unmirrored) hand holds it, moved into the drawn fist
+			// when that hand is mirrored, and turned / moved by your own adjustment for this tool (ToolGrip)
 			Transform c = heldLeft ? rig.LeftHand : rig.RightHand;
-			if (c == null || !HandTargetAt(itemHand, c.position, c.rotation * HandFrame(heldLeft), drawnMirrored: false, out hp, out hr))
+			if (c == null || !HeldHand(c, heldLeft, out hp, out hr))
 			{
 				return;
 			}
@@ -224,10 +223,6 @@ internal static partial class HeldItem
 		{
 			ToolHoldLog.Held(grabObjs, looseT, hp, hr);
 		}
-		if (grabState == GrabState.Held && Mirrored(itemHand))
-		{
-			MirrorGrabbed(hp, hr);
-		}
 		if (grabState == GrabState.Held)
 		{
 			ReelTick(rig);
@@ -266,39 +261,6 @@ internal static partial class HeldItem
 		else if (floating)
 		{
 			p = Vector3.zero;
-		}
-	}
-
-	// The hand drawn mirrored (on the other side's controller) is the mirror image of the unmirrored hand the tool
-	// was placed on: both have the knuckles where the controller points, the thumb up and the grip point on the
-	// controller's, only the palms face opposite ways. So the tool is mirrored across the plane through the grip
-	// point square to the palm, and sits in the drawn fist exactly as the game's tool sits in the game's hand (the
-	// rod's reel goes to that hand's side with it).
-	private static void MirrorGrabbed(Vector3 hp, Quaternion hr)
-	{
-		GripFrame g = Grip(itemHand);
-		if (g == null || !g.Ok)
-		{
-			return;
-		}
-		Vector3 p = hp + hr * g.G;
-		Vector3 n = (hr * Vector3.Cross(g.F, g.T)).normalized;
-		foreach (GrabRel r in grabRel.Values)
-		{
-			Transform t = r.T;
-			if (t == null || t.WasCollected || !t.gameObject.activeInHierarchy)
-			{
-				continue;
-			}
-			Vector3 pos = t.position;
-			Vector3 fwd = t.forward;
-			Vector3 up = t.up;
-			pos -= 2f * Vector3.Dot(pos - p, n) * n;
-			fwd -= 2f * Vector3.Dot(fwd, n) * n;
-			up -= 2f * Vector3.Dot(up, n) * n;
-			t.SetPositionAndRotation(pos, Quaternion.LookRotation(fwd, up));
-			Vector3 sc = t.localScale;
-			t.localScale = new Vector3(0f - sc.x, sc.y, sc.z);
 		}
 	}
 
@@ -519,13 +481,17 @@ internal static partial class HeldItem
 		{
 			return;
 		}
+		if (ItemCalibration.Active)
+		{
+			// the other grip moves the tool in the hand (ToolGrip adjustment), it doesn't take it
+			return;
+		}
 		// the other hand gripping near the reel of the held rod takes the reel, not the rod
 		if (grabState == GrabState.Held && left != heldLeft && ToolReel.TryTake(c, left, main))
 		{
 			return;
 		}
 		bool wasFloating = grabState == GrabState.Float;
-		bool seenMirrored = !wasFloating && Mirrored(itemHand);
 		// the character's gripping hand goes to the hand that holds the tool
 		string side = left ? "Left" : "Right";
 		if (Plugin.ToolsHand.Value != side)
@@ -533,7 +499,7 @@ internal static partial class HeldItem
 			Plugin.ToolsHand.Value = side;
 		}
 		// a tool with a handle goes into the fist where you take it; others to the game's grip
-		bool onHandle = GrabOnHandle(c, left, hp, hr, wasFloating, seenMirrored);
+		bool onHandle = GrabOnHandle(c, wasFloating);
 		grabState = GrabState.Held;
 		heldLeft = left;
 		GrabVersion++;

@@ -183,15 +183,15 @@ becomes that version's section, and the release notes on GitHub are taken from i
 ### Changed
 
 - **Grabbed tools sit in the hand the game's way:** gripping near a floating tool puts it in your fist as the
-  character holds it, with the hand on the handle at the game's grip and the fingers in the game's grip round it,
-  turned the same way every time (it no longer stays wherever you happened to grab it, or floats off the hand). The
-  fingers keep the grip after you let go of the grip button, also on the fishing rod. In the right hand (a mirrored
-  hand) the tool is mirrored into the fist too, instead of sitting at the fingertips. The shovel and the watering
-  can are taken anywhere along their handle (the shaft; the top of the can's handle): the handle goes into the fist
-  where you grip it and the tool keeps the turn it had when you took it. The held fishing rod no longer sways with
-  the character's idle. Each tool's hold is recorded
-  once per session (`Tool hold:` lines in the log, meshes in `BepInEx\dreamlightvr_tool_holds\`) to set a
-  ready-to-use turn per tool next.
+  character holds it, with the hand on the handle and the fingers in the game's grip round it, turned the same way
+  every time and the same way in either hand (in the right hand it is moved into the drawn fist, not mirrored). It no
+  longer stays wherever you happened to grab it, or floats off the hand. The fingers keep the grip after you let go
+  of the grip button, also on the fishing rod. The shovel (its shaft and the top of its D-grip) and the watering can
+  (its whole handle) are taken anywhere along the handle: that point goes into the fist, and the turn is set by the
+  part of the handle you hold. **Adjust tool in hand** (settings menu, Hands): with a tool in your hand, the other
+  grip turns and moves it in the fist, A saves it for that tool and handle part (`[Hands] ToolGrips`). The held
+  fishing rod no longer sways with the character's idle. Each tool's hold is recorded once per session
+  (`Tool hold:` lines in the log, meshes in `BepInEx\dreamlightvr_tool_holds\`).
 - **The mod is now DreamlightVR** (it was DDV-VR) and is **MIT-licensed** (`LICENSE`, copyright Izimzizi and
   contributors): all of King-EJ's code has been replaced, so none of it is left. It still credits King-EJ's
   original mod as its starting point. Releases up to 0.2.0 stay under that mod's licence.
