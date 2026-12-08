@@ -96,8 +96,8 @@ internal static partial class HeldItem
 			}
 			HandOn on = handOn[k];
 			bool fresh = on.Frame >= Time.frameCount - 1;
-			bool holds = k == 0 ? grabState == GrabState.Held : (grabState == GrabState.Held && twoHanded);
-			string state = !fresh || !on.HasHandle ? "free" : holds ? (k == 0 ? "holding" : "supporting") : "resting";
+			bool holds = k == 0 ? grabState == GrabState.Held : (grabState == GrabState.Held && TwoHanded);
+			string state = !fresh || !on.HasHandle ? "free" : holds ? (k == 0 ? "holding" : "second hand") : "on the reel";
 			if (state != diagState[k])
 			{
 				diagState[k] = state;
@@ -193,7 +193,7 @@ internal static partial class HeldItem
 		{
 			sb.Append("; fingers: no record this frame");
 		}
-		sb.Append("; reach: rest ").Append(Cm(HoverReach)).Append(", take ").Append(Cm(TakeReach)).Append(", skin ").Append(Cm(Skin));
+		sb.Append("; fist from G: ").Append(Cm(fistAlongF)).Append(" along the knuckles, ").Append(Cm(fistToPalm)).Append(" to the palm; reach: take ").Append(Cm(TakeReach)).Append(", skin ").Append(Cm(Skin));
 		Plugin.L.LogInfo(sb.ToString());
 	}
 

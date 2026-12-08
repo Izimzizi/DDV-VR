@@ -194,7 +194,7 @@ public partial class Plugin
 		ToolDiag = diagnostics.Flag("ToolDiag", false,
 			"Log tool use, fishing steps and the fishing rod's position, and record the controller motion around them to BepInEx\\dreamlightvr_tooldiag.csv (for working on physical tool use).");
 
-		ToolGripDiag = diagnostics.Flag("ToolGripDiag", true,
+		ToolGripDiag = diagnostics.Flag("ToolGripDiag", false,
 			"Test: show markers on a grabbed tool (white = its handle lines, red = where a hand holds / rests on it, blue = the hand's computed grip point, yellow = where the game's own hold puts the handle in the hand, green = the middle of the finger bones) and log the grip and finger distances (Grip diag: lines).");
 
 		Section gestures = new Section(Config, "Gestures");
@@ -259,7 +259,7 @@ public partial class Plugin
 		FingerTouch = hands.Flag("FingerTouch", true,
 			"The character's fingers copy yours on the controller: the grip curls the middle, ring and little fingers, the index curls when it touches the trigger and further as you pull, the thumb curls when it rests on the stick, the thumb rest or a face button. A hand holding a tool keeps the game's grip.");
 		GrabTools = hands.Flag("GrabTools", true,
-			"Hands: a tool you choose floats in front of you; grip close to it to take it: the tool stays where it is and your hand closes on its handle there, in either hand alike, while the grip is held (let go: it floats back). A free hand near a handle rests on it and slides along it; the other hand's grip on the handle supports it (the tool aims between your hands). Off = it appears in the character's hand.");
+			"Hands: a tool you choose floats in front of you; grip close to it to take it: the tool stays where it is and your hand closes on its handle there, in either hand alike, while the grip is held (let go: it floats back). The other hand can hold it too at its own point (the tool aims between your hands); with the fishing rod it takes the reel's crank. Off = it appears in the character's hand.");
 		PhysicalSwing = hands.Flag("PhysicalSwing", true, "First person: a quick downward swing of the pickaxe or shovel uses it, like the use-tool button.");
 		SwingSpeed = hands.Number("SwingSpeed", 2.5f, "PhysicalSwing: the speed the tool head needs (metres per second, relative to your head).");
 		AimWithTool = hands.Flag("AimWithTool", true,

@@ -6,7 +6,7 @@ using UnityEngine;
 namespace DreamlightVR;
 
 /// <summary>
-/// The fishing rod: its reel cranked with the other hand
+/// The fishing rod: mirrored when held in the right hand, its reel cranked with the other hand
 /// (ToolReel / RodModel), and what of it stays in the world while the rod is moved to the hand - the cast circle and
 /// the thrown hook keep their place (pins), the hook hangs from the rod tip before a cast, and the line is drawn
 /// again from the tip in the hand.
@@ -32,6 +32,56 @@ internal static partial class HeldItem
 		}
 		Transform tip = rod != null ? rod.fishingLineAttachStart : null;
 		return rod != null && tip != null && tip.IsChildOf(handle);
+	}
+
+	// ---------- the fishing rod in the right hand, mirrored ----------
+	// The game holds the rod in the character's left hand, reel on that hand's side. Held in the right hand it is
+	// mirrored across a plane along the rod, so the reel is on the other side of the rod for that hand (the other
+	// hand can crank it): the rod's grip, and so the hand on it, stays where it is.
+	private static IntPtr mirrorHandle;
+	private static int mirrorVersion = -1;
+	private static Vector3 mirrorN;
+
+	private static void MirrorRodOnRight()
+	{
+		if (!GrabbedRod(out FishingRod rod, out Transform handle))
+		{
+			return;
+		}
+		// the plane runs along the rod, square to the side the reel sticks out on (read from the model once per grab,
+		// in the handle's space)
+		if (mirrorHandle != handle.Pointer || mirrorVersion != GrabVersion)
+		{
+			mirrorHandle = handle.Pointer;
+			mirrorVersion = GrabVersion;
+			ReelSide(rod, handle, out _, out Vector3 off);
+			mirrorN = off.sqrMagnitude > 1e-10f ? off.normalized : Vector3.zero;
+			Plugin.L.LogInfo(mirrorN == Vector3.zero ? "Rod mirror: no rod model to read the reel's side from - not mirrored" : "Rod mirror: in the right hand, the reel goes to the other side");
+		}
+		if (mirrorN == Vector3.zero)
+		{
+			return;
+		}
+		Vector3 p = handle.position;
+		Vector3 n = handle.TransformDirection(mirrorN).normalized;
+		foreach (GrabRel g in grabRel.Values)
+		{
+			Transform t = g.T;
+			if (t == null || t.WasCollected || !t.gameObject.activeInHierarchy)
+			{
+				continue;
+			}
+			// a reflection = a turn plus flipping the local x axis (the scale is put back after the frame)
+			Vector3 pos = t.position;
+			Vector3 fwd = t.forward;
+			Vector3 up = t.up;
+			pos -= 2f * Vector3.Dot(pos - p, n) * n;
+			fwd -= 2f * Vector3.Dot(fwd, n) * n;
+			up -= 2f * Vector3.Dot(up, n) * n;
+			t.SetPositionAndRotation(pos, Quaternion.LookRotation(fwd, up));
+			Vector3 sc = t.localScale;
+			t.localScale = new Vector3(0f - sc.x, sc.y, sc.z);
+		}
 	}
 
 	// ---------- the reel, cranked with the other hand (ToolReel) ----------

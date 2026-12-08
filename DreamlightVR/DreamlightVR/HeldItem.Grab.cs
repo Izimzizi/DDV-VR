@@ -229,6 +229,10 @@ internal static partial class HeldItem
 		if (grabState == GrabState.Held)
 		{
 			ToolHoldLog.Held(grabObjs, looseT, hp, hr);
+			if (!heldLeft && HeldName == "FishingRod")
+			{
+				MirrorRodOnRight();
+			}
 		}
 		if (grabState == GrabState.Held)
 		{
