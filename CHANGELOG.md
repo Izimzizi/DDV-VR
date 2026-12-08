@@ -182,16 +182,17 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Changed
 
-- **Grabbed tools sit in the hand the game's way:** gripping near a floating tool puts it in your fist as the
-  character holds it, with the hand on the handle and the fingers in the game's grip round it, turned the same way
-  every time and the same way in either hand (in the right hand it is moved into the drawn fist, not mirrored). It no
-  longer stays wherever you happened to grab it, or floats off the hand. The fingers keep the grip after you let go
-  of the grip button, also on the fishing rod. The shovel (its shaft and the top of its D-grip) and the watering can
-  (its whole handle) are taken anywhere along the handle: that point goes into the fist, and the turn is set by the
-  part of the handle you hold. **Adjust tool in hand** (settings menu, Hands): with a tool in your hand, the other
-  grip turns and moves it in the fist, A saves it for that tool and handle part (`[Hands] ToolGrips`). The held
-  fishing rod no longer sways with the character's idle. Each tool's hold is recorded once per session
-  (`Tool hold:` lines in the log, meshes in `BepInEx\dreamlightvr_tool_holds\`).
+- **Grabbed tools are held by their handles:** gripping near a floating tool takes it where it is: the tool doesn't
+  move or turn, your hand closes on the nearest point of its handle (the shovel's shaft and the top of its D-grip, the
+  watering can's whole handle down to the lower handle past the knob, the pickaxe's shaft, the fishing rod at the
+  game's grip), the same way in either hand (nothing is mirrored). Hold the grip to loosen your hand and slide it
+  along the handle, following its curves, while the tool stays put; let go and the tool stays in your hand there
+  (no need to keep holding the grip). Grip near the handle with the other hand to hold it with both hands while that
+  grip is held: the tool aims between your hands and stays aimed when you let go of it. Pressing the holding hand's
+  grip while holding with both hands hands the tool over to the other hand. With the fishing rod the other hand
+  takes the reel. The fingers keep the grip after you let go of the grip button. The held fishing rod no longer sways
+  with the character's idle. Each tool's hold is recorded once per session (`Tool hold:` lines in the log, meshes in
+  `BepInEx\dreamlightvr_tool_holds\`).
 - **The mod is now DreamlightVR** (it was DDV-VR) and is **MIT-licensed** (`LICENSE`, copyright Izimzizi and
   contributors): all of King-EJ's code has been replaced, so none of it is left. It still credits King-EJ's
   original mod as its starting point. Releases up to 0.2.0 stay under that mod's licence.

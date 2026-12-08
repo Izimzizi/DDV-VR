@@ -283,7 +283,17 @@ internal static partial class HeldItem
 	private static void PlaceOtherHand()
 	{
 		Transform other = OtherHandBone;
-		if (other == null || !HandTarget(other, out Vector3 p, out Quaternion r))
+		if (other == null)
+		{
+			return;
+		}
+		// holding the tool with both hands: on its handle (HeldItem.Handles.cs)
+		if (OtherHandOnTool(out Vector3 hp, out Quaternion hr))
+		{
+			other.SetPositionAndRotation(hp, hr);
+			return;
+		}
+		if (!HandTarget(other, out Vector3 p, out Quaternion r))
 		{
 			return;
 		}

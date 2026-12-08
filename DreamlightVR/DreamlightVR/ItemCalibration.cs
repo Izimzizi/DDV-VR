@@ -7,8 +7,6 @@ namespace DreamlightVR;
 //    item and moves / turns it freely; saved to that item's entry in [Hands] HeldItemOffsets.
 //  - "Calibrate left / right hand" (the character's hands): the other controller's grip grabs the character's hand on
 //    that controller; saved to that hand / controller pair in [Hands] HandOffsets.
-//  - "Adjust tool in hand" (a tool held in the fist with character hands): the other controller's grip grabs the
-//    tool and turns / moves it in the hand; saved per tool and handle part in [Hands] ToolGrips.
 //   A = save and leave, B = back to the default (keeps adjusting), right stick click = cancel (nothing saved).
 // The game gets no input while it is on, like the hand adjust mode.
 internal static class ItemCalibration
@@ -18,8 +16,7 @@ internal static class ItemCalibration
 		None,
 		Item,
 		LeftHand,
-		RightHand,
-		Tool
+		RightHand
 	}
 
 	public static bool Active;
@@ -45,11 +42,6 @@ internal static class ItemCalibration
 		wantStart = Mode.Item;
 	}
 
-	public static void StartTool()
-	{
-		wantStart = Mode.Tool;
-	}
-
 	public static void StartHand(bool leftController)
 	{
 		wantStart = leftController ? Mode.LeftHand : Mode.RightHand;
@@ -61,8 +53,6 @@ internal static class ItemCalibration
 	public static float[] Override => (Active && mode == Mode.Item) ? current : null;
 
 	public static float[] HandOverride(string handKey) => (Active && HandMode && handKey == key) ? current : null;
-
-	public static float[] ToolOverride(string toolKey) => (Active && mode == Mode.Tool && toolKey == key) ? current : null;
 
 	public static void Tick()
 	{
@@ -82,11 +72,7 @@ internal static class ItemCalibration
 		}
 		VRRig rig = VRRig.I;
 		bool still;
-		if (mode == Mode.Tool)
-		{
-			still = HeldItem.ToolGripKey == key && HeldItem.ToolController != null;
-		}
-		else if (HandMode)
+		if (HandMode)
 		{
 			Transform bone = HeldItem.BoneOn(mode == Mode.LeftHand);
 			still = FullBody.HandsOn && bone != null && HeldItem.HandKey(bone) == key;
@@ -103,11 +89,7 @@ internal static class ItemCalibration
 		}
 		if (Controls.Pressed(Hand.Main, Btn.Primary))
 		{
-			if (mode == Mode.Tool)
-			{
-				HeldItem.SetToolGrip(key, current);
-			}
-			else if (HandMode)
+			if (HandMode)
 			{
 				HeldItem.SetHandOffset(key, current);
 			}
@@ -129,17 +111,9 @@ internal static class ItemCalibration
 		}
 		if (Controls.Pressed(Hand.Main, Btn.Secondary))
 		{
-			current = mode == Mode.Tool ? new float[6] : HandMode ? HeldItem.DefaultHandOffset(key) : HeldItem.Defaults();
+			current = HandMode ? HeldItem.DefaultHandOffset(key) : HeldItem.Defaults();
 			grabbing = false;
 			Controls.Haptic(Hand.Main, 0.5f, 0.1f);
-		}
-		if (mode == Mode.Tool)
-		{
-			Transform toolHand = HeldItem.ToolController;
-			Transform other = (toolHand == rig.LeftHand) ? rig.RightHand : rig.LeftHand;
-			bool otherMain = other == rig.MainHand;
-			GrabTool(other, Controls.Held(otherMain ? Hand.Main : Hand.Off, Btn.Grip), otherMain);
-			return;
 		}
 		Transform holder = HandMode ? ((mode == Mode.LeftHand) ? rig.LeftHand : rig.RightHand) : rig.MainHand;
 		Transform grabber = (holder == rig.LeftHand) ? rig.RightHand : rig.LeftHand;
@@ -154,19 +128,7 @@ internal static class ItemCalibration
 		{
 			return;
 		}
-		if (m == Mode.Tool)
-		{
-			string k = HeldItem.ToolGripKey;
-			if (k == null)
-			{
-				Plugin.L.LogInfo("Calibration: take a tool in your hand first (character hands, tools float - grip to take)");
-				Controls.Haptic(Hand.Main, 0.3f, 0.3f);
-				return;
-			}
-			key = k;
-			current = (float[])HeldItem.ToolGrip(key).Clone();
-		}
-		else if (m == Mode.Item)
+		if (m == Mode.Item)
 		{
 			if (FullBody.HandsOn)
 			{
@@ -246,32 +208,6 @@ internal static class ItemCalibration
 		current[3] = Signed(e.x);
 		current[4] = Signed(e.y);
 		current[5] = Signed(e.z);
-	}
-
-	// The tool's pose (as the pose of the hand holding it) moves with the grabbing controller; the adjustment is read
-	// back against the hand it is placed on.
-	private static void GrabTool(Transform grabber, bool grip, bool grabberMain)
-	{
-		if (grabber == null)
-		{
-			return;
-		}
-		HeldItem.ToolGripWorld(current, out Vector3 p, out Quaternion r);
-		if (grip && !grabbing)
-		{
-			grabbing = true;
-			relP = Quaternion.Inverse(grabber.rotation) * (p - grabber.position);
-			relR = Quaternion.Inverse(grabber.rotation) * r;
-			Controls.Haptic(grabberMain ? Hand.Main : Hand.Off, 0.4f, 0.05f);
-		}
-		else if (!grip)
-		{
-			grabbing = false;
-		}
-		if (grabbing)
-		{
-			current = HeldItem.ToolGripFrom(grabber.position + grabber.rotation * relP, grabber.rotation * relR);
-		}
 	}
 
 	private static float Signed(float a) => (a > 180f) ? (a - 360f) : a;

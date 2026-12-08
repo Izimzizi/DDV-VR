@@ -103,8 +103,6 @@ internal static partial class SettingsMenu
 		Toggle("  tools float in front - grip to take", Plugin.GrabTools,
 			"A tool you pick floats in front of you; grip near it to take it. Off = it sits in the character's hand.");
 		Options("  tools in which hand", Plugin.ToolsHand);
-		Button("  Adjust tool in hand ...", LeaveFor(ItemCalibration.StartTool),
-			"Hold a tool first. Other grip = grab it and turn / move it in your hand, A = save (for this tool and the part of its handle you hold), B = the game's hold, right stick click = cancel.");
 		Button("  Calibrate left hand ...", LeaveFor(() => ItemCalibration.StartHand(leftController: true)),
 			"Right grip = grab and move it, A = save, B = default, right stick click = cancel.");
 		Button("  Calibrate right hand ...", LeaveFor(() => ItemCalibration.StartHand(leftController: false)),
