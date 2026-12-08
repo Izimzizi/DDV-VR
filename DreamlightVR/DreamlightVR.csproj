@@ -33,6 +33,9 @@
     <Reference Include="Il2CppInterop.Runtime">
       <HintPath>$(GameDir)\BepInEx\core\Il2CppInterop.Runtime.dll</HintPath>
     </Reference>
+    <Reference Include="Rpc.Core">
+      <HintPath>$(GameDir)\BepInEx\interop\Rpc.Core.dll</HintPath>
+    </Reference>
     <Reference Include="Google.Protobuf">
       <HintPath>$(GameDir)\BepInEx\interop\Google.Protobuf.dll</HintPath>
     </Reference>

@@ -206,6 +206,11 @@ internal static class Game
 		bool? walking = GameControls.ContextOn("PlayerMovement");
 		bool fishing = GameControls.ContextOn("FishingMinigame") == true;
 		InMenu = Paused || !playerOn || !cameraOn || (walking == false && !ToolRing.WheelOpen && !fishing) || menuCam;
+		// the game's inventory opened out of sight for the backpack (Backpack.Menu.cs) isn't a menu you see
+		if (Backpack.Warming && !Paused && playerOn)
+		{
+			InMenu = false;
+		}
 		LogMenu(playerOn, cameraOn, walking);
 		BuildMode = GameControls.ContextOn("GridEditMovement") == true && !Paused && cameraOn;
 		Driving = VRRig.Ready && VRRig.I != null && VRRig.I.TrackingValid && playerOn && cameraOn && !InMenu;
