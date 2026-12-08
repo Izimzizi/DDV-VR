@@ -13,12 +13,13 @@ using UnityEngine.ResourceManagement.AsyncOperations;
 namespace DreamlightVR;
 
 // The items by the backpack while it is out, in front of it (a curved panel between the bag and you) or above its
-// opening ([UI] BackpackItemsPlace): a page of [UI] BackpackSlotsPerPage slots at a time, in the game's slot order,
-// each slot a spot facing you: the item's model with its count under it, a faint ring for an empty slot. The page
-// buttons (1, 2, ...) are on the side of the bag facing you; touch one with a fingertip ([UI] FingerTip) to show
-// that page. The companion's slots (the backpack's extra slots, SizeWithoutExtras ..
-// Size - 1) are a small cloud of their own beside the main one, under the pet's picture, with a pouch card on the
-// bag's side.
+// opening ([UI] BackpackItemsPlace): a page of [UI] BackpackSlotsPerPage slots at a time (21: three rows of 7, the
+// game's sets of 7), in the game's slot order, each slot a spot facing you: the item's model with its count under
+// it, a faint ring for an empty slot. After your slots come the next set you can buy (padlocked, with a buy button
+// over it) and the set after that (crossed out): Backpack.Locked.cs. The page buttons (1, 2, ...) are a column of
+// round buttons at the panel's right edge; touch one with a fingertip to show that page. The companion's slots (the
+// backpack's extra slots, SizeWithoutExtras .. Size - 1) are a row below the panel with the pet's picture at its
+// left, and a pouch card on the bag's side.
 // A fingertip near an item makes it grow a little, with a light buzz. Nothing is taken or moved yet.
 // The models are not the game's prefabs: each prefab is loaded (MdlAddressables) and its meshes are drawn by our
 // own renderers (without the "Grass Mask" quad and the LOD1 / LOD2 copies), sized so the largest side is
@@ -32,6 +33,8 @@ internal static partial class Backpack
 		public int Index;
 		public int Id;
 		public int Amount;
+		// 0 a slot you have, 1 in the next set you can buy, 2 in the set after it
+		public int Lock;
 		public string Prefab;
 		public string Icon;
 	}
@@ -50,7 +53,9 @@ internal static partial class Backpack
 
 	private sealed class Tab
 	{
+		// -1: the buy button
 		public int Page;
+		public Vector2 Half;
 		public Transform T;
 		public MeshRenderer Back;
 	}
@@ -127,6 +132,11 @@ internal static partial class Backpack
 			{
 			}
 			(pet ? petSlots : mainSlots).Add(info);
+		}
+		FindLockedSets(own);
+		for (int i = 0; i < buyCount + laterCount; i++)
+		{
+			mainSlots.Add(new SlotInfo { Index = -1, Lock = i < buyCount ? 1 : 2 });
 		}
 		int per = PerPage;
 		pages = Mathf.Max(1, (mainSlots.Count + per - 1) / per);
@@ -291,44 +301,60 @@ internal static partial class Backpack
 			spots.Add(MakeSpot(mainSlots[first + i], mainCloud, Layout(i, Mathf.Min(per, n), cols, rowsAll, size), size, false));
 		}
 		panelHeight = rowsAll * size * Spacing;
+		float halfW = cols * size * Spacing * 0.5f;
+		float topY = (rowsAll - 1) * 0.5f * size * Spacing;
 
-		// the companion's slots, beside the main cloud
+		// the buy button over the set you can buy (its slots on this page)
+		Vector3 sum = Vector3.zero;
+		int locked = 0;
+		foreach (Spot sp in spots)
+		{
+			if (sp.Slot.Lock == 1)
+			{
+				sum += sp.Home;
+				locked++;
+			}
+		}
+		if (locked > 0)
+		{
+			BuyButton(sum / locked + Vector3.back * size * 0.7f, size);
+		}
+
+		// the companion's slots: a row (of 7) below the panel, the pet's picture at its left
 		if (petSlots.Count > 0)
 		{
 			petCloud = new GameObject("Companion").transform;
 			petCloud.SetParent(cloud, false);
-			float width = cols * size * Spacing;
-			petCloud.localPosition = new Vector3(width * 0.5f + size * 2f, 0f, -size);
 			float small = size * 0.8f;
-			int pc = Mathf.Clamp(Mathf.CeilToInt(Mathf.Sqrt(petSlots.Count)), 1, 4);
+			int pc = Mathf.Min(cols, 7);
 			int rows = (petSlots.Count + pc - 1) / pc;
+			petCloud.localPosition = new Vector3(0f, -(panelHeight * 0.5f + size * 0.4f + rows * small * Spacing * 0.5f), 0f);
 			for (int i = 0; i < petSlots.Count; i++)
 			{
 				spots.Add(MakeSpot(petSlots[i], petCloud, Layout(i, petSlots.Count, pc, rows, small), small, true));
 			}
+			float px = Mathf.Min(pc, petSlots.Count) * small * Spacing * 0.5f + small;
 			Transform pic = Card(petCloud, "Pet", small * 1.2f);
-			pic.localPosition = new Vector3(0f, rows * small * Spacing * 0.5f + small * 0.6f, 0f);
+			pic.localPosition = new Vector3(-px, (rows - 1) * 0.5f * small * Spacing, -px * px * 1.5f);
 			SetIcon(pic, petIcon);
 			pouch = Card(cloud, "Pouch", 0.05f);
 			SetIcon(pouch, petIcon);
 		}
 
-		// the page buttons
+		// the page buttons: a column of round buttons at the panel's right edge, in its plane
 		tabRow = new GameObject("Pages").transform;
 		tabRow.SetParent(cloud, false);
-		const float tabW = TabW, tabH = TabH;
-		int perRow = Mathf.Max(1, Mathf.FloorToInt(Mathf.Max(BagBounds.size.x, 0.2f) / (tabW + 0.005f)));
+		float tx = halfW + size * 0.6f;
+		tabRow.localPosition = new Vector3(tx, topY, -tx * tx * 1.5f);
 		for (int i = 0; i < pages && pages > 1; i++)
 		{
-			Tab t = new Tab { Page = i };
+			Tab t = new Tab { Page = i, Half = new Vector2(TabD, TabD) * 0.5f };
 			GameObject tg = new GameObject("Page " + (i + 1));
 			t.T = tg.transform;
 			t.T.SetParent(tabRow, false);
-			int r = i / perRow, c = i % perRow;
-			int inRow = Mathf.Min(perRow, pages - r * perRow);
-			t.T.localPosition = new Vector3((c - (inRow - 1) * 0.5f) * (tabW + 0.005f), -r * (tabH + 0.005f), 0f);
-			t.Back = Quad(t.T, "Back", new Vector2(tabW, tabH), new Color(1f, 1f, 1f, 0.25f));
-			Text(t.T, (i + 1).ToString(), 0.15f, new Vector2(tabW, tabH), Vector3.back * 0.001f);
+			t.T.localPosition = new Vector3(0f, -i * (TabD + 0.008f), 0f);
+			t.Back = Quad(t.T, "Back", new Vector2(TabD, TabD), new Color(1f, 1f, 1f, 0.25f));
+			Text(t.T, (i + 1).ToString(), 0.15f, new Vector2(TabD, TabD), Vector3.back * 0.001f);
 			tabs.Add(t);
 		}
 		for (int i = 0; i < spots.Count; i++)
@@ -376,7 +402,8 @@ internal static partial class Backpack
 
 	private static int PerPage => Mathf.Clamp(Mathf.RoundToInt(Plugin.BackpackSlotsPerPage.Value), 1, 64);
 
-	private const float TabW = 0.035f, TabH = 0.03f;
+	// a page button's size (round)
+	private const float TabD = 0.03f;
 
 	// the item panel's distance in front of the bag's front face (real metres)
 	private const float FrontGap = 0.06f;
@@ -404,6 +431,21 @@ internal static partial class Backpack
 		spot.T.SetParent(parent, false);
 		spot.T.localPosition = at;
 		spot.Home = at;
+		if (s.Lock == 1)
+		{
+			// a slot to buy: a dark disc with a padlock
+			Quad(spot.T, "Ring", new Vector2(size * 1.2f, size * 1.2f), new Color(0.05f, 0.05f, 0.08f, 0.55f), Vector3.forward * size * 0.4f);
+			Padlock(spot.T, size);
+			return spot;
+		}
+		if (s.Lock == 2)
+		{
+			// a slot that can't be bought yet: a faint ring, crossed out
+			Quad(spot.T, "Ring", new Vector2(size * 1.2f, size * 1.2f), new Color(1f, 1f, 1f, 0.06f), Vector3.forward * size * 0.4f);
+			Bar(spot.T, new Vector2(size * 0.9f, size * 0.06f), 45f, new Color(1f, 1f, 1f, 0.22f));
+			Bar(spot.T, new Vector2(size * 0.9f, size * 0.06f), -45f, new Color(1f, 1f, 1f, 0.22f));
+			return spot;
+		}
 		// a faint ring: an empty slot, or the place of an item
 		Quad(spot.T, "Ring", new Vector2(size * 1.2f, size * 1.2f), new Color(1f, 1f, 1f, s.Id != 0 ? 0.08f : 0.18f), Vector3.forward * size * 0.4f);
 		if (s.Id != 0)
@@ -592,14 +634,9 @@ internal static partial class Backpack
 				+ ((at - head).magnitude / s).ToString("F2") + " m from your head; bag " + ((c - head).magnitude / s).ToString("F2") + " m (view scale " + s.ToString("F2") + ")");
 		}
 
-		// page buttons and pouch on the bag's side towards you
+		// the pouch on the bag's side
 		float depth = BagBounds.extents.z * s;
 		float side = BagBounds.extents.x * s;
-		if (tabRow != null)
-		{
-			tabRow.position = c + towards * (depth + 0.01f * s) + up * (BagBounds.extents.y * 0.3f * s);
-			tabRow.rotation = Quaternion.LookRotation(-towards, up);
-		}
 		if (pouch != null)
 		{
 			Vector3 right = Vector3.Cross(up, towards);
@@ -680,7 +717,7 @@ internal static partial class Backpack
 			foreach (Tab t in tabs)
 			{
 				Vector3 local = t.T.InverseTransformPoint(tip);
-				if (Mathf.Abs(local.x) < TabW * 0.5f && Mathf.Abs(local.y) < TabH * 0.5f && local.z > -press && local.z < press)
+				if (Mathf.Abs(local.x) < t.Half.x && Mathf.Abs(local.y) < t.Half.y && local.z > -press && local.z < press)
 				{
 					hit = t;
 					break;
@@ -696,6 +733,11 @@ internal static partial class Backpack
 				continue;
 			}
 			tabArmed[i] = false;
+			if (hit.Page < 0)
+			{
+				Buy(h);
+				continue;
+			}
 			Controls.Haptic(h, 0.3f, 0.03f);
 			if (hit.Page != page)
 			{
@@ -707,7 +749,7 @@ internal static partial class Backpack
 		}
 		foreach (Tab t in tabs)
 		{
-			if (t.Back != null)
+			if (t.Back != null && t.Page >= 0)
 			{
 				t.Back.material.color = new Color(1f, 1f, 1f, t.Page == page ? 0.55f : 0.2f);
 			}
