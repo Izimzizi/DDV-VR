@@ -97,9 +97,9 @@ internal static class ToolHoldLog
 				.Append(", its forward ").Append(V(Dir3(t.forward))).Append(", up ").Append(V(Dir3(t.up)))
 				.Append(", scale ").Append(V(t.lossyScale));
 		}
-		if (HeldItem.ToolHeadInTool(out Transform obj, out Vector3 head, out Vector3 tail, out bool learned))
+		if (HeldItem.ToolHeadInTool(out Transform headObj, out Vector3 head, out Vector3 tail, out bool learned))
 		{
-			log.Append("\n  long axis: head ").Append(V(In(obj.TransformPoint(head)))).Append(", handle end ").Append(V(In(obj.TransformPoint(tail))))
+			log.Append("\n  long axis: head ").Append(V(In(headObj.TransformPoint(head)))).Append(", handle end ").Append(V(In(headObj.TransformPoint(tail))))
 				.Append(learned ? " (head learned from the game's animation)" : " (head not learned yet: the end further from the hand)");
 		}
 
