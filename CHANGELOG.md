@@ -187,7 +187,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   wrists) or Hand and forearm (up to the elbows). The hands, arms and finger tracking are the same in all three
   (without full body they were a separate set of hand meshes, and showed a second, half-tracked pair after full
   body had been on). An existing FullBody = true becomes Full body, false becomes Hand and forearm. The game's
-  character is always drawn as shadow only in first person.
+  character is always drawn as shadow only in first person. Where the hands are cut, the openings are closed, so you
+  can't see into the arm.
 - Turning full body on in play no longer twists the arms: the body is already built at load-in, so it is never
   measured from a skeleton whose hands were just moved to the controllers.
 - The game's own render effects (weather / haze, film look, painterly look, SSAO...) are switched on the Picture

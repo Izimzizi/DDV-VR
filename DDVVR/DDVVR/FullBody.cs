@@ -1041,28 +1041,37 @@ internal static class FullBody
 		Mesh cut = src != m ? src : UnityEngine.Object.Instantiate(m);
 		cut.name = m.name + " (hands)";
 		int kept = 0, total = 0;
-		for (int sm = 0; sm < cut.subMeshCount; sm++)
+		int subs = cut.subMeshCount;
+		int[][] allTri = new int[subs][];
+		List<int>[] mine = new List<int>[subs];
+		for (int sm = 0; sm < subs; sm++)
 		{
 			int[] tri = cut.GetTriangles(sm);
-			List<int> mine = new List<int>();
+			allTri[sm] = tri;
+			mine[sm] = new List<int>();
 			for (int i = 0; i + 2 < tri.Length; i += 3)
 			{
 				total++;
 				if (keep[tri[i]] && keep[tri[i + 1]] && keep[tri[i + 2]])
 				{
-					mine.Add(tri[i]);
-					mine.Add(tri[i + 1]);
-					mine.Add(tri[i + 2]);
+					mine[sm].Add(tri[i]);
+					mine[sm].Add(tri[i + 1]);
+					mine[sm].Add(tri[i + 2]);
 					kept++;
 				}
 			}
-			cut.SetTriangles(mine.ToArray(), sm);
 		}
 		if (kept == 0)
 		{
 			UnityEngine.Object.Destroy(cut);
 			return "no triangles on the hands";
 		}
+		string capped = CapCut(cut, vpos, allTri, mine, wrist, elbow, hasLine);
+		for (int sm = 0; sm < subs; sm++)
+		{
+			cut.SetTriangles(mine[sm].ToArray(), sm);
+		}
+		how += capped;
 		handMeshes.Add(cut);
 		SkinnedMeshRenderer d = p.Dst;
 		GameObject go = new GameObject(d.gameObject.name + "_Hands");
@@ -1085,6 +1094,198 @@ internal static class FullBody
 		p.Hands = h;
 		p.HandShapes = Mathf.Min(cut.blendShapeCount, p.Src.sharedMesh != null ? p.Src.sharedMesh.blendShapeCount : 0);
 		return kept + " of " + total + " triangles" + how;
+	}
+
+	// The cut leaves the hands' meshes open where they were cut (you would see into the arm): each opening is closed
+	// with a cap. An opening is a loop of edges with a kept triangle on one side only that had triangles on both
+	// sides before the cut (openings the mesh already had, a sleeve's hem, stay open). Vertices on the same spot
+	// (UV seams) count as one. Each loop gets a vertex at its middle, skinned like the loop vertex nearest it, and a
+	// fan of triangles to the loop drawn from both sides, in the material of the triangles beside it, so it is the
+	// colour of the skin or sleeve at the cut and moves with the arm. mine is added to.
+	private static string CapCut(Mesh mesh, Vector3[] vpos, int[][] allTri, List<int>[] mine, Vector3[] wrist, Vector3[] elbow, bool[] hasLine)
+	{
+		int n = vpos.Length;
+		// the same spot -> one id
+		int[] weld = new int[n];
+		Dictionary<(int, int, int), int> spot = new Dictionary<(int, int, int), int>();
+		for (int v = 0; v < n; v++)
+		{
+			Vector3 q = vpos[v] * 100000f;
+			(int, int, int) k = (Mathf.RoundToInt(q.x), Mathf.RoundToInt(q.y), Mathf.RoundToInt(q.z));
+			if (!spot.TryGetValue(k, out int id))
+			{
+				id = v;
+				spot[k] = id;
+			}
+			weld[v] = id;
+		}
+		static long Key(int a, int b) => a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
+		Dictionary<long, int> before = new Dictionary<long, int>(), after = new Dictionary<long, int>();
+		void Count(Dictionary<long, int> into, int a, int b)
+		{
+			long k = Key(weld[a], weld[b]);
+			into[k] = into.TryGetValue(k, out int c) ? c + 1 : 1;
+		}
+		foreach (int[] tri in allTri)
+		{
+			for (int i = 0; i + 2 < tri.Length; i += 3)
+			{
+				Count(before, tri[i], tri[i + 1]);
+				Count(before, tri[i + 1], tri[i + 2]);
+				Count(before, tri[i + 2], tri[i]);
+			}
+		}
+		foreach (List<int> tri in mine)
+		{
+			for (int i = 0; i + 2 < tri.Count; i += 3)
+			{
+				Count(after, tri[i], tri[i + 1]);
+				Count(after, tri[i + 1], tri[i + 2]);
+				Count(after, tri[i + 2], tri[i]);
+			}
+		}
+		// the new open edges, chained: welded id -> (next welded id, its vertex, the submesh)
+		Dictionary<int, (int next, int v, int sm)> chain = new Dictionary<int, (int, int, int)>();
+		for (int sm = 0; sm < mine.Length; sm++)
+		{
+			List<int> tri = mine[sm];
+			for (int i = 0; i + 2 < tri.Count; i += 3)
+			{
+				for (int e = 0; e < 3; e++)
+				{
+					int a = tri[i + e], b = tri[i + (e + 1) % 3];
+					long k = Key(weld[a], weld[b]);
+					if (after[k] == 1 && before.TryGetValue(k, out int was) && was >= 2)
+					{
+						chain[weld[a]] = (weld[b], a, sm);
+					}
+				}
+			}
+		}
+		if (chain.Count == 0)
+		{
+			return ", no openings to close";
+		}
+		List<(List<int> loop, int sm)> loops = new List<(List<int>, int)>();
+		HashSet<int> used = new HashSet<int>();
+		foreach (int start in chain.Keys)
+		{
+			if (used.Contains(start))
+			{
+				continue;
+			}
+			List<int> loop = new List<int>();
+			int at = start;
+			int sm = chain[start].sm;
+			while (chain.TryGetValue(at, out (int next, int v, int sm) link) && used.Add(at))
+			{
+				loop.Add(link.v);
+				at = link.next;
+			}
+			if (loop.Count >= 3)
+			{
+				loops.Add((loop, sm));
+			}
+		}
+		if (loops.Count == 0)
+		{
+			return ", no openings to close";
+		}
+		// the new vertices: one per loop
+		Vector3[] nor = mesh.normals;
+		Vector4[] tan = mesh.tangents;
+		Vector2[] uv = mesh.uv, uv2 = mesh.uv2;
+		Color[] col = mesh.colors;
+		Il2CppStructArray<BoneWeight> bw = mesh.boneWeights;
+		int add = loops.Count, total = n + add;
+		Vector3[] nv = new Vector3[total];
+		Array.Copy(vpos, nv, n);
+		Vector3[] nn = nor != null && nor.Length == n ? new Vector3[total] : null;
+		Vector4[] nt = tan != null && tan.Length == n ? new Vector4[total] : null;
+		Vector2[] nu = uv != null && uv.Length == n ? new Vector2[total] : null;
+		Vector2[] nu2 = uv2 != null && uv2.Length == n ? new Vector2[total] : null;
+		Color[] nc = col != null && col.Length == n ? new Color[total] : null;
+		BoneWeight[] nb = new BoneWeight[total];
+		for (int v = 0; v < n; v++)
+		{
+			if (nn != null) nn[v] = nor[v];
+			if (nt != null) nt[v] = tan[v];
+			if (nu != null) nu[v] = uv[v];
+			if (nu2 != null) nu2[v] = uv2[v];
+			if (nc != null) nc[v] = col[v];
+			nb[v] = bw[v];
+		}
+		int capTris = 0;
+		for (int l = 0; l < loops.Count; l++)
+		{
+			(List<int> loop, int sm) = loops[l];
+			Vector3 c = Vector3.zero;
+			foreach (int v in loop)
+			{
+				c += vpos[v];
+			}
+			c /= loop.Count;
+			int near = loop[0];
+			float best = float.MaxValue;
+			foreach (int v in loop)
+			{
+				float dd = (vpos[v] - c).sqrMagnitude;
+				if (dd < best)
+				{
+					best = dd;
+					near = v;
+				}
+			}
+			// facing up the arm, away from the hand: the nearer arm's wrist -> elbow
+			Vector3 outDir = Vector3.zero;
+			float armBest = float.MaxValue;
+			for (int a = 0; a < 2; a++)
+			{
+				if (!hasLine[a])
+				{
+					continue;
+				}
+				float dd = (c - wrist[a]).sqrMagnitude;
+				if (dd < armBest)
+				{
+					armBest = dd;
+					outDir = (elbow[a] - wrist[a]).normalized;
+				}
+			}
+			int cv = n + l;
+			nv[cv] = c;
+			if (nn != null) nn[cv] = outDir;
+			if (nt != null) nt[cv] = tan[near];
+			if (nu != null) nu[cv] = uv[near];
+			if (nu2 != null) nu2[cv] = uv2[near];
+			if (nc != null) nc[cv] = col[near];
+			nb[cv] = bw[near];
+			for (int i = 0; i < loop.Count; i++)
+			{
+				int a = loop[i], b = loop[(i + 1) % loop.Count];
+				// both sides: the loop's winding isn't known to face out
+				mine[sm].Add(cv);
+				mine[sm].Add(a);
+				mine[sm].Add(b);
+				mine[sm].Add(cv);
+				mine[sm].Add(b);
+				mine[sm].Add(a);
+				capTris += 2;
+			}
+		}
+		if (mesh.blendShapeCount > 0)
+		{
+			// new vertices don't fit the shape keys
+			mesh.ClearBlendShapes();
+		}
+		mesh.vertices = nv;
+		if (nn != null) mesh.normals = nn;
+		if (nt != null) mesh.tangents = nt;
+		if (nu != null) mesh.uv = nu;
+		if (nu2 != null) mesh.uv2 = nu2;
+		if (nc != null) mesh.colors = nc;
+		mesh.boneWeights = nb;
+		return ", capped: " + loops.Count + " openings, " + capTris + " triangles";
 	}
 
 	// Some outfits (the Dreamlight armour) model the index and the middle finger joined along their length: triangles
