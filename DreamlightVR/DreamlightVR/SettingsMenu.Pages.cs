@@ -127,6 +127,12 @@ internal static partial class SettingsMenu
 		Toggle("Grip the reel with your other hand, crank", Plugin.TwoHandedReel, "Needs 'tools float in front' (Hands).");
 		Slider("  crank needed (degrees)", Plugin.ReelCrankDegrees, 30f, 30f, 720f, "0");
 
+		NewPage("Tool wheel");
+		Toggle("Real tools in a ring", Plugin.ToolRing, "Hold the tool button: your tools float around your hand; reach into one to pick it.");
+		Slider("  ring size (m)", Plugin.ToolRingRadius, 0.01f, 0.06f, 0.3f, "0.00");
+		Slider("  tool size (m)", Plugin.ToolRingModelSize, 0.005f, 0.03f, 0.15f, "0.000");
+		Slider("  purple cloud size", Plugin.ToolCloudScale, 0.1f, 0.1f, 3f);
+
 		NewPage("Screen");
 		Heading("Menu panel");
 		Toggle("Press menus with a finger", Plugin.TouchMenus, "Push a fingertip into the panel to press; drag to scroll. Stick and buttons work as well.");

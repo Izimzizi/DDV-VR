@@ -50,6 +50,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   except those that show something with the game's camera (wardrobe, photo mode, house expansion, mounts);
   what the villager says floats in a bubble over their head, and your answers are on the panel in front of you
   (a long quest answer makes the panel bigger instead of being cut off). `[UI] BubbleHeight`, `BubbleScale`.
+- **Tool ring**: holding the tool button shows your real tools in a ring around your hand instead of the flat
+  wheel; reach into one to pick it (it grows and turns), let go of the button to take it. The stick still works.
+  `[UI] ToolRing`, `ToolRingRadius`, `ToolRingModelSize`. The emote wheel stays the game's wheel, on the HUD screen.
 - **VR button pictures**: the game's button prompts (by "Talk", "Use tool", menu tabs...) show the button on your
   VR controller that does that action now (Steam Frame layout or Quest / Index layout), drawn by the mod: a letter
   on a disc, a stick with its arrows, a d-pad arrow, LT / RT / LB / RB, Menu's bars; on Quest / Index a held Y / X
@@ -79,7 +82,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - **Diorama view** (replaces the Normal view): the valley as a model on a table in front of you, your character in
   the middle. One grip drags it, both grips zoom and turn it, the right stick turns it in steps and zooms
   (`[Diorama] Scale`, `TableTop` above your real floor, `TableDistance`). Cutscenes still show the
-  game's own camera, life size. Menus keep their real size at any scale. (#20)
+  game's own camera, life size. Menus and the tool ring keep their real size at any scale. (#20)
 - Comfort: the view's edges darken while you turn with the stick in first person (`[Comfort] Vignette`: Off, Light,
   Medium, High). (#20, #21)
 - **Your real floor is the game's floor:** the mod tracks from the room's floor (OpenXR STAGE space; the old start
@@ -171,10 +174,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Changed
 
-- Start of the native VR UI: the watch, the tool ring, the backpack / paper map / book held in the off hand and
-  menus turning towards crafting stations are taken out (never released), so the HUD, the tool wheel and all menus
-  show on the VR screen as in the flat game while their VR versions are built. Conversations, the title screen
-  room, VR button pictures and world prompts stay.
+- Start of the native VR UI: the watch, the backpack / paper map / book held in the off hand and menus turning
+  towards crafting stations are taken out (never released), so the HUD and all menus show on the VR screen as in
+  the flat game while their VR versions are built. Conversations, the title screen room, the tool ring, VR button
+  pictures and world prompts stay.
 - **The mod is now DreamlightVR** (it was DDV-VR) and is **MIT-licensed** (`LICENSE`, copyright Izimzizi and
   contributors): all of King-EJ's code has been replaced, so none of it is left. It still credits King-EJ's
   original mod as its starting point. Releases up to 0.2.0 stay under that mod's licence.
@@ -235,7 +238,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - The VR settings menu's Hands section shows only what applies to the chosen hands. (#10)
 - `[Camera] MatchEyeShadows` now makes the shadows the same in both eyes; before, it only made them sharper and
   steadier. (#14)
-- **The VR settings menu has sections:** a sidebar (General, View, First person, Controls, Hands, Tools, Screen, Picture, Eye matching) and one page per section, with values in their own column and a help line
+- **The VR settings menu has sections:** a sidebar (General, View, First person, Controls, Hands, Tools, Tool wheel, Screen, Picture, Eye matching) and one page per section, with values in their own column and a help line
   for the chosen setting. Sidebar: up/down picks a section, right or A opens it; on a page, B goes back to the
   sidebar (B on the sidebar closes). The bumpers (Steam Frame) or the grips (other controllers) switch sections
   from anywhere. (#14)
@@ -256,8 +259,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   `HandWidth`, `HandOffset`, `ResolutionX`, `ResolutionY`, `MatchGameResolution`, `UIPlainRender`): menus are
   pressed with a finger now; the screen always matches the game window and never takes the game's picture effects.
 - The hand HUD and hand wheels (`[UI] HandHud`, `HandHudScale`, `HandHudLeftOffset`, `HandHudRightOffset`,
-  `HandHudRightScale`, `HandWheels`, `HandWheelSize`, `HandWheelScale`, `HandWheelOffset`): the HUD and the tool wheel are on the
-  VR screen as in the flat game, until the native VR UI replaces them.
+  `HandHudRightScale`, `HandWheels`, `HandWheelSize`, `HandWheelScale`, `HandWheelOffset`): replaced by the tool ring; the HUD is on the
+  VR screen as in the flat game, until the native VR UI replaces it.
 - `[UI] XboxButtonIcons` (replaced by `VRButtonPictures`), `PickerDistance`, `PickerHeight`, `PickerSize` and
   `WorldPromptItemHeight` (pickers are on the reachable screen; prompts sit on top of what they belong to).
 - `[View] BuildModeTilt` (build mode is on the diorama table now) and `[Camera] MoveAudioListenerToHead` (it moved
