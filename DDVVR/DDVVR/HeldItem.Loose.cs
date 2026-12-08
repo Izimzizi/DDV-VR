@@ -162,7 +162,7 @@ internal static partial class HeldItem
 			}
 			Vector3 relP = inv * (t.position - hand.position);
 			Quaternion relR = inv * t.rotation;
-			if (CharacterHands.On)
+			if (FullBody.HandsOn)
 			{
 				LockTool(t, ref relP, ref relR);
 			}

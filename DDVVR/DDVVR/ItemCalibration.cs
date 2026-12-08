@@ -5,7 +5,7 @@ namespace DDVVR;
 // Calibration, started from the VR settings menu:
 //  - "Calibrate this item" (holding an item in first person): the other hand's grip grabs the
 //    item and moves / turns it freely; saved to that item's entry in [Hands] HeldItemOffsets.
-//  - "Calibrate left / right hand" (CharacterHands): the other controller's grip grabs the character's hand on
+//  - "Calibrate left / right hand" (the character's hands): the other controller's grip grabs the character's hand on
 //    that controller; saved to that hand / controller pair in [Hands] HandOffsets.
 //   A = save and leave, B = back to the default (keeps adjusting), right stick click = cancel (nothing saved).
 // The game gets no input while it is on, like the hand adjust mode.
@@ -75,11 +75,11 @@ internal static class ItemCalibration
 		if (HandMode)
 		{
 			Transform bone = HeldItem.BoneOn(mode == Mode.LeftHand);
-			still = CharacterHands.On && bone != null && HeldItem.HandKey(bone) == key;
+			still = FullBody.HandsOn && bone != null && HeldItem.HandKey(bone) == key;
 		}
 		else
 		{
-			still = HeldItem.Active && !CharacterHands.On && HeldItem.CurrentItem == key;
+			still = HeldItem.Active && !FullBody.HandsOn && HeldItem.CurrentItem == key;
 		}
 		if (rig == null || !rig.TrackingValid || !still)
 		{
@@ -130,7 +130,7 @@ internal static class ItemCalibration
 		}
 		if (m == Mode.Item)
 		{
-			if (CharacterHands.On)
+			if (FullBody.HandsOn)
 			{
 				Plugin.L.LogInfo("Calibration: with the character's own hands the item sits where the game puts it - calibrate the hands instead");
 				Controls.Haptic(Hand.Main, 0.3f, 0.3f);
@@ -147,7 +147,7 @@ internal static class ItemCalibration
 		}
 		else
 		{
-			Transform bone = CharacterHands.On ? HeldItem.BoneOn(m == Mode.LeftHand) : null;
+			Transform bone = FullBody.HandsOn ? HeldItem.BoneOn(m == Mode.LeftHand) : null;
 			if (bone == null)
 			{
 				Plugin.L.LogInfo("Calibration: switch on \"Character's own hands\" in first person first");

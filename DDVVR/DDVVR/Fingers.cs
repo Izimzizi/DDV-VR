@@ -16,8 +16,8 @@ namespace DDVVR;
 // fist and thumb closed = locomotion_run_01 (a loose fist; the fully curled
 // photomode_body_happy_pose_01 went into the palm). They are turns from the prefab rest pose of the left hand; the right hand is
 // its mirror image with local z flipped, so its turns are (-x, -y, z, w).
-// The game's own hand bones are posed, every frame before the body copies them (VRRig.BeforeRender), so both the
-// first-person hands (CharacterHands) and the full body (FullBody) show it. A hand holding a tool keeps the game's
+// The game's own hand bones are posed, every frame before the body copies them (VRRig.BeforeRender), so the drawn
+// body (FullBody, whole or hands only) shows it. A hand holding a tool keeps the game's
 // grip round it.
 internal static class Fingers
 {

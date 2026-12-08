@@ -341,7 +341,7 @@ internal static partial class HeldItem
 		FingerEditor.Tick();
 		if (!hooked && VRRig.I != null)
 		{
-			// in this order, before CharacterHands and FullBody hook in (they read the placed hands)
+			// in this order, before FullBody hooks in (it reads the placed hands)
 			hooked = true;
 			VRRig.OnPoseUpdated += Place;
 			VRRig.OnPoseUpdated += HandVfx.Pose;
@@ -449,7 +449,7 @@ internal static partial class HeldItem
 	{
 		// Character hands: the item hand lines up with its own controller (HandTarget) and the item stays in the fist.
 		// Otherwise the hand is placed by the item's own offset on the main controller.
-		bool own = CharacterHands.On;
+		bool own = FullBody.HandsOn;
 		Vector3 pos;
 		Quaternion rot;
 		if (own)
