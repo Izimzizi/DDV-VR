@@ -22,14 +22,25 @@ internal static partial class HeldItem
 	// no dangle when the centre of mass is this near the handle line (metres): gravity has no lever
 	private const float DangleMinLever = 0.02f;
 
-	// the spring for the other tools: stiffness (1/s^2: ~3 Hz) and damping (1/s: a little under critical, so a
-	// quick move overshoots a touch and settles)
-	private const float WeightStiffness = 400f;
-	private const float WeightDamping = 26f;
+	// The spring for the other tools, per unit of the tool's mass: a stiffness round the fist (K, N m/rad per kg) and
+	// the tool's inertia round it taken as its centre of mass's lever squared plus a spread (R0^2, m^2: the tool isn't
+	// a point). Gravity pulls the centre of mass; the damping is on the turn relative to your hand's (no drag while
+	// you turn steadily), ZETA a little under critical so a quick move overshoots a touch and springs back.
+	// Resting droop, held level: g r / K = 9.81 r / 66 rad - pickaxe held at the butt (r 0.48 m) 4.1 deg, rod (r 0.58)
+	// 4.9 deg (capped), shovel held mid-shaft (r ~0.2) 1.7 deg. A quick 300 deg/s turn started from rest lags about
+	// 0.6 * 5.24 / sqrt(K / (r^2 + R0^2)) rad: the pickaxe ~11 deg, capped to WeightMax.
+	private const float WeightK = 66f;
+	private const float WeightR0 = 0.2f;
+	private const float WeightZeta = 0.55f;
 	// how far gravity and lag may turn the tool off your hand (degrees)
 	private const float WeightMax = 7f;
 	// the effect easing in / out when a hand takes hold or lets go (seconds)
 	private const float WeightBlend = 0.2f;
+
+	// the floating watering can: its centre of mass this far ahead of and below your eyes (metres; it is a big can:
+	// with its fist at the float spot its back reached into you)
+	private const float CanFloatAhead = 0.5f;
+	private const float CanFloatBelow = 0.45f;
 
 	// the floating tool: a slow bob (metres, Hz) and a slow sway on two axes (degrees, Hz; unrelated rates, so it
 	// never looks looped)
@@ -41,17 +52,16 @@ internal static partial class HeldItem
 	private const float SwayRateB = 0.137f;
 
 	private static float weightW;
-	private static int comFor = -1;
-	private static Vector3 comX;
-	private static bool comOk;
+	// the tool's frame as your hand holds it, before its weight (the holding hand is placed on this)
+	private static Pose toolRigid = Pose.Id;
 
 	// the pendulum's weight now and a frame ago (world)
 	private static bool dangleSet;
 	private static Vector3 dangle, danglePrev;
 
-	// the spring: the tool's turn now (world) and how fast it turns (rad/s)
+	// the spring: the tool's turn now (world), how fast it turns (rad/s), your hand's turn a frame ago
 	private static bool springSet;
-	private static Quaternion springR;
+	private static Quaternion springR, lastTarget;
 	private static Vector3 springW;
 
 	private static bool Dangles => HeldName == "acc_wateringcan";
@@ -60,21 +70,16 @@ internal static partial class HeldItem
 	private static void ApplyWeight()
 	{
 		float dt = Mathf.Clamp(Time.unscaledDeltaTime, 0.001f, 0.05f);
-		bool want = Plugin.ToolWeight.Value && !TwoHanded && holds[0].On && !ItemCalibration.Active;
+		toolRigid = toolX;
+		bool want = Plugin.ToolWeight.Value && !TwoHanded && holds[0].On && comLine != null && !ItemCalibration.Active;
 		weightW = Mathf.MoveTowards(weightW, want ? 1f : 0f, dt / WeightBlend);
-		if (comFor != GrabVersion)
-		{
-			comFor = GrabVersion;
-			comOk = CentreOfMass(out comX);
-			dangleSet = springSet = false;
-		}
-		Vector3 pivot = toolX.Point(holds[0].AtX);
-		Vector3 com = toolX.Point(comX);
-		if (!holds[0].On || !comOk)
+		if (!holds[0].On || comLine == null)
 		{
 			dangleSet = springSet = false;
 			return;
 		}
+		Vector3 pivot = toolX.Point(holds[0].AtX);
+		Vector3 com = toolX.Point(comLine.P[0]);
 		float g = 9.81f * VRRig.S;
 		float w = Mathf.SmoothStep(0f, 1f, weightW);
 		if (Dangles)
@@ -111,19 +116,19 @@ internal static partial class HeldItem
 		if (!springSet || w <= 0f)
 		{
 			springSet = true;
-			springR = target;
+			springR = lastTarget = target;
 			springW = Vector3.zero;
 			return;
 		}
-		(target * Quaternion.Inverse(springR)).ToAngleAxis(out float ang, out Vector3 ax);
-		if (ang > 180f)
-		{
-			ang -= 360f;
-		}
-		Vector3 err = (float.IsNaN(ax.x) || ax.sqrMagnitude < 1e-8f) ? Vector3.zero : ax.normalized * (ang * Mathf.Deg2Rad);
+		Vector3 handW = RotVec(target * Quaternion.Inverse(lastTarget)) / dt;
+		lastTarget = target;
+		Vector3 err = RotVec(target * Quaternion.Inverse(springR));
 		Vector3 lev = springR * Quaternion.Inverse(target) * (com - pivot);
-		Vector3 grav = lev.sqrMagnitude > 1e-6f ? Vector3.Cross(lev, Vector3.down * g) / lev.sqrMagnitude : Vector3.zero;
-		springW += (WeightStiffness * err - WeightDamping * springW + grav) * dt;
+		float inertia = lev.sqrMagnitude + WeightR0 * WeightR0;
+		float damping = 2f * WeightZeta * Mathf.Sqrt(WeightK * inertia);
+		// torque per kg: the spring, the damping (relative to your hand's turn) and gravity (r x g)
+		Vector3 torque = WeightK * err - damping * (springW - handW) + Vector3.Cross(lev, Vector3.down * g);
+		springW += torque / inertia * dt;
 		float spin = springW.magnitude * dt;
 		if (spin > 1e-7f)
 		{
@@ -134,9 +139,20 @@ internal static partial class HeldItem
 		if (off > WeightMax)
 		{
 			springR = Quaternion.Slerp(target, springR, WeightMax / off);
-			springW *= 0.5f;
+			springW = handW + (springW - handW) * 0.5f;
 		}
 		Turn(pivot, Quaternion.Slerp(Quaternion.identity, springR * Quaternion.Inverse(target), w));
+	}
+
+	// A turn as a rotation vector (axis * radians, the short way round).
+	private static Vector3 RotVec(Quaternion q)
+	{
+		q.ToAngleAxis(out float ang, out Vector3 ax);
+		if (ang > 180f)
+		{
+			ang -= 360f;
+		}
+		return (float.IsNaN(ax.x) || ax.sqrMagnitude < 1e-8f) ? Vector3.zero : ax.normalized * (ang * Mathf.Deg2Rad);
 	}
 
 	// Turns the tool's frame by q round a point.
@@ -145,41 +161,18 @@ internal static partial class HeldItem
 		toolX = new Pose(pivot + q * (toolX.P - pivot), q * toolX.R);
 	}
 
-	// The middle of the tool's drawn meshes, in the tool's frame (the objects sit at toolX * their GrabRel now).
-	private static bool CentreOfMass(out Vector3 at)
+	/// <summary>
+	/// The floating watering can: moved so its centre of mass is CanFloatAhead in front of and CanFloatBelow below
+	/// your eyes (the float spot is FloatAhead / FloatBelow), so all of it is in front of you.
+	/// </summary>
+	private static void FloatCentre(Vector3 spot, Quaternion fr, ref Vector3 hp, Quaternion hr)
 	{
-		at = Vector3.zero;
-		bool any = false;
-		Bounds b = default;
-		foreach (GrabRel g in grabRel.Values)
+		if (HeldName != "acc_wateringcan" || comLine == null)
 		{
-			if (g.T == null || g.T.WasCollected)
-			{
-				continue;
-			}
-			foreach (Renderer r in g.T.GetComponentsInChildren<Renderer>(false))
-			{
-				if (r == null || !r.enabled || r.name.Contains("glow"))
-				{
-					continue;
-				}
-				if (!any)
-				{
-					b = r.bounds;
-					any = true;
-				}
-				else
-				{
-					b.Encapsulate(r.bounds);
-				}
-			}
+			return;
 		}
-		if (!any)
-		{
-			return false;
-		}
-		at = toolX.Inverse().Point(b.center);
-		return true;
+		Vector3 want = spot + fr * Vector3.forward * (CanFloatAhead - FloatAhead) + Vector3.down * (CanFloatBelow - FloatBelow);
+		hp += want - (hp + hr * comLine.P[0]);
 	}
 
 	/// <summary>The floating tool's slow bob and sway round the middle of the fist (hp, hr: its hand frame).</summary>

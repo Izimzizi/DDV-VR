@@ -40,6 +40,19 @@ internal static partial class HeldItem
 	private static HandleDef H(string name, string part, float radius, params Vector3[] points) => new HandleDef { Name = name, Part = part, Points = points, Radius = radius };
 
 	// key: the held item's name (HeldName)
+	// Each tool's centre of mass, in a part's own space: the surface-area weighted centroid of its exported mesh
+	// (.decomp/tools, area_centroid: every triangle's centre weighted by its area). The watering can's is its body
+	// shell only (z < 0.22, before the spout; away from the handle tube), which lies on the can's own axis below the
+	// top handle, so it hangs upright from it. The rod's mesh is in mesh space: bn_rod_01's bind pose takes mesh
+	// (x, y, z) to (x, -z, y).
+	private static readonly Dictionary<string, HandleDef> ToolCom = new Dictionary<string, HandleDef>
+	{
+		["acc_pickaxe"] = H("com", "acc_pickaxe", 0f, new Vector3(-0.024f, 0f, 0.475f)),
+		["acc_gardeningShovel"] = H("com", "acc_gardeningShovel01", 0f, new Vector3(-0.003f, 0.709f, 0.004f)),
+		["acc_wateringcan"] = H("com", "WateringCan01", 0f, new Vector3(-0.286f, -0.154f, 0.034f)),
+		["FishingRod"] = H("com", "bn_rod_01", 0f, new Vector3(-0.579f, -0.041f, -0.013f))
+	};
+
 	private static readonly Dictionary<string, HandleDef[]> Handles = new Dictionary<string, HandleDef[]>
 	{
 		// the shaft between the blade's collar (y 0.55) and the collar under the D-grip (y 1.30), straight at
@@ -211,6 +224,11 @@ internal static partial class HeldItem
 			linesFor = pickCount;
 			linesTriedFrame = Time.frameCount;
 			toolLines.Clear();
+			comLine = null;
+			if (ToolCom.TryGetValue(HeldName, out HandleDef cd) && FindPart(cd, out Transform co, out Transform cp))
+			{
+				comLine = new ToolLine { Name = cd.Name, Def = cd, Owner = co, Part = cp, P = new Vector3[1] };
+			}
 			if (!Handles.TryGetValue(HeldName, out HandleDef[] defs) || grabRel.Count == 0)
 			{
 				return;
@@ -224,13 +242,29 @@ internal static partial class HeldItem
 			}
 			Plugin.L.LogInfo("Grab: " + HeldName + " - " + toolLines.Count + " of " + defs.Length + " handle parts found");
 		}
+		if (comLine != null && !LineInTool(comLine))
+		{
+			comLine = null;
+		}
 		for (int k = toolLines.Count - 1; k >= 0; k--)
 		{
-			ToolLine l = toolLines[k];
-			if (!Alive(l.Owner) || !Alive(l.Part) || !grabRel.TryGetValue(l.Owner.Pointer, out GrabRel g))
+			if (!LineInTool(toolLines[k]))
 			{
 				toolLines.RemoveAt(k);
-				continue;
+			}
+		}
+	}
+
+	// the tool's centre of mass (ToolCom), worked out with the lines
+	private static ToolLine comLine;
+
+	// A line's points in the tool's frame now. False: its part is gone.
+	private static bool LineInTool(ToolLine l)
+	{
+		{
+			if (!Alive(l.Owner) || !Alive(l.Part) || !grabRel.TryGetValue(l.Owner.Pointer, out GrabRel g))
+			{
+				return false;
 			}
 			Vector3 s = l.Owner.lossyScale;
 			s = new Vector3(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z));
@@ -241,6 +275,7 @@ internal static partial class HeldItem
 			Vector3 ps = l.Part.lossyScale;
 			l.R = l.Def.Radius * (Mathf.Abs(ps.x) + Mathf.Abs(ps.y) + Mathf.Abs(ps.z)) / 3f;
 		}
+		return true;
 	}
 
 	// The carried object (a GrabRel's) holding a handle's part.
@@ -394,7 +429,9 @@ internal static partial class HeldItem
 		return true;
 	}
 
-	private static bool OnHold(Transform bone, Hold h, HandOn on) => h.On && OnHandle(bone, toolX.Point(h.AtX), (toolX.R * h.DirX).normalized, h.R, on);
+	private static bool OnHold(Transform bone, Hold h, HandOn on) => OnHold(bone, h, on, toolX);
+
+	private static bool OnHold(Transform bone, Hold h, HandOn on, Pose x) => h.On && OnHandle(bone, x.Point(h.AtX), (x.R * h.DirX).normalized, h.R, on);
 
 	/// <summary>
 	/// GrabTick, before the tool is placed: who takes, holds and lets go of the tool this frame (both hands). Floating
@@ -611,7 +648,8 @@ internal static partial class HeldItem
 		{
 			return;
 		}
-		OnHold(itemHand, holds[0], handOn[0]);
+		// one hand: on the tool as your hand holds it, without its weight (the tool droops and lags in the hand)
+		OnHold(itemHand, holds[0], handOn[0], TwoHanded ? toolX : toolRigid);
 		if (TwoHanded)
 		{
 			OnHold(OtherHandBone, holds[1], handOn[1]);

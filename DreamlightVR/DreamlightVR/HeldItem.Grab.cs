@@ -187,6 +187,8 @@ internal static partial class HeldItem
 					return;
 				}
 				FloatTurn(fr, ref hp, ref hr);
+				// the big can wholly in front of you (HeldItem.Weight.cs)
+				FloatCentre(rig.Root.TransformPoint(floatP), fr, ref hp, hr);
 				// a slow magic bob and sway (HeldItem.Weight.cs)
 				FloatSway(ref hp, ref hr);
 				// used while floating: it moves as the character's hand does in the game's animation (a swing, a dig...)
