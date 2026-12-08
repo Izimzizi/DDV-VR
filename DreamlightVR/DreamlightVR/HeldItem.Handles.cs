@@ -593,6 +593,8 @@ internal static partial class HeldItem
 				toolOnCtl = ctl.Inverse() * toolX;
 			}
 		}
+		// its weight in one hand (HeldItem.Weight.cs)
+		ApplyWeight();
 		return toolX;
 	}
 

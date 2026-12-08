@@ -104,6 +104,8 @@ internal static partial class SettingsMenu
 			"Grip near a tool's handle to hold it there, with either or both hands. Off = the tool sits in the character's hand as in the game.");
 		Toggle("  tools float in front - grip to take", Plugin.FloatTools,
 			"A tool you pick floats in front of you until you grip it; let go and it floats back. Off = it goes straight into your tools hand and stays there.");
+		Toggle("  tools have weight", Plugin.ToolWeight,
+			"Held in one hand, the watering can dangles from its handle and the other tools feel heavy (a little lag and droop). In both hands they are held still.");
 		Options("  tools in which hand", Plugin.ToolsHand);
 		Button("  Calibrate left hand ...", LeaveFor(() => ItemCalibration.StartHand(leftController: true)),
 			"Right grip = grab and move it, A = save, B = default, right stick click = cancel.");

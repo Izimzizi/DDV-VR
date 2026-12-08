@@ -196,7 +196,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
   knob and stays on it while you crank. The fingers curl round the handle (or the knob) until their tips meet it,
   instead of closing into a fist. The held fishing rod no longer sways with the character's idle. Each tool's hold
   is recorded once per session (`Tool hold:` lines in the log, meshes in `BepInEx\dreamlightvr_tool_holds\`).
-  Floating, the pickaxe points forward, the shovel stands blade down and the watering can sits on its bottom.
+  Floating, the pickaxe points forward, the shovel stands blade down and the watering can sits on its bottom, and
+  each bobs and sways gently in the air. Held in one hand a tool has weight (`[Hands] ToolWeight`): the watering
+  can dangles from its handle and swings as you move, the other tools lag your hand a little and droop a few
+  degrees; in both hands they are held still.
   `[Hands] FloatTools` off (settings: "tools float in front") puts a picked tool straight into your tools hand,
   where it stays until the other hand takes it. `[Diagnostics] ToolGripDiag` (off) shows and logs the handles and
   hands for testing.
