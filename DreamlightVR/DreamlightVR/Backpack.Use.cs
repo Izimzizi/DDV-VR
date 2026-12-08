@@ -18,8 +18,9 @@ namespace DreamlightVR;
 //       drops on the ground (the game only drops whole slots: part of a stack is first moved to an empty slot,
 //       yours or the companion's, then that is dropped; with the bag full it buzzes no and goes back);
 //     - anywhere else: it flies back to its slot.
-//  - Bring it to your mouth (Gestures): food is eaten, an elixir drunk, one per touch (take the hand away from the
-//    mouth for the next). Hold the trigger of the hand holding it for [UI] BackpackUseHold (a rumble rising from very
+//  - Keep it at your mouth (Gestures) for [UI] BackpackEatHold (the same rising rumble and filling ring as below;
+//    move away sooner and nothing happens): food is eaten, an elixir drunk, one per touch (take the hand away from
+//    the mouth for the next). Hold the trigger of the hand holding it for [UI] BackpackUseHold (a rumble rising from very
 //    mild and a ring filling around the item; let go sooner and nothing happens): a consumable is used, a present
 //    opened (an elixir drunk too). Anything refused gives the same "no": two short sharp pulses, the game's own "can't drop" sound,
 //    the item shaking before it flies back, and what to do instead on a small panel in your view. While you hold an item that hand's trigger doesn't reach the game.
@@ -41,6 +42,7 @@ internal static partial class Backpack
 		public float ShakeAt = -10f;
 		// the trigger held to use it, since then (-1: not)
 		public float ChargeAt = -1f;
+		public bool ChargeMouth;
 		public MeshRenderer[] Ring;
 	}
 
@@ -333,6 +335,7 @@ internal static partial class Backpack
 			if (CanUse(hd.Slot, false, out string what, out _))
 			{
 				hd.ChargeAt = Time.unscaledTime;
+				hd.ChargeMouth = false;
 			}
 			else
 			{
@@ -355,7 +358,16 @@ internal static partial class Backpack
 			return;
 		}
 		mouthArmed[i] = false;
-		Use(h, hd, true);
+		// eating / drinking waits for the hold too (shorter); something you can't eat is refused at once
+		if (CanUse(hd.Slot, true, out string why, out _))
+		{
+			hd.ChargeAt = Time.unscaledTime;
+			hd.ChargeMouth = true;
+		}
+		else
+		{
+			Refuse(h, hd, true, why);
+		}
 	}
 
 	private static void Use(Hand h, Held hd, bool mouth)
@@ -401,18 +413,21 @@ internal static partial class Backpack
 
 	private const int RingDots = 24;
 
-	// the trigger held on a usable item: a rumble from very mild to strong and a ring filling around the item; used
-	// when the hold reaches [UI] BackpackUseHold, nothing if you let go before
+	// the trigger held on a usable item (or food / an elixir kept at the mouth): a rumble from very mild to strong and
+	// a ring filling around the item; used when the hold reaches [UI] BackpackUseHold ([UI] BackpackEatHold at the
+	// mouth), nothing if you let go (move away) before
 	private static void Charge(Hand h, Held hd)
 	{
-		if (!Controls.Held(h, Btn.Trigger))
+		bool mouth = hd.ChargeMouth;
+		float hold = mouth ? Plugin.BackpackEatHold.Value : Plugin.BackpackUseHold.Value;
+		if (mouth ? !Gestures.AtMouth(h) : !Controls.Held(h, Btn.Trigger))
 		{
 			hd.ChargeAt = -1f;
 			Ring(hd, 0f);
-			Plugin.L.LogInfo("Backpack: item " + hd.Id + " trigger let go before " + Plugin.BackpackUseHold.Value.ToString("F1") + " s: not used");
+			Plugin.L.LogInfo("Backpack: item " + hd.Id + (mouth ? " moved away from the mouth" : " trigger let go") + " before " + hold.ToString("F1") + " s: not used");
 			return;
 		}
-		float p = Mathf.Clamp01((Time.unscaledTime - hd.ChargeAt) / Mathf.Max(0.1f, Plugin.BackpackUseHold.Value));
+		float p = Mathf.Clamp01((Time.unscaledTime - hd.ChargeAt) / Mathf.Max(0.1f, hold));
 		Ring(hd, p);
 		if (p < 1f)
 		{
@@ -421,7 +436,7 @@ internal static partial class Backpack
 		}
 		hd.ChargeAt = -1f;
 		Ring(hd, 0f);
-		Use(h, hd, false);
+		Use(h, hd, mouth);
 	}
 
 	// the ring around the held item: that part of its dots shown

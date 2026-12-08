@@ -68,15 +68,16 @@ becomes that version's section, and the release notes on GitHub are taken from i
   the companion's) and it moves there, let go with a throw (faster than 1.5 m/s, away from the bag) and it drops on
   the ground (the game drops only whole slots, so part of a stack first goes to an empty slot, yours or the
   companion's; with the bag full only a whole stack can be thrown), let go anywhere else and it flies back to its
-  slot. Bring it to your mouth to eat it or drink an elixir, one per touch; hold that hand's trigger to use a
-  consumable or open a present (0.8 s: a rumble rising from very mild and a ring filling around the item; let go
-  sooner and nothing is used) (the trigger doesn't reach the game while you hold an item); anything refused (part of
-  a stack with no free slot, not food, can't be used) gets one clear "no": two short sharp pulses, the game's own
-  can't-drop sound, the item shaking before it flies back, and what to do instead on a small panel in your view. The
-  game's own inventory is opened once out of sight the first time the bag comes out, for eating, dropping and
-  buying. `[UI] Backpack`, `BackpackItemSize`, `BackpackItemsPlace2`, `BackpackLayout2`, `BackpackPanelGap`,
-  `BackpackSlotsPerPage4`, `BackpackSlotsPerRow3`, `BackpackFloatDistance`, `BackpackTakeAllHold`,
-  `BackpackThrowSpeed`, `BackpackUseHold`, `BackpackHold`, `BackpackHoldTurn`.
+  slot. Keep it at your mouth for 0.4 s to eat it or drink an elixir, one per touch; hold that hand's trigger to use
+  a consumable or open a present (0.8 s; both holds rumble rising from very mild with a ring filling around the
+  item, and nothing is used if you stop sooner) (the trigger doesn't reach the game while you hold an item);
+  anything refused (part of a stack with no free slot, not food, can't be used) gets one clear "no": two short sharp
+  pulses, the game's own can't-drop sound, the item shaking before it flies back, and what to do instead on a small
+  panel in your view. The game's own inventory is opened once out of sight the first time the bag comes out, for
+  eating, dropping and buying. `[UI] Backpack`, `BackpackItemSize`, `BackpackItemsPlace2`, `BackpackLayout2`,
+  `BackpackPanelGap`, `BackpackSlotsPerPage4`, `BackpackSlotsPerRow3`, `BackpackFloatDistance`,
+  `BackpackTakeAllHold`, `BackpackThrowSpeed`, `BackpackUseHold`, `BackpackEatHold`, `BackpackHold`,
+  `BackpackHoldTurn`.
 - **Tool ring**: holding the tool button shows your real tools in a ring around your hand instead of the flat
   wheel; reach into one to pick it (it grows and turns), let go of the button to take it. The stick still works.
   `[UI] ToolRing`, `ToolRingRadius`, `ToolRingModelSize`. The emote wheel stays the game's wheel, on the HUD screen.
