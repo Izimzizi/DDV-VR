@@ -17,8 +17,9 @@ namespace DreamlightVR;
 // photomode_body_happy_pose_01 went into the palm). They are turns from the prefab rest pose of the left hand; the right hand is
 // its mirror image with local z flipped, so its turns are (-x, -y, z, w).
 // The game's own hand bones are posed, every frame before the body copies them (VRRig.BeforeRender), so the drawn
-// body (FullBody, whole or hands only) shows it. A hand holding a tool keeps the game's
-// grip round it.
+// body (FullBody, whole or hands only) shows it. A hand on a tool's handle (holding it, or resting on it:
+// HeldItem.HandleFor) curls each finger until its tip meets the handle's surface (resting: half as far); a hand
+// holding a tool without a known handle keeps the game's grip round it.
 internal static class Fingers
 {
 	// order: Finger0, Finger01 (thumb), Finger1, Finger11 (index), Finger2, Finger21 (middle)
@@ -145,7 +146,8 @@ internal static class Fingers
 			h = Build(bone, tries);
 			rigs[bone.Pointer] = h;
 		}
-		if (!h.Ok || HeldItem.HoldsItem(bone))
+		bool onHandle = HeldItem.HandleFor(bone, out Vector3 hAt, out Vector3 hDir, out float hRad, out float hClose);
+		if (!h.Ok || (!onHandle && HeldItem.HoldsItem(bone)))
 		{
 			h.Seen = false;
 			return;
@@ -178,7 +180,18 @@ internal static class Fingers
 		// thumbs-up: the thumb off the stick and buttons while the grip closes the hand stands it up (to the hand's
 		// modelled thumb, the skin's rest), as far as the grip is closed. Without a touch sensor it can't be told.
 		float up = hasThumb && !onThumb ? middle : 0f;
-		if (!FullBody.FingersSplit)
+		if (onHandle)
+		{
+			// round the handle (set below, once the poses are known): no pointing, thumbs-up or OK sign
+			point = up = sign = 0f;
+			if (h.Seen)
+			{
+				thumb = h.Thumb;
+				index = h.Index;
+				middle = h.Middle;
+			}
+		}
+		else if (!FullBody.FingersSplit)
 		{
 			index = Mathf.Clamp(index, middle - MaxSpread, middle + MaxSpread);
 		}
@@ -240,14 +253,15 @@ internal static class Fingers
 			opens[i] = open;
 			closeds[i] = closed;
 		}
+		// the open pose each joint closes from. At rest the index lies along the middle group: it is turned round its
+		// own hinge until it points the same way as the matching middle joint (the middle group droops more than the
+		// index, which left a gap). Pointing then straightens it.
+		Quaternion[] froms = new Quaternion[6];
 		for (int i = 0; i < 6; i++)
 		{
 			Quaternion open = opens[i];
 			if (i == 2 || i == 3)
 			{
-				// At rest the index lies along the middle group: it is turned round its own hinge until it points
-				// the same way as the matching middle joint (the middle group droops more than the index, which
-				// left a gap). Pointing then straightens it.
 				open = Follow(open, opens[i + 2]);
 				Quaternion straight = Straight(open) * Tw(PoseKind.Point, i);
 				open *= Tw(PoseKind.Open, i);
@@ -256,6 +270,19 @@ internal static class Fingers
 					open = Quaternion.Slerp(open, straight, h.Point);
 				}
 			}
+			froms[i] = open;
+		}
+		if (onHandle)
+		{
+			// each finger closes until its tip meets the handle (resting on it: part of the way)
+			float k = 1f - Mathf.Exp(-Speed * Time.unscaledDeltaTime);
+			h.Thumb += (Wrap(h, 0, froms, closeds, hAt, hDir, hRad) * hClose - h.Thumb) * k;
+			h.Index += (Wrap(h, 2, froms, closeds, hAt, hDir, hRad) * hClose - h.Index) * k;
+			h.Middle += (Wrap(h, 4, froms, closeds, hAt, hDir, hRad) * hClose - h.Middle) * k;
+		}
+		for (int i = 0; i < 6; i++)
+		{
+			Quaternion open = froms[i];
 			float t = i < 2 ? h.Thumb : (i < 4 ? h.Index : h.Middle);
 			Quaternion d = Quaternion.Slerp(open, closeds[i], t);
 			if (h.Sign > 0.001f)
@@ -292,6 +319,77 @@ internal static class Fingers
 			h.Logged = true;
 			LogTurns(h);
 		}
+	}
+
+	// How far (0 open .. 1 closed) the finger whose base joint is i0 closes before its tip meets a handle (centre line
+	// through at along dir, radius r with skin): the first closing where the tip is within r of the line, else where it
+	// passes nearest. The finger's two joints are posed to try it (the real pose is set after).
+	private static float Wrap(HandRig h, int i0, Quaternion[] froms, Quaternion[] closeds, Vector3 at, Vector3 dir, float r)
+	{
+		const int Steps = 24;
+		float best = 0f, bestD = float.MaxValue, prevT = 0f;
+		for (int s = 0; s <= Steps; s++)
+		{
+			float t = (float)s / Steps;
+			float d = TipDistance(h, i0, froms, closeds, t, at, dir);
+			if (d <= r)
+			{
+				if (s == 0)
+				{
+					return 0f;
+				}
+				// between the last miss and this: halve the step a few times
+				float lo = prevT, hi = t;
+				for (int k = 0; k < 5; k++)
+				{
+					float mid = (lo + hi) * 0.5f;
+					if (TipDistance(h, i0, froms, closeds, mid, at, dir) <= r)
+					{
+						hi = mid;
+					}
+					else
+					{
+						lo = mid;
+					}
+				}
+				return hi;
+			}
+			if (d < bestD)
+			{
+				bestD = d;
+				best = t;
+			}
+			prevT = t;
+		}
+		return best;
+	}
+
+	// The fingertip's distance from the handle's centre line with the finger (joints i0, i0 + 1) closed t of the way.
+	private static float TipDistance(HandRig h, int i0, Quaternion[] froms, Quaternion[] closeds, float t, Vector3 at, Vector3 dir)
+	{
+		for (int i = i0; i <= i0 + 1; i++)
+		{
+			h.J[i].localRotation = Side(Quaternion.Slerp(froms[i], closeds[i], t), h.LeftBone);
+		}
+		Vector3 tip = Tip(h, i0 + 1);
+		return Vector3.Cross(tip - at, dir).magnitude;
+	}
+
+	// The fingertip of the finger ending in joint j: its tip bone (Nub) if it has one, else as far past the joint as the
+	// joint is long, along the finger (-x).
+	private static Vector3 Tip(HandRig h, int j)
+	{
+		Transform last = h.J[j];
+		for (int c = 0; c < last.childCount; c++)
+		{
+			Transform ch = last.GetChild(c);
+			if (ch.name.Contains("Nub"))
+			{
+				return ch.position;
+			}
+		}
+		float len = (last.position - h.J[j - 1].position).magnitude;
+		return last.position + last.rotation * Vector3.left * len;
 	}
 
 	/// <summary>For FingerEditor: the joint of the hand on that bone, and the pose it shows most now.</summary>
