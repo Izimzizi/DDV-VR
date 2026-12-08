@@ -56,7 +56,7 @@ public partial class Plugin
 	// [UI]: screens, panels, prompts, the tool ring and the backpack
 	internal static ConfigEntry<bool> Backpack;
 	internal static ConfigEntry<float> BackpackItemSize, BackpackFloatDistance;
-	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace, BackpackLayout;
+	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackLayout /* BackpackLayout2 */;
 	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
 	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater;
 	internal static ConfigEntry<bool> MenusInFirstPerson, HudOnScreen;
@@ -318,8 +318,8 @@ public partial class Plugin
 			"Reach over a shoulder and grip: your backpack comes into that hand, with your items floating above it (instead of the flat inventory).");
 		BackpackItemSize = ui.Number("BackpackItemSize", 0.06f, "Size of each item floating above the backpack (metres).");
 		BackpackFloatDistance = ui.Number("BackpackFloatDistance", 2f, "A backpack you let go of stays where it is; it goes away when you are this far from it (metres).");
-		BackpackItemsPlace = ui.Choice("BackpackItemsPlace", "Front", "Where your items float: Front = in front of the bag, Above = over its opening.", "Front", "Above");
-		BackpackLayout = ui.Choice("BackpackLayout", "Blocks", "How a page of slots is laid out: Blocks = two of the game's sets of 7, each a block of 4 over 3; Rows = rows of BackpackSlotsPerRow3, BackpackSlotsPerPage4 a page.", "Blocks", "Rows");
+		BackpackItemsPlace = ui.Choice("BackpackItemsPlace2", "Above", "Where your items float: Front = in front of the bag, Above = over its opening.", "Front", "Above");
+		BackpackLayout = ui.Choice("BackpackLayout2", "Rows", "How a page of slots is laid out: Blocks = two of the game's sets of 7, each a block of 4 over 3; Rows = rows of BackpackSlotsPerRow3, BackpackSlotsPerPage4 a page.", "Blocks", "Rows");
 		BackpackSlotsPerPage = ui.Number("BackpackSlotsPerPage4", 14f, "Rows layout: how many slots show at a time; more slots go on further pages (14: two of the game's sets of 7).");
 		BackpackSlotsPerRow = ui.Number("BackpackSlotsPerRow3", 5f, "Rows layout: how many slots side by side in a row.");
 		BackpackPanelGap = ui.Number("BackpackPanelGap", 0.15f, "How far the items float in front of the bag's front face (metres).");

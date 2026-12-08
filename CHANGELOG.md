@@ -55,17 +55,17 @@ becomes that version's section, and the release notes on GitHub are taken from i
   model's bones, so the shoulder straps don't count) and hanging, front turned towards you (it swings as you move
   your hand); the plain backpack if none is worn, and it changes when your outfit does. Let go and it stays where it
   is in the world; grip near it to take it back; bring it over your shoulder and let go (or walk 2 m away) to put it
-  away. Your items rise out of the middle of its top when it comes out or the page changes and float 15 cm in front
-  of the bag's front face, in reach of the other hand (or above it), a page of 14 slots at a time (two of the game's
-  sets of 7, each a block of 4 over 3, or rows of 5) in the game's slot order, as real 3D models with their counts
-  (an icon card for items without a model), empty slots as faint rings; after them the next set of slots you can buy
-  (padlocked, with a buy button and its price over it: it opens the game's own purchase popup when the game's
-  inventory has set its expand button up) and the set after that (crossed out). Touch a round page number at the
-  panel's right edge with a fingertip to turn the page. The companion's slots are a row below (up to 7; the ones it
-  can't hold yet dimmed), its picture at the left. A fingertip near an item makes it grow with a light buzz (taking
-  items out comes next). `[UI] Backpack`, `BackpackItemSize`, `BackpackItemsPlace`, `BackpackLayout`,
-  `BackpackPanelGap`, `BackpackSlotsPerPage4`, `BackpackSlotsPerRow3`, `BackpackFloatDistance`, `BackpackHold`,
-  `BackpackHoldTurn`.
+  away. Your items rise out of the middle of its top when it comes out or the page changes and float above the bag,
+  held 4 cm clear in front of its handle and front edge (or 15 cm in front of its front face), a page of 14 slots at
+  a time (two of the game's sets of 7: rows of 5, or each set a block of 4 over 3) in the game's slot order, as real
+  3D models with their counts (an icon card for items without a model), empty slots as faint rings; after them the
+  next set of slots you can buy (padlocked, with a buy button and its price over it: it opens the game's own
+  purchase popup when the game's inventory has set its expand button up) and the set after that (crossed out). Touch
+  a round page number at the panel's right edge with a fingertip to turn the page. The companion's slots are a row
+  below (up to 7; the ones it can't hold yet dimmed), its picture at the left. A fingertip near an item makes it
+  grow with a light buzz (taking items out comes next). `[UI] Backpack`, `BackpackItemSize`, `BackpackItemsPlace2`,
+  `BackpackLayout2`, `BackpackPanelGap`, `BackpackSlotsPerPage4`, `BackpackSlotsPerRow3`, `BackpackFloatDistance`,
+  `BackpackHold`, `BackpackHoldTurn`.
 - **Tool ring**: holding the tool button shows your real tools in a ring around your hand instead of the flat
   wheel; reach into one to pick it (it grows and turns), let go of the button to take it. The stick still works.
   `[UI] ToolRing`, `ToolRingRadius`, `ToolRingModelSize`. The emote wheel stays the game's wheel, on the HUD screen.

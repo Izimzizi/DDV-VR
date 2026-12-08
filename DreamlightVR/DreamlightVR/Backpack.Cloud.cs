@@ -420,7 +420,10 @@ internal static partial class Backpack
 		return Mathf.Lerp(0.2f, 1f, 1f - (1f - t) * (1f - t));
 	}
 
-	private static bool Blocks => Plugin.BackpackLayout.Value != "Rows";
+	private static bool Blocks => Plugin.BackpackLayout.Value == "Blocks";
+
+	// above the bag: the slots' clearance in front of the handle and the bag's front top edge (real metres)
+	private const float AboveClear = 0.04f;
 
 	// Blocks: two sets of 7 a page; Rows: [UI] BackpackSlotsPerPage4
 	private static int PerPage => Blocks ? 14 : Mathf.Clamp(Mathf.RoundToInt(Plugin.BackpackSlotsPerPage.Value), 1, 64);
@@ -651,10 +654,14 @@ internal static partial class Backpack
 		Vector3 towards = Vector3.ProjectOnPlane(head - c, up);
 		towards = towards.sqrMagnitude > 1e-6f ? towards.normalized : -rig.Head.forward;
 		Vector3 at;
-		if (Plugin.BackpackItemsPlace.Value == "Above")
+		bool above = Plugin.BackpackItemsPlace.Value == "Above";
+		float frontEdge = -BagBounds.min.z, behind = Plugin.BackpackItemSize.Value * 0.7f;
+		if (above)
 		{
-			// over the opening, its lowest row just above the bag
-			at = root.position + up * ((panelHeight * 0.5f + Plugin.BackpackItemSize.Value) * s);
+			// over the bag, its lowest row just above the handle, pushed towards you so that the slots (and the
+			// companion row under them) clear the handle and the bag's front top edge by AboveClear
+			float ahead = frontEdge + AboveClear + behind;
+			at = root.position + towards * (ahead * s) + up * ((panelHeight * 0.5f + Plugin.BackpackItemSize.Value) * s);
 		}
 		else
 		{
@@ -669,9 +676,20 @@ internal static partial class Backpack
 		if (Time.unscaledTime > distLogAt)
 		{
 			distLogAt = float.MaxValue;
-			Plugin.L.LogInfo("Backpack: items " + ((at - c).magnitude / s - BagBounds.extents.z).ToString("F2") + " m from the bag body's front face ("
-				+ ((at - c).magnitude / s).ToString("F2") + " m from its middle, body " + (BagBounds.size.z).ToString("F2") + " m deep), "
-				+ ((at - head).magnitude / s).ToString("F2") + " m from your head; bag " + ((c - head).magnitude / s).ToString("F2") + " m (view scale " + s.ToString("F2") + ")");
+			string where;
+			if (above)
+			{
+				float back = Vector3.Dot(at - root.position, towards) / s - behind;
+				where = "above the bag: the slots' back " + (back - frontEdge).ToString("F2") + " m in front of the bag's front top edge, "
+					+ back.ToString("F2") + " m in front of the handle";
+			}
+			else
+			{
+				where = ((at - c).magnitude / s - BagBounds.extents.z).ToString("F2") + " m from the bag body's front face ("
+					+ ((at - c).magnitude / s).ToString("F2") + " m from its middle, body " + BagBounds.size.z.ToString("F2") + " m deep)";
+			}
+			Plugin.L.LogInfo("Backpack: items " + where + ", " + ((at - head).magnitude / s).ToString("F2") + " m from your head; bag "
+				+ ((c - head).magnitude / s).ToString("F2") + " m (view scale " + s.ToString("F2") + ")");
 		}
 
 		// the pouch on the bag's side
