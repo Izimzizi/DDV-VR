@@ -12,10 +12,7 @@ namespace DreamlightVR;
 //  - Panel: a menu (inventory, map, quest log, our settings...): a panel at arm's length in front of you, a
 //    little low and tilted towards your eyes, so you can press it with a finger (FingerTouch). It stays where it
 //    opened while you go from menu to menu (tabs, pages, details), until every menu has been closed for a moment.
-//  - Station: a menu you opened at something in the world (crafting, cooking, a chest, a stall, the mailbox): the
-//    same panel, but towards that thing.
 //  - Dialogue: a conversation or a gift: the answers on the panel, what the speaker says in a bubble over them.
-//  - Held: the inventory, the map, the journal: in your off hand, with a backpack / paper map / book (HandMenus).
 // Poses are kept in the rig's holder space (real metres), so the panel stays put in your room while the view
 // scales or turns.
 internal static class ScreenPlace
@@ -26,20 +23,10 @@ internal static class ScreenPlace
 		Theater,
 		Hud,
 		Panel,
-		Station,
-		Dialogue,
-		Held
+		Dialogue
 	}
 
 	public static Spot Current { get; private set; } = Spot.Off;
-
-	// menus opened at a thing in the world
-	private static readonly HashSet<string> StationMenus = new HashSet<string>
-	{
-		"CraftingMenu", "CookingMenu", "StorageMenu", "StoreMenu", "RemiShopMenu", "GardeningStallMenu", "OpenStallMenu",
-		"OpenStoreMenu", "MailboxMenu", "BeeHouseMenu", "UncraftingStationMenu", "TimeBendingStationMenu",
-		"SalvagingActivityMenu", "AncientMachineMenu", "BoatMenu", "CatalogMenu", "SnippetTrapMenu"
-	};
 
 	// menus that belong to a villager
 	private static readonly HashSet<string> SpeakerMenus = new HashSet<string> { "DialogueMenu", "GiftMenu" };
@@ -175,11 +162,7 @@ internal static class ScreenPlace
 		{
 			return Spot.Dialogue;
 		}
-		if (HandMenus.For(topName) != HandMenus.Prop.None)
-		{
-			return Spot.Held;
-		}
-		return StationMenus.Contains(topName) ? Spot.Station : Spot.Panel;
+		return Spot.Panel;
 	}
 
 	private static void Update()
@@ -190,7 +173,7 @@ internal static class ScreenPlace
 			return;
 		}
 		Spot spot = Pick();
-		bool menu = spot == Spot.Panel || spot == Spot.Station || spot == Spot.Dialogue || spot == Spot.Held;
+		bool menu = spot == Spot.Panel || spot == Spot.Dialogue;
 		if (spot == Spot.Hud && !Fresh && Time.unscaledTime - lastMenu < 0.3f)
 		{
 			// between two menus the game shows the HUD for a moment: keep the panel
@@ -247,22 +230,8 @@ internal static class ScreenPlace
 			}
 			Full();
 			break;
-		case Spot.Station:
-			if (!placed)
-			{
-				AtArm(head, Towards(holder, head, fwd, StationPoint()));
-			}
-			Full();
-			break;
 		case Spot.Dialogue:
 			Dialogue(rig, holder, head, fwd, out mainOn, out bubbleOn);
-			break;
-		case Spot.Held:
-			// in your off hand, with its backpack / map / book
-			width = Plugin.HandMenuWidth.Value;
-			part = new Rect(0f, 0f, 1f, 1f);
-			HandMenus.Pose(rig, holder, head, HandMenus.For(topName), width, out localPos, out localRot);
-			placed = true;
 			break;
 		}
 		VrScreen.Main.Show(mainOn);
@@ -275,7 +244,6 @@ internal static class ScreenPlace
 		{
 			VrScreen.Main.Place(holder.TransformPoint(localPos), holder.rotation * localRot, width * VRRig.S, part);
 		}
-		HandMenus.Show(mainOn && spot == Spot.Held ? HandMenus.For(topName) : HandMenus.Prop.None, width);
 	}
 
 	// ---- the spots ----
@@ -323,40 +291,6 @@ internal static class ScreenPlace
 		Vector3 d = holder.InverseTransformPoint(world.Value) - head;
 		d.y = 0f;
 		return d.sqrMagnitude > 1e-4f ? d.normalized : fwd;
-	}
-
-	// The thing the player is using: the nearest interaction collider within 3 m of the character.
-	private static Vector3? StationPoint()
-	{
-		Transform ply = Game.PlayerRoot;
-		if (ply == null)
-		{
-			return null;
-		}
-		Vector3 at = ply.position;
-		float best = 3f * 3f;
-		Vector3? found = null;
-		try
-		{
-			foreach (PlayerTaskCollider c in UnityEngine.Object.FindObjectsByType<PlayerTaskCollider>(FindObjectsSortMode.None))
-			{
-				if (c == null || !c.isActiveAndEnabled)
-				{
-					continue;
-				}
-				Vector3 p = c.transform.position;
-				float d = (p - at).sqrMagnitude;
-				if (d < best && d > 0.01f)
-				{
-					best = d;
-					found = p;
-				}
-			}
-		}
-		catch
-		{
-		}
-		return found;
 	}
 
 	// Conversations: the game's dialogue menu has the speaker's text box and, when you answer, your choices (and

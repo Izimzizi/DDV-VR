@@ -205,7 +205,7 @@ internal static class Game
 		CameraOn = cameraOn;
 		bool? walking = GameControls.ContextOn("PlayerMovement");
 		bool fishing = GameControls.ContextOn("FishingMinigame") == true;
-		InMenu = Paused || !playerOn || !cameraOn || (walking == false && !ToolRing.WheelOpen && !fishing) || menuCam;
+		InMenu = Paused || !playerOn || !cameraOn || (walking == false && !Wheels.Open && !fishing) || menuCam;
 		LogMenu(playerOn, cameraOn, walking);
 		BuildMode = GameControls.ContextOn("GridEditMovement") == true && !Paused && cameraOn;
 		Driving = VRRig.Ready && VRRig.I != null && VRRig.I.TrackingValid && playerOn && cameraOn && !InMenu;

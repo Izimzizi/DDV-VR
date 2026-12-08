@@ -46,7 +46,7 @@ Right stick: left / right turns the table in steps, up / down zooms. Re-centre (
 character back in the middle at the starting size.
 
 **Gestures** (`[Gestures]`): reach over a shoulder and squeeze the grip = inventory; wave a raised hand at a
-villager = start talking to them (like A); look at your off-hand wrist = the watch shows its contents.
+villager = start talking to them (like A).
 
 ## Ideas not done yet
 

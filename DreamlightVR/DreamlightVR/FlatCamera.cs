@@ -108,7 +108,7 @@ internal static class FlatCamera
 	}
 
 	/// <summary>The layers the eyes draw: everything the silenced cameras drew (layer 0 always). [UI] HudOnScreen
-	/// leaves the UI layer (5) to the VR screen unless world prompts or the hand HUD take it.</summary>
+	/// leaves the UI layer (5) to the VR screen unless world prompts take it.</summary>
 	public static int SceneMask()
 	{
 		int mask = 0;
@@ -123,7 +123,7 @@ internal static class FlatCamera
 		{
 			mask |= Game.GameCam.cullingMask;
 		}
-		if (Plugin.HudOnScreen.Value && !WorldPrompts.Active && !Watch.Active)
+		if (Plugin.HudOnScreen.Value && !WorldPrompts.Active)
 		{
 			mask &= ~(1 << 5);
 		}

@@ -43,24 +43,13 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - **Menus at arm's length, pressed with a finger**: a game menu (inventory, map, quest log...) opens on a panel
   within reach in front of you, a little low and tilted towards your eyes; touch it with a fingertip (either
   hand) to press (it acts on touch, like a real button; menu tabs too), slide a held finger to scroll. The panel
-  stays where it opened while you go between tabs, pages and details, until the menus are closed. A dot shows where your finger is over. Stick and buttons still work. Menus opened at
-  something in the world (crafting, cooking, chests, stalls, the mailbox) open towards that thing. `[UI]
+  stays where it opened while you go between tabs, pages and details, until the menus are closed. A dot shows where your finger is over. Stick and buttons still work. `[UI]
   TouchMenus`, `PanelDistance`, `PanelWidth`, `PanelHeight`, `FingerTip`.
 - **Conversations in VR**: they stay in first person (or the diorama) instead of switching to the game's camera
   (your view turns to face the speaker when they are off to the side); every other menu stays in your view too,
   except those that show something with the game's camera (wardrobe, photo mode, house expansion, mounts);
   what the villager says floats in a bubble over their head, and your answers are on the panel in front of you
   (a long quest answer makes the panel bigger instead of being cut off). `[UI] BubbleHeight`, `BubbleScale`.
-- **Inventory, map and journal in your hand**: the inventory rises out of a backpack hanging from your off hand,
-  the map is a paper map and the quest log (and collection, Dreamlight duties) an open book, all held in your off
-  hand and facing you; press them with the other hand's finger. `[UI] HandMenus`, `HandMenuWidth`.
-- **A watch on your wrist**: the back of your off-hand wrist carries a watch with the time (the valley runs on your
-  real clock), your energy and your currencies; bring the wrist up and look to read it. The quest tracker shows
-  over it while you look, and the game's pop-ups (item gained, notifications, coins) rise out of it. `[UI] Watch`,
-  `WatchOffset`, `WatchSize`; `[Gestures] WristHud` (on: the watch shows its contents only on a wrist look).
-- **Tool ring**: holding the tool button shows your real tools in a ring around your hand instead of the flat
-  wheel; reach into one to pick it (it grows and turns), let go of the button to take it. The stick still works.
-  `[UI] ToolRing`, `ToolRingRadius`, `ToolRingModelSize`. The emote wheel stays the game's wheel, on the HUD screen.
 - **VR button pictures**: the game's button prompts (by "Talk", "Use tool", menu tabs...) show the button on your
   VR controller that does that action now (Steam Frame layout or Quest / Index layout), drawn by the mod: a letter
   on a disc, a stick with its arrows, a d-pad arrow, LT / RT / LB / RB, Menu's bars; on Quest / Index a held Y / X
@@ -84,13 +73,13 @@ becomes that version's section, and the release notes on GitHub are taken from i
   `LICENSES README.txt`). Changes apply live. The flat game camera stays without MSAA.
   DLSS Quality / Balanced / Performance draw the eyes at 67 / 58 / 50 % size per side and let DLSS bring them up to
   the headset's resolution (faster; the same `DlssPreset`; textures get a matching mip bias).
-  `[Camera] UiAntiAliasing` keeps the VR UI (UI screen, world prompts, watch) out of the world's anti-aliasing:
+  `[Camera] UiAntiAliasing` keeps the VR UI (UI screen, world prompts) out of the world's anti-aliasing:
   it is drawn on its own and laid over each eye afterwards, so TAA / DLAA don't smear it and FXAA / SMAA don't blur
   its text (Auto: with those modes; the UI is then always on top, so world prompts show through walls). (#18, #19)
 - **Diorama view** (replaces the Normal view): the valley as a model on a table in front of you, your character in
   the middle. One grip drags it, both grips zoom and turn it, the right stick turns it in steps and zooms
   (`[Diorama] Scale`, `TableTop` above your real floor, `TableDistance`). Cutscenes still show the
-  game's own camera, life size. Menus, the watch and the tool ring keep their real size at any scale. (#20)
+  game's own camera, life size. Menus keep their real size at any scale. (#20)
 - Comfort: the view's edges darken while you turn with the stick in first person (`[Comfort] Vignette`: Off, Light,
   Medium, High). (#20, #21)
 - **Your real floor is the game's floor:** the mod tracks from the room's floor (OpenXR STAGE space; the old start
@@ -107,7 +96,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
   these controllers have, per context (see `FRAME_LAYOUT.md`); hold Y = Menu (or the Quest's own Menu button),
   hold X = View. (#20)
 - **Gestures** (`[Gestures] Enabled`): reach over a shoulder and grip = inventory; wave a raised hand at a villager =
-  start talking to them (like A); look at your off-hand wrist = the watch shows its contents (`[Gestures] WristHud`). (#20)
+  start talking to them (like A). (#20)
 - Haptic cues: a tap when an interaction of your character goes through (pick up, harvest, open, talk), three
   pulses when a fish bites. (#20)
 - **Own OpenXR bridge:** the mod talks to the headset through its own managed code and the official Khronos
@@ -182,6 +171,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Changed
 
+- Start of the native VR UI: the watch, the tool ring, the backpack / paper map / book held in the off hand and
+  menus turning towards crafting stations are taken out (never released), so the HUD, the tool wheel and all menus
+  show on the VR screen as in the flat game while their VR versions are built. Conversations, the title screen
+  room, VR button pictures and world prompts stay.
 - **The mod is now DreamlightVR** (it was DDV-VR) and is **MIT-licensed** (`LICENSE`, copyright Izimzizi and
   contributors): all of King-EJ's code has been replaced, so none of it is left. It still credits King-EJ's
   original mod as its starting point. Releases up to 0.2.0 stay under that mod's licence.
@@ -242,8 +235,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - The VR settings menu's Hands section shows only what applies to the chosen hands. (#10)
 - `[Camera] MatchEyeShadows` now makes the shadows the same in both eyes; before, it only made them sharper and
   steadier. (#14)
-- **The VR settings menu has sections:** a sidebar (General, View, First person, Controls, Hands, Tools, Watch
-  & wheel, Screen, Picture, Eye matching) and one page per section, with values in their own column and a help line
+- **The VR settings menu has sections:** a sidebar (General, View, First person, Controls, Hands, Tools, Screen, Picture, Eye matching) and one page per section, with values in their own column and a help line
   for the chosen setting. Sidebar: up/down picks a section, right or A opens it; on a page, B goes back to the
   sidebar (B on the sidebar closes). The bumpers (Steam Frame) or the grips (other controllers) switch sections
   from anywhere. (#14)
@@ -264,8 +256,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   `HandWidth`, `HandOffset`, `ResolutionX`, `ResolutionY`, `MatchGameResolution`, `UIPlainRender`): menus are
   pressed with a finger now; the screen always matches the game window and never takes the game's picture effects.
 - The hand HUD and hand wheels (`[UI] HandHud`, `HandHudScale`, `HandHudLeftOffset`, `HandHudRightOffset`,
-  `HandHudRightScale`, `HandWheels`, `HandWheelSize`, `HandWheelScale`, `HandWheelOffset`): replaced by the watch
-  and the tool ring.
+  `HandHudRightScale`, `HandWheels`, `HandWheelSize`, `HandWheelScale`, `HandWheelOffset`): the HUD and the tool wheel are on the
+  VR screen as in the flat game, until the native VR UI replaces them.
 - `[UI] XboxButtonIcons` (replaced by `VRButtonPictures`), `PickerDistance`, `PickerHeight`, `PickerSize` and
   `WorldPromptItemHeight` (pickers are on the reachable screen; prompts sit on top of what they belong to).
 - `[View] BuildModeTilt` (build mode is on the diorama table now) and `[Camera] MoveAudioListenerToHead` (it moved

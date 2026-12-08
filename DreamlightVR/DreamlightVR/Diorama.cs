@@ -98,7 +98,7 @@ internal static class Diorama
 				rig.RootYaw = Game.GameYaw;
 			}
 		}
-		bool free = (build || !Game.InMenu) && !SettingsMenu.Open && !ToolRing.WheelOpen && !ItemCalibration.Active;
+		bool free = (build || !Game.InMenu) && !SettingsMenu.Open && !Wheels.Open && !ItemCalibration.Active;
 		bool l = free && Controls.Held(Hand.Off, Btn.Grip);
 		bool r = free && Controls.Held(Hand.Main, Btn.Grip);
 		// hand positions in the room (the rig's tracking space, unscaled)

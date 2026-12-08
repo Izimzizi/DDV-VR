@@ -96,8 +96,7 @@ internal static partial class SettingsMenu
 			"Head = where you look, OffHand = where the left controller points, Aim = where the right controller points.");
 		Heading("Buttons");
 		Toggle("Gestures", Plugin.GesturesOn,
-			"Reach over your shoulder + grip = inventory, wave a raised hand at a villager = talk to them, look at your wrist = watch.");
-		Toggle("Watch shows only on a wrist look", Plugin.WristHud);
+			"Reach over your shoulder + grip = inventory, wave a raised hand at a villager = talk to them.");
 
 		NewPage("Hands");
 		Toggle("  tools float in front - grip to take", Plugin.GrabTools,
@@ -127,20 +126,6 @@ internal static partial class SettingsMenu
 		Slider("  hook / reel pull speed needed (m/s)", Plugin.YankSpeed, 0.25f, 0.5f, 6f);
 		Toggle("Grip the reel with your other hand, crank", Plugin.TwoHandedReel, "Needs 'tools float in front' (Hands).");
 		Slider("  crank needed (degrees)", Plugin.ReelCrankDegrees, 30f, 30f, 720f, "0");
-
-		NewPage("Watch & wheel");
-		Toggle("Watch on your wrist", Plugin.Watch, "Time, energy and currencies on the back of your off-hand wrist; quest and pop-ups over it.");
-		Slider("  watch size (m)", Plugin.WatchSize, 0.005f, 0.03f, 0.15f, "0.000");
-		Axis("  out of the wrist", Plugin.WatchOffset, 0, 0.005f);
-		Axis("  along the arm", Plugin.WatchOffset, 2, 0.01f);
-		Heading("In your hand");
-		Toggle("Inventory, map, journal in your hand", Plugin.HandMenus, "Held in your off hand: a backpack, a paper map, a book.");
-		Slider("  their width (m)", Plugin.HandMenuWidth, 0.05f, 0.2f, 1f, "0.00");
-		Heading("Tool wheel");
-		Toggle("Real tools in a ring", Plugin.ToolRing, "Hold the tool button: your tools float around your hand; reach into one to pick it.");
-		Slider("  ring size (m)", Plugin.ToolRingRadius, 0.01f, 0.06f, 0.3f, "0.00");
-		Slider("  tool size (m)", Plugin.ToolRingModelSize, 0.005f, 0.03f, 0.15f, "0.000");
-		Slider("  purple cloud size", Plugin.ToolCloudScale, 0.1f, 0.1f, 3f);
 
 		NewPage("Screen");
 		Heading("Menu panel");

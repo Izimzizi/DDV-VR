@@ -29,7 +29,7 @@ public partial class Plugin
 	internal static ConfigEntry<bool> PerfLog, ToolDiag;
 
 	// [Gestures]
-	internal static ConfigEntry<bool> GesturesOn /* Enabled */, WristHud;
+	internal static ConfigEntry<bool> GesturesOn /* Enabled */;
 
 	// [View], [Diorama], [Comfort]
 	internal static ConfigEntry<string> ViewMode, BodyShown, BodyCalibration, TurnVignette /* [Comfort] Vignette */;
@@ -53,15 +53,14 @@ public partial class Plugin
 	internal static ConfigEntry<string> AimStickWhen, AimRotationOffset;
 	internal static ConfigEntry<float> MenuRepeatDelay, MenuRepeatRate, StickDeadzone;
 
-	// [UI]: screens, panels, prompts, the watch and the tool wheel
-	internal static ConfigEntry<bool> Watch, HandMenus, ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater;
+	// [UI]: screens, panels and prompts
+	internal static ConfigEntry<bool> WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater;
 	internal static ConfigEntry<bool> MenusInFirstPerson, HudOnScreen;
-	internal static ConfigEntry<float> ToolCloudScale /* ToolCloudScale2 */, WatchSize, HandMenuWidth, ToolRingRadius, ToolRingModelSize;
 	internal static ConfigEntry<float> WorldPromptSize, WorldPromptHeight, PromptNear, PromptLookAngle;
 	internal static ConfigEntry<float> UIDistance /* Distance */, UIWidth /* Width */, UIHeightOffset /* HeightOffset */, UIFollowAngle /* FollowAngle */;
 	internal static ConfigEntry<float> PanelDistance, PanelHeight, PanelWidth, BubbleHeight, BubbleScale;
 	internal static ConfigEntry<float> TheaterScreenDistance, TheaterScreenWidth;
-	internal static ConfigEntry<string> WatchOffset, ScreenOnlyPrompts, FingerTip;
+	internal static ConfigEntry<string> ScreenOnlyPrompts, FingerTip;
 
 	/// <summary>Binds the entries of one section of the config file.</summary>
 	private readonly struct Section
@@ -196,8 +195,7 @@ public partial class Plugin
 
 		Section gestures = new Section(Config, "Gestures");
 		GesturesOn = gestures.Flag("Enabled", true,
-			"Body gestures: grip with a hand reached over your shoulder = inventory; wave a raised hand at a villager = talk to them (like A); look at your left wrist = the watch.");
-		WristHud = gestures.Flag("WristHud", true, "The watch's contents (time, energy, quest) show only while you look at your wrist.");
+			"Body gestures: grip with a hand reached over your shoulder = inventory; wave a raised hand at a villager = talk to them (like A).");
 
 		Section view = new Section(Config, "View");
 		ViewMode = view.Choice("ViewMode", "Diorama",
@@ -311,17 +309,6 @@ public partial class Plugin
 		StickDeadzone = input.Number("StickDeadzone", 0.15f, "Dead zone of the thumbsticks.");
 
 		Section ui = new Section(Config, "UI");
-		ToolCloudScale = ui.Number("ToolCloudScale2", 0.6f, "Size of the purple tool cloud at the centre of the tool ring.");
-		Watch = ui.Flag("Watch", true,
-			"A watch on the back of your off-hand wrist with the time, energy and currencies; the quest tracker and the game's pop-ups appear above it.");
-		WatchOffset = ui.Text("WatchOffset", "0.035,0,-0.07", "The watch's place relative to the off-hand controller (metres; x out of the back of the wrist, y up, z forward).");
-		WatchSize = ui.Number("WatchSize", 0.055f, "Width of the watch face (metres).");
-		HandMenus = ui.Flag("HandMenus", true,
-			"The inventory, map and journal are held in your off hand: the inventory comes up out of a backpack, the map is paper, the journal an open book.");
-		HandMenuWidth = ui.Number("HandMenuWidth", 0.45f, "Width of a menu held in the hand (metres).");
-		ToolRing = ui.Flag("ToolRing", true, "The tool wheel puts your actual tools in a ring around your hand; reach into one to choose it.");
-		ToolRingRadius = ui.Number("ToolRingRadius", 0.12f, "Radius of the tool ring (metres).");
-		ToolRingModelSize = ui.Number("ToolRingModelSize", 0.07f, "Size of each tool in the ring (metres).");
 		WorldPrompts = ui.Flag("WorldPrompts", true,
 			"The game's floating prompts (interact button, progress circle, locked, speech) hang in the world above what they belong to, shown when it is close or you look at it.");
 		ScreenOnlyPrompts = ui.Text("ScreenOnlyPrompts",
