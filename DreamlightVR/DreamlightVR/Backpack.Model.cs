@@ -163,6 +163,7 @@ internal static partial class Backpack
 			{
 				continue;
 			}
+			LogRig(prefab.name, sr);
 			Mesh baked = new Mesh();
 			sr.BakeMesh(baked, true);
 			baked.name = sr.sharedMesh.name;
@@ -196,6 +197,81 @@ internal static partial class Backpack
 		Plugin.L.LogInfo("Backpack: model " + prefab.name + " from the " + from + " instance, size " + b.size.ToString("F3") + " m");
 	}
 
+	private static readonly HashSet<string> rigLogged = new HashSet<string>();
+
+	// Once per bag: its bones (rest pose), blend shapes and the part of the mesh each bone moves, to see whether the
+	// bag has a flap or lid that could open.
+	private static void LogRig(string bag, SkinnedMeshRenderer sr)
+	{
+		if (!rigLogged.Add(bag + "/" + sr.name))
+		{
+			return;
+		}
+		try
+		{
+			Mesh mesh = sr.sharedMesh;
+			var bones = sr.bones;
+			System.Text.StringBuilder sb = new System.Text.StringBuilder();
+			sb.Append("Backpack rig: ").Append(bag).Append(" / ").Append(sr.name).Append(" mesh ").Append(mesh.name)
+				.Append(" vertices ").Append(mesh.vertexCount).Append(" readable ").Append(mesh.isReadable)
+				.Append(", root bone ").Append(sr.rootBone != null ? sr.rootBone.name : "-");
+			int nb = bones != null ? bones.Length : 0;
+			for (int i = 0; i < nb; i++)
+			{
+				Transform b = bones[i];
+				sb.Append("\n  bone ").Append(i).Append(' ').Append(b != null ? b.name : "-");
+				if (b != null)
+				{
+					sb.Append(" parent ").Append(b.parent != null ? b.parent.name : "-")
+						.Append(" pos ").Append(b.localPosition.ToString("F3")).Append(" rot ").Append(b.localEulerAngles.ToString("F1"));
+				}
+			}
+			int shapes = mesh.blendShapeCount;
+			sb.Append("\n  blend shapes: ").Append(shapes);
+			for (int i = 0; i < shapes; i++)
+			{
+				sb.Append(i == 0 ? " " : ", ").Append(mesh.GetBlendShapeName(i));
+			}
+			if (mesh.isReadable && nb > 0)
+			{
+				var verts = mesh.vertices;
+				var weights = mesh.boneWeights;
+				Bounds[] per = new Bounds[nb];
+				int[] count = new int[nb];
+				for (int v = 0; v < verts.Length && v < weights.Length; v++)
+				{
+					int bi = weights[v].boneIndex0;
+					if (bi < 0 || bi >= nb)
+					{
+						continue;
+					}
+					if (count[bi]++ == 0)
+					{
+						per[bi] = new Bounds(verts[v], Vector3.zero);
+					}
+					else
+					{
+						per[bi].Encapsulate(verts[v]);
+					}
+				}
+				for (int i = 0; i < nb; i++)
+				{
+					sb.Append("\n  bone ").Append(i).Append(" moves ").Append(count[i]).Append(" vertices")
+						.Append(count[i] > 0 ? " in " + per[i].min.ToString("F3") + " .. " + per[i].max.ToString("F3") : "");
+				}
+			}
+			else
+			{
+				sb.Append("\n  (mesh not readable: no per-bone vertex bounds)");
+			}
+			Plugin.L.LogInfo(sb.ToString());
+		}
+		catch (Exception ex)
+		{
+			Warn("rig log", ex);
+		}
+	}
+
 	// "<prefab root>(Clone)" under the character's visual
 	private static Transform FindWorn(string rootName)
 	{
@@ -207,7 +283,8 @@ internal static partial class Backpack
 		string want = rootName + "(Clone)";
 		foreach (Transform t in player.GetComponentsInChildren<Transform>(true))
 		{
-			if (t != null && t.name == want && t.gameObject.activeInHierarchy)
+			// (first person may hide parts of the character: a hidden one is still the worn bag)
+			if (t != null && t.name == want)
 			{
 				return t;
 			}

@@ -12,11 +12,11 @@ using UnityEngine.ResourceManagement.AsyncOperations;
 
 namespace DreamlightVR;
 
-// The items over the backpack's opening, while the bag is out: one category at a time (the game's own item types,
-// as Item.GetSubTypeEnum names them; the flat inventory has no category tabs of its own, only sorting), each slot
-// of that category a spot in a shallow dome facing you: the item's model with its count under it, a faint ring
-// for each empty slot. The categories are small tabs on the side of the bag facing you; touch one with a
-// fingertip ([UI] FingerTip) to show it. The companion's slots (the backpack's extra slots, SizeWithoutExtras ..
+// The items by the backpack while it is out, in front of it (a curved panel between the bag and you) or above its
+// opening ([UI] BackpackItemsPlace): a page of [UI] BackpackSlotsPerPage slots at a time, in the game's slot order,
+// each slot a spot facing you: the item's model with its count under it, a faint ring for an empty slot. The page
+// buttons (1, 2, ...) are on the side of the bag facing you; touch one with a fingertip ([UI] FingerTip) to show
+// that page. The companion's slots (the backpack's extra slots, SizeWithoutExtras ..
 // Size - 1) are a small cloud of their own beside the main one, under the pet's picture, with a pouch card on the
 // bag's side.
 // A fingertip near an item makes it grow a little, with a light buzz. Nothing is taken or moved yet.
@@ -32,7 +32,6 @@ internal static partial class Backpack
 		public int Index;
 		public int Id;
 		public int Amount;
-		public string Category;
 		public string Prefab;
 		public string Icon;
 	}
@@ -49,7 +48,7 @@ internal static partial class Backpack
 
 	private sealed class Tab
 	{
-		public string Category;
+		public int Page;
 		public Transform T;
 		public MeshRenderer Back;
 	}
@@ -70,14 +69,12 @@ internal static partial class Backpack
 
 	private static readonly List<SlotInfo> mainSlots = new List<SlotInfo>();
 	private static readonly List<SlotInfo> petSlots = new List<SlotInfo>();
-	private static readonly List<string> categories = new List<string>();
 	private static readonly List<Spot> spots = new List<Spot>();
 	private static readonly List<Tab> tabs = new List<Tab>();
 	private static readonly Dictionary<string, Loaded> prefabs = new Dictionary<string, Loaded>();
 	private static readonly Dictionary<string, LoadedIcon> icons = new Dictionary<string, LoadedIcon>();
 	private static readonly HashSet<string> sizeLogged = new HashSet<string>();
-	private static string category;
-	private static int mainEmpty;
+	private static int page, pages;
 	private static string petIcon;
 	private static Transform cloud, mainCloud, petCloud, tabRow, pouch;
 	private static bool cloudDirty = true;
@@ -96,7 +93,6 @@ internal static partial class Backpack
 	{
 		mainSlots.Clear();
 		petSlots.Clear();
-		mainEmpty = 0;
 		ContainerInventory inv = BackpackContent.LocalPlayerBackpack;
 		if (inv == null)
 		{
@@ -111,27 +107,11 @@ internal static partial class Backpack
 			bool pet = i >= own;
 			if (s == null || s.Amount <= 0)
 			{
-				if (pet)
-				{
-					petSlots.Add(new SlotInfo { Index = i });
-				}
-				else
-				{
-					mainEmpty++;
-				}
+				(pet ? petSlots : mainSlots).Add(new SlotInfo { Index = i });
 				continue;
 			}
 			Item item = s.Item;
 			SlotInfo info = new SlotInfo { Index = i, Id = item.ItemID, Amount = s.Amount };
-			try
-			{
-				string sub = item.GetSubTypeEnum()?.ToString();
-				info.Category = string.IsNullOrEmpty(sub) ? item.Type.ToString() : sub;
-			}
-			catch
-			{
-				info.Category = "Other";
-			}
 			try
 			{
 				IItemData d = db.GetItemData(item);
@@ -146,18 +126,9 @@ internal static partial class Backpack
 			}
 			(pet ? petSlots : mainSlots).Add(info);
 		}
-		categories.Clear();
-		foreach (SlotInfo s in mainSlots)
-		{
-			if (!categories.Contains(s.Category))
-			{
-				categories.Add(s.Category);
-			}
-		}
-		if (category == null || !categories.Contains(category))
-		{
-			category = categories.Count > 0 ? categories[0] : null;
-		}
+		int per = PerPage;
+		pages = Mathf.Max(1, (mainSlots.Count + per - 1) / per);
+		page = Mathf.Clamp(page, 0, pages - 1);
 		petIcon = PetIcon();
 	}
 
@@ -300,77 +271,79 @@ internal static partial class Backpack
 		VRRig rig = VRRig.I;
 		GameObject go = new GameObject("VR_BackpackCloud");
 		cloud = go.transform;
-		cloud.SetParent(rig.Holder, false);
-		cloud.localScale = Vector3.one;
+		// in the world like the bag; real size (Place keeps the scale)
+		cloud.localScale = Vector3.one * VRRig.S;
 		mainCloud = new GameObject("Items").transform;
 		mainCloud.SetParent(cloud, false);
 		float size = Plugin.BackpackItemSize.Value;
 
-		List<SlotInfo> shown = new List<SlotInfo>();
-		foreach (SlotInfo s in mainSlots)
-		{
-			if (s.Category == category)
-			{
-				shown.Add(s);
-			}
-		}
-		int n = shown.Count + mainEmpty;
-		int cols = Mathf.Clamp(Mathf.CeilToInt(Mathf.Sqrt(n * 1.6f)), 1, 8);
+		int per = PerPage;
+		int first = page * per;
+		int n = Mathf.Clamp(mainSlots.Count - first, 0, per);
+		int cols = Mathf.Clamp(Mathf.CeilToInt(Mathf.Sqrt(per * 1.4f)), 1, 8);
+		int rowsAll = (per + cols - 1) / cols;
 		for (int i = 0; i < n; i++)
 		{
-			SlotInfo s = i < shown.Count ? shown[i] : new SlotInfo { Index = -1 };
-			spots.Add(MakeSpot(s, mainCloud, Layout(i, n, cols, size), size, false));
+			spots.Add(MakeSpot(mainSlots[first + i], mainCloud, Layout(i, Mathf.Min(per, n), cols, rowsAll, size), size, false));
 		}
+		panelHeight = rowsAll * size * Spacing;
 
 		// the companion's slots, beside the main cloud
 		if (petSlots.Count > 0)
 		{
 			petCloud = new GameObject("Companion").transform;
 			petCloud.SetParent(cloud, false);
-			float width = Mathf.Min(n, cols) * size * Spacing;
-			petCloud.localPosition = new Vector3(width * 0.5f + size * 2f, 0f, 0f);
+			float width = cols * size * Spacing;
+			petCloud.localPosition = new Vector3(width * 0.5f + size * 2f, 0f, -size);
 			float small = size * 0.8f;
 			int pc = Mathf.Clamp(Mathf.CeilToInt(Mathf.Sqrt(petSlots.Count)), 1, 4);
+			int rows = (petSlots.Count + pc - 1) / pc;
 			for (int i = 0; i < petSlots.Count; i++)
 			{
-				spots.Add(MakeSpot(petSlots[i], petCloud, Layout(i, petSlots.Count, pc, small), small, true));
+				spots.Add(MakeSpot(petSlots[i], petCloud, Layout(i, petSlots.Count, pc, rows, small), small, true));
 			}
-			int rows = (petSlots.Count + pc - 1) / pc;
 			Transform pic = Card(petCloud, "Pet", small * 1.2f);
-			pic.localPosition = new Vector3(0f, rows * small * Spacing + small * 0.6f, 0f);
+			pic.localPosition = new Vector3(0f, rows * small * Spacing * 0.5f + small * 0.6f, 0f);
 			SetIcon(pic, petIcon);
 			pouch = Card(cloud, "Pouch", 0.05f);
 			SetIcon(pouch, petIcon);
 		}
 
-		// the tabs
-		tabRow = new GameObject("Tabs").transform;
+		// the page buttons
+		tabRow = new GameObject("Pages").transform;
 		tabRow.SetParent(cloud, false);
-		const float tabW = 0.07f, tabH = 0.024f;
+		const float tabW = TabW, tabH = TabH;
 		int perRow = Mathf.Max(1, Mathf.FloorToInt(Mathf.Max(BagBounds.size.x, 0.2f) / (tabW + 0.005f)));
-		for (int i = 0; i < categories.Count; i++)
+		for (int i = 0; i < pages && pages > 1; i++)
 		{
-			Tab t = new Tab { Category = categories[i] };
-			GameObject tg = new GameObject("Tab " + categories[i]);
+			Tab t = new Tab { Page = i };
+			GameObject tg = new GameObject("Page " + (i + 1));
 			t.T = tg.transform;
 			t.T.SetParent(tabRow, false);
 			int r = i / perRow, c = i % perRow;
-			int inRow = Mathf.Min(perRow, categories.Count - r * perRow);
+			int inRow = Mathf.Min(perRow, pages - r * perRow);
 			t.T.localPosition = new Vector3((c - (inRow - 1) * 0.5f) * (tabW + 0.005f), -r * (tabH + 0.005f), 0f);
 			t.Back = Quad(t.T, "Back", new Vector2(tabW, tabH), new Color(1f, 1f, 1f, 0.25f));
-			Text(t.T, Pretty(categories[i]), 0.1f, new Vector2(tabW, tabH), Vector3.back * 0.001f);
+			Text(t.T, (i + 1).ToString(), 0.15f, new Vector2(tabW, tabH), Vector3.back * 0.001f);
 			tabs.Add(t);
 		}
-		Plugin.Verbose("Backpack: " + category + ": " + shown.Count + " items, " + mainEmpty + " empty, " + petSlots.Count + " companion slots, " + categories.Count + " tabs");
+		Plugin.Verbose("Backpack: page " + (page + 1) + " of " + pages + ": " + n + " slots, " + petSlots.Count + " companion slots");
 	}
 
-	// rows from the bottom up, centred; the outer spots curve towards you (a shallow dome)
-	private static Vector3 Layout(int i, int n, int cols, float size)
+	private static int PerPage => Mathf.Clamp(Mathf.RoundToInt(Plugin.BackpackSlotsPerPage.Value), 1, 64);
+
+	private const float TabW = 0.035f, TabH = 0.03f;
+
+	// the height of the item panel (local), for placing it above the bag
+	private static float panelHeight;
+
+	// rows from the top down, centred on the panel's middle; the outer spots curve towards you
+	private static Vector3 Layout(int i, int n, int cols, int rows, float size)
 	{
 		int r = i / cols, c = i % cols;
 		int inRow = Mathf.Min(cols, n - r * cols);
 		float x = (c - (inRow - 1) * 0.5f) * size * Spacing;
-		float y = r * size * Spacing;
+		float y = ((rows - 1) * 0.5f - r) * size * Spacing;
 		float z = -x * x * 1.5f;
 		return new Vector3(x, y, z);
 	}
@@ -539,19 +512,30 @@ internal static partial class Backpack
 		}
 		VRRig rig = VRRig.I;
 		float s = VRRig.S;
+		cloud.localScale = new Vector3(s, s, s);
 		Vector3 head = rig.Head.position;
-		Vector3 top = root.position;
-		Vector3 up = rig.Holder.up;
-		Vector3 at = top + up * (Plugin.BackpackItemSize.Value * 1.2f * s);
-		Vector3 look = at - head;
-		look = Vector3.ProjectOnPlane(look, up);
+		Vector3 up = Vector3.up;
+		Vector3 c = BagCentre();
+		Vector3 towards = Vector3.ProjectOnPlane(head - c, up);
+		towards = towards.sqrMagnitude > 1e-6f ? towards.normalized : -rig.Head.forward;
+		Vector3 at;
+		if (Plugin.BackpackItemsPlace.Value == "Above")
+		{
+			// over the opening, its lowest row just above the bag
+			at = root.position + up * ((panelHeight * 0.5f + Plugin.BackpackItemSize.Value) * s);
+		}
+		else
+		{
+			// in front of the bag, between it and you, at the bag's middle height
+			float gap = Mathf.Min(0.25f * s, Vector3.ProjectOnPlane(head - c, up).magnitude * 0.5f);
+			at = c + towards * (BagBounds.extents.z * s + gap);
+		}
+		Vector3 look = Vector3.ProjectOnPlane(at - head, up);
 		Quaternion face = Quaternion.LookRotation(look.sqrMagnitude > 1e-6f ? look : rig.Head.forward, up);
 		cloud.position = at;
 		cloud.rotation = face;
 
-		// tabs and pouch on the bag's side towards you
-		Vector3 c = BagCentre();
-		Vector3 towards = Vector3.ProjectOnPlane(head - c, up).normalized;
+		// page buttons and pouch on the bag's side towards you
 		float depth = BagBounds.extents.z * s;
 		float side = BagBounds.extents.x * s;
 		if (tabRow != null)
@@ -618,7 +602,7 @@ internal static partial class Backpack
 		}
 	}
 
-	// a fingertip pressing a tab shows its category (once per touch)
+	// a fingertip pressing a page button shows that page (once per touch)
 	private static void Tabs()
 	{
 		if (tabs.Count == 0)
@@ -638,7 +622,7 @@ internal static partial class Backpack
 			foreach (Tab t in tabs)
 			{
 				Vector3 local = t.T.InverseTransformPoint(tip);
-				if (Mathf.Abs(local.x) < 0.035f && Mathf.Abs(local.y) < 0.012f && local.z > -press && local.z < press)
+				if (Mathf.Abs(local.x) < TabW * 0.5f && Mathf.Abs(local.y) < TabH * 0.5f && local.z > -press && local.z < press)
 				{
 					hit = t;
 					break;
@@ -655,9 +639,9 @@ internal static partial class Backpack
 			}
 			tabArmed[i] = false;
 			Controls.Haptic(h, 0.3f, 0.03f);
-			if (hit.Category != category)
+			if (hit.Page != page)
 			{
-				category = hit.Category;
+				page = hit.Page;
 				BuildCloud();
 				return;
 			}
@@ -666,34 +650,12 @@ internal static partial class Backpack
 		{
 			if (t.Back != null)
 			{
-				t.Back.material.color = new Color(1f, 1f, 1f, t.Category == category ? 0.55f : 0.2f);
+				t.Back.material.color = new Color(1f, 1f, 1f, t.Page == page ? 0.55f : 0.2f);
 			}
 		}
 	}
 
 	// ---- small pieces ----
-
-	private static string Pretty(string s)
-	{
-		if (string.IsNullOrEmpty(s))
-		{
-			return "";
-		}
-		if (s == "Consummable")
-		{
-			s = "Consumable";
-		}
-		System.Text.StringBuilder sb = new System.Text.StringBuilder();
-		for (int i = 0; i < s.Length; i++)
-		{
-			if (i > 0 && char.IsUpper(s[i]) && !char.IsUpper(s[i - 1]))
-			{
-				sb.Append(' ');
-			}
-			sb.Append(s[i]);
-		}
-		return sb.ToString();
-	}
 
 	private static MeshRenderer Quad(Transform parent, string name, Vector2 size, Color color, Vector3 at = default)
 	{
