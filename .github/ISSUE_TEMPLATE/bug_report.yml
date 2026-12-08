@@ -13,7 +13,7 @@ body:
     id: version
     attributes:
       label: Mod version
-      description: From the first lines of BepInEx\LogOutput.log ("Disney Dreamlight Valley VR x.y.z loaded").
+      description: From the first lines of BepInEx\LogOutput.log ("DreamlightVR x.y.z - a VR mod for Disney Dreamlight Valley - loaded").
       placeholder: 0.2.0
     validations:
       required: true
@@ -51,4 +51,4 @@ body:
     id: config
     attributes:
       label: Changed settings
-      description: Anything you changed in `BepInEx\config\ddv.vr.cfg` or the VR settings menu.
+      description: Anything you changed in `BepInEx\config\dreamlightvr.cfg` or the VR settings menu.

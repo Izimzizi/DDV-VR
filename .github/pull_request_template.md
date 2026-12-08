@@ -13,9 +13,9 @@
 ## Checklist
 
 - [ ] `pwsh -File tools/check.ps1` passes
-- [ ] Builds with `dotnet build -c Release` in `DDVVR/`
+- [ ] Builds with `dotnet build -c Release` in `DreamlightVR/`
 - [ ] Works with both layouts (Steam Frame, Quest/Index); removed settings listed under `Removed` in `CHANGELOG.md`
-- [ ] Nothing under `reference/` changed, no binaries added
+- [ ] No binaries added
 - [ ] New config entries have a sensible default and a description
 - [ ] `README.md` / `FRAME_LAYOUT.md` updated if needed
 - [ ] Entry added under `## [Unreleased]` in `CHANGELOG.md` (or the PR has the `no-changelog` label: nothing user-facing)

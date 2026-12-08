@@ -1,8 +1,8 @@
-# DDV-VR: working notes
+# DreamlightVR: working notes
 
-Started as a fork of King-EJ's Disney Dreamlight Valley VR mod (decompiled 0.1.26) and is being rewritten as our own
-code. Licence: free and non-commercial for now; `LICENSES README.txt` must ship with any redistribution; MIT once
-no King-EJ code is left. **The user's open tasks are in `TODO.md`** (local only, git-ignored; never commit it). Bug
+A VR mod for Disney Dreamlight Valley, called DDV-VR until 0.2.0. Started as a fork of King-EJ's mod (decompiled
+0.1.26) and rewritten as our own code; MIT licence (`LICENSE`), copyright "Izimzizi and contributors" (no real
+names). `LICENSES README.txt` (the third-party parts) ships in the release zip. **The user's open tasks are in `TODO.md`** (local only, git-ignored; never commit it). Bug
 reports and requests from others are GitHub issues.
 
 ## Setup
@@ -13,18 +13,16 @@ reports and requests from others are GitHub issues.
 
 ## Build / test
 
-- `cd DDVVR && dotnet build -c Release -nologo -o build`, then copy `build\DDVVR.dll` to `<game>\BepInEx\plugins\DDVVR\`.
+- `cd DreamlightVR && dotnet build -c Release -nologo -o build`, then copy `build\DreamlightVR.dll` to `<game>\BepInEx\plugins\DreamlightVR\`.
 - Logs: `<game>\BepInEx\LogOutput.log`; the game's own log is `%USERPROFILE%\AppData\LocalLow\Gameloft\Disney Dreamlight Valley\Player.log`.
-- Config: `<game>\BepInEx\config\ddv.vr.cfg`.
+- Config: `<game>\BepInEx\config\dreamlightvr.cfg` (the old `ddv.vr.cfg` is taken over once, on the first start).
 - Release zip: `powershell -File tools/package.ps1` → `dist/`.
 - Repo checks (CI runs the same): `pwsh -File tools/check.ps1 [-Base origin/main]`. CI is `.github/workflows/ci.yml`; releases are made by hand (`CONTRIBUTING.md` > Releasing).
 
 ## Rules from the user
 
-- The mod is being rewritten free of King-EJ's code, one topic branch per phase (the first was `detach-king-ej`,
-  merged in #21). Rewritten files are written fresh, not edited from upstream. Upstream behaviour may be replaced
-  when the VR way is better; removed settings go under `Removed` in the changelog. `reference/` stays untouched
-  until the end of the rewrite, then is removed together with its check in `tools/check.ps1`.
+- The code is our own: written from how the game works, never copied from another mod. Behaviour may change
+  when the VR way is better; removed settings go under `Removed` in the changelog.
 - Controllers are auto-detected: Steam Frame controllers get the Frame layout, Quest/Index controllers their own
   column in `Layouts.cs`. Both are in `FRAME_LAYOUT.md`.
 - In Frame mode the grips are reserved for VR interaction (grabbing).
@@ -80,4 +78,3 @@ this PC. If the game updates, re-run the tools.
   context built from `Layouts` (Frame column + Quest/Index column); values are set in `ReInput.InputSourceUpdateEvent`.
   The game switches our maps with its own (`SetMapsEnabled(state, category)`). Gamepad mode is kept by postfixes on
   the game's `InputDetectionHelper`. `Gestures` and `HapticCues` sit on top.
-- `reference/` holds the untouched decompiled upstream sources, for diffing.

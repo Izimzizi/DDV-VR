@@ -1,5 +1,5 @@
-Disney Dreamlight Valley VR - fork by Izimzizi (based on King-EJ's mod)
-https://github.com/Izimzizi/DDV-VR
+DreamlightVR - a VR mod for Disney Dreamlight Valley
+https://github.com/Izimzizi/DreamlightVR
 
 INSTALL
 1. Copy everything in this zip into the game folder, the one that contains "Disney Dreamlight Valley.exe".
@@ -9,11 +9,15 @@ INSTALL
    libraries and builds its files (a console window shows the progress). Later starts are quick.
 
 Nothing else is needed: no ViGEm, no extra drivers.
+
+UPDATING FROM DDV-VR (0.2.0 or older)
+Delete the folder BepInEx\plugins\DDVVR, or both versions load. Your settings (ddv.vr.cfg) and finger poses
+are taken over on the first start.
 Steam Frame controllers get their own layout (real d-pad, bumpers, Menu, View); Quest/Index-style
 controllers get a layout of their own. Both are detected automatically. See FRAME_LAYOUT.md in this zip.
 
 VR settings menu: click both sticks together (hold them to re-centre the view).
-Settings file (created on the first start): BepInEx\config\ddv.vr.cfg
+Settings file (created on the first start): BepInEx\config\dreamlightvr.cfg
 Log for bug reports: BepInEx\LogOutput.log
 What changed in each version: CHANGELOG.md
 
@@ -21,5 +25,6 @@ UNINSTALL
 Delete winhttp.dll, doorstop_config.ini, .doorstop_version and the BepInEx and dotnet folders.
 
 LICENCES
-Free, non-commercial. See "LICENSES README.txt" (the parts from the VR mod by King-EJ / Astien) and the licenses folder
-(BepInEx and UnityDoorstop: LGPL 2.1; the .NET runtime: MIT; the Khronos OpenXR loader: Apache 2.0).
+DreamlightVR: MIT (LICENSE). See "LICENSES README.txt" and the licenses folder for the parts it ships (BepInEx and
+UnityDoorstop: LGPL 2.1; the .NET runtime: MIT; the Khronos OpenXR loader: Apache 2.0; NVIDIA DLSS: NVIDIA RTX SDKs
+License).
