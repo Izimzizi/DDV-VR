@@ -209,16 +209,8 @@ internal static partial class Backpack
 	// (consumables, presents, elixirs); false: not that kind of item (what says what it is), or the menu isn't loaded
 	private static bool UseItem(int index, bool mouth, out string what)
 	{
-		what = ItemAction(index, out int stars);
-		if (what == null)
+		if (!CanUse(index, mouth, out what, out int stars))
 		{
-			what = "nothing to " + (mouth ? "eat or drink" : "use or open");
-			return false;
-		}
-		bool fits = what == "elixir" || (mouth ? what == "eat" : what != "eat");
-		if (!fits)
-		{
-			what = what + (mouth ? ": use it with the trigger" : ": bring it to your mouth");
 			return false;
 		}
 		BackpackContent c = Content();
@@ -243,6 +235,24 @@ internal static partial class Backpack
 				break;
 		}
 		RefreshSoon();
+		return true;
+	}
+
+	// that slot's item can be used this way (what: the action, or why not)
+	private static bool CanUse(int index, bool mouth, out string what, out int stars)
+	{
+		what = ItemAction(index, out stars);
+		if (what == null)
+		{
+			what = "nothing to " + (mouth ? "eat or drink" : "use or open");
+			return false;
+		}
+		bool fits = what == "elixir" || (mouth ? what == "eat" : what != "eat");
+		if (!fits)
+		{
+			what = what + (mouth ? ": use it with the trigger" : ": bring it to your mouth");
+			return false;
+		}
 		return true;
 	}
 

@@ -48,7 +48,7 @@ character back in the middle at the starting size.
 **Gestures** (`[Gestures]`): reach over a shoulder and squeeze the grip = the backpack
 (`[UI] Backpack`; off: the inventory); with the bag out, grip at an item with your other hand to hold it (keep the
 hand on it for half a second: the whole stack), let go over another slot to move it, throw it to drop it, bring it
-to your mouth to eat / drink it, or pull that hand's trigger to use / open it; wave a raised hand at a villager = start talking to them (like A).
+to your mouth to eat / drink it, or hold that hand's trigger to use / open it; wave a raised hand at a villager = start talking to them (like A).
 
 ## Ideas not done yet
 

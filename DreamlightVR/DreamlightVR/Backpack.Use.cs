@@ -19,8 +19,9 @@ namespace DreamlightVR;
 //       yours or the companion's, then that is dropped; with the bag full it buzzes no and goes back);
 //     - anywhere else: it flies back to its slot.
 //  - Bring it to your mouth (Gestures): food is eaten, an elixir drunk, one per touch (take the hand away from the
-//    mouth for the next). Pull the trigger of the hand holding it: a consumable is used, a present opened (an elixir
-//    drunk too). Anything refused gives the same "no": two short sharp pulses, the game's own "can't drop" sound,
+//    mouth for the next). Hold the trigger of the hand holding it for [UI] BackpackUseHold (a rumble rising from very
+//    mild and a ring filling around the item; let go sooner and nothing happens): a consumable is used, a present
+//    opened (an elixir drunk too). Anything refused gives the same "no": two short sharp pulses, the game's own "can't drop" sound,
 //    the item shaking before it flies back, and what to do instead on a small panel in your view. While you hold an item that hand's trigger doesn't reach the game.
 // The fingertip (FingerPoint) is for the buttons only: page tabs and buying.
 internal static partial class Backpack
@@ -38,6 +39,9 @@ internal static partial class Backpack
 		public float At;
 		// a refused use: it shakes in the hand from then
 		public float ShakeAt = -10f;
+		// the trigger held to use it, since then (-1: not)
+		public float ChargeAt = -1f;
+		public MeshRenderer[] Ring;
 	}
 
 	private sealed class Flying
@@ -325,7 +329,20 @@ internal static partial class Backpack
 		int i = (int)h;
 		if (Controls.Pressed(h, Btn.Trigger))
 		{
-			Use(h, hd, false);
+			// something that can't be used is refused at once; the rest waits for the hold
+			if (CanUse(hd.Slot, false, out string what, out _))
+			{
+				hd.ChargeAt = Time.unscaledTime;
+			}
+			else
+			{
+				Refuse(h, hd, false, what);
+			}
+			return;
+		}
+		if (hd.ChargeAt >= 0f)
+		{
+			Charge(h, hd);
 			return;
 		}
 		if (!Gestures.AtMouth(h))
@@ -358,12 +375,7 @@ internal static partial class Backpack
 		}
 		if (!done)
 		{
-			string why = what == "the game's inventory isn't loaded" ? NotReady
-				: mouth ? (what.StartsWith("consumable") || what.StartsWith("present") ? "Pull the trigger to use this" : "You can't eat this")
-				: what.StartsWith("eat") ? "Bring it to your mouth to eat it" : "This can't be used";
-			No(h, why);
-			hd.ShakeAt = Time.unscaledTime;
-			Plugin.L.LogInfo("Backpack: item " + hd.Id + how + what);
+			Refuse(h, hd, mouth, what);
 			return;
 		}
 		Controls.Haptic(h, 0.35f, 0.05f);
@@ -372,6 +384,75 @@ internal static partial class Backpack
 		if (hd.Amount <= 0)
 		{
 			Release(h);
+		}
+	}
+
+	private static void Refuse(Hand h, Held hd, bool mouth, string what)
+	{
+		string why = what == "the game's inventory isn't loaded" ? NotReady
+			: mouth ? (what.StartsWith("consumable") || what.StartsWith("present") ? "Hold the trigger to use this" : "You can't eat this")
+			: what.StartsWith("eat") ? "Bring it to your mouth to eat it" : "This can't be used";
+		No(h, why);
+		hd.ShakeAt = Time.unscaledTime;
+		Plugin.L.LogInfo("Backpack: item " + hd.Id + (mouth ? " to the mouth: " : " trigger: ") + what);
+	}
+
+	// ---- hold the trigger to use ----
+
+	private const int RingDots = 24;
+
+	// the trigger held on a usable item: a rumble from very mild to strong and a ring filling around the item; used
+	// when the hold reaches [UI] BackpackUseHold, nothing if you let go before
+	private static void Charge(Hand h, Held hd)
+	{
+		if (!Controls.Held(h, Btn.Trigger))
+		{
+			hd.ChargeAt = -1f;
+			Ring(hd, 0f);
+			Plugin.L.LogInfo("Backpack: item " + hd.Id + " trigger let go before " + Plugin.BackpackUseHold.Value.ToString("F1") + " s: not used");
+			return;
+		}
+		float p = Mathf.Clamp01((Time.unscaledTime - hd.ChargeAt) / Mathf.Max(0.1f, Plugin.BackpackUseHold.Value));
+		Ring(hd, p);
+		if (p < 1f)
+		{
+			Controls.Haptic(h, Mathf.Lerp(0.04f, 0.7f, p * p), Mathf.Max(0.02f, Time.unscaledDeltaTime * 1.5f));
+			return;
+		}
+		hd.ChargeAt = -1f;
+		Ring(hd, 0f);
+		Use(h, hd, false);
+	}
+
+	// the ring around the held item: that part of its dots shown
+	private static void Ring(Held hd, float p)
+	{
+		if (hd.T == null || hd.T.WasCollected)
+		{
+			return;
+		}
+		if (hd.Ring == null)
+		{
+			if (p <= 0f)
+			{
+				return;
+			}
+			float size = Plugin.BackpackItemSize.Value;
+			hd.Ring = new MeshRenderer[RingDots];
+			for (int k = 0; k < RingDots; k++)
+			{
+				float a = Mathf.PI * 0.5f - k * Mathf.PI * 2f / RingDots;
+				Vector3 at = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * (size * 0.75f) - Vector3.forward * (size * 0.3f);
+				hd.Ring[k] = Quad(hd.T, "RingDot", new Vector2(size * 0.1f, size * 0.1f), new Color(1f, 1f, 1f, 0.9f), at);
+			}
+		}
+		int on = Mathf.FloorToInt(p * RingDots + 0.001f);
+		for (int k = 0; k < RingDots; k++)
+		{
+			if (hd.Ring[k] != null && !hd.Ring[k].WasCollected && hd.Ring[k].gameObject.activeSelf != (k < on))
+			{
+				hd.Ring[k].gameObject.SetActive(k < on);
+			}
 		}
 	}
 
