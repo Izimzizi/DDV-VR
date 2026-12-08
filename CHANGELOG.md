@@ -51,14 +51,15 @@ becomes that version's section, and the release notes on GitHub are taken from i
   what the villager says floats in a bubble over their head, and your answers are on the panel in front of you
   (a long quest answer makes the panel bigger instead of being cut off). `[UI] BubbleHeight`, `BubbleScale`.
 - **A backpack you can look into** (instead of the flat inventory): reach over a shoulder and grip, and a copy of
-  the bag your character wears comes into that hand, held by its top handle and hanging (it swings as you move your
-  hand); the plain backpack if none is worn, and it changes when your outfit does. Let go and it stays where it is
+  the bag your character wears comes into that hand, held by the small handle on top of the bag body (found from the
+  model's bones, so the shoulder straps don't count) and hanging, front turned towards you (it swings as you move
+  your hand); the plain backpack if none is worn, and it changes when your outfit does. Let go and it stays where it is
   in the world; grip near it to take it back; bring it over your shoulder and let go (or walk 2 m away) to put it
-  away. Your items float in front of it (or above it), a page of slots at a time in the game's slot order, as real
+  away. Your items float just in front of it, in reach of the other hand (or above it), a page of slots at a time (15, in rows of 5) in the game's slot order, as real
   3D models with their counts (an icon card for items without a model), empty slots as faint rings; touch a page
   number on the bag's side with a fingertip to turn the page. The companion's slots float beside them under its
   picture. A fingertip near an item makes it grow with a light buzz (taking items out comes next). `[UI] Backpack`,
-  `BackpackItemSize`, `BackpackItemsPlace`, `BackpackSlotsPerPage`, `BackpackFloatDistance`, `BackpackHold`,
+  `BackpackItemSize`, `BackpackItemsPlace`, `BackpackSlotsPerPage`, `BackpackSlotsPerRow`, `BackpackFloatDistance`, `BackpackHold`,
   `BackpackHoldTurn`.
 - **Tool ring**: holding the tool button shows your real tools in a ring around your hand instead of the flat
   wheel; reach into one to pick it (it grows and turns), let go of the button to take it. The stick still works.
