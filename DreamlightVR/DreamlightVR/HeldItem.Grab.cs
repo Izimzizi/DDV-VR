@@ -224,9 +224,9 @@ internal static partial class HeldItem
 		{
 			ToolHoldLog.Held(grabObjs, looseT, hp, hr);
 		}
-		if (grabState == GrabState.Held && !heldLeft)
+		if (grabState == GrabState.Held && Mirrored(itemHand))
 		{
-			MirrorRodOnRight(rig.RightHand);
+			MirrorGrabbed(hp, hr);
 		}
 		if (grabState == GrabState.Held)
 		{
@@ -240,7 +240,8 @@ internal static partial class HeldItem
 	// take-out animation, which holds it at the character's side: floating, it would hang off to one side or
 	// inside you. Until it settles it floats with its grip on the float spot, in the pose it settled in last time
 	// it was picked (when known); held, it sits in that pose too, or (never settled yet) moves as the game's hand
-	// holds it until it settles. Once settled, that pose is remembered for the next time.
+	// holds it until it settles. Once settled, that pose is kept, also for the next time (the grip bone is animated
+	// inside the settled root: the rod would sway in the hand with the game's idle).
 	private static readonly Dictionary<string, (Vector3 P, Quaternion R)> settledGrip = new Dictionary<string, (Vector3, Quaternion)>();
 
 	private static void FloatPlace(Transform t, ref Vector3 p, ref Quaternion r, bool floating)
@@ -251,10 +252,11 @@ internal static partial class HeldItem
 			return;
 		}
 		Transform root = looseT[k];
-		if (root != null && locks.TryGetValue(root.Pointer, out ToolLock l) && l.Locked)
+		if (root != null && locks.TryGetValue(root.Pointer, out ToolLock l) && l.Locked && !settledGrip.ContainsKey(grabKey))
 		{
+			// the grip bone is still animated inside its settled root (the rod sways with the idle): its place the
+			// moment it settled is kept from then on
 			settledGrip[grabKey] = (p, r);
-			return;
 		}
 		if (settledGrip.TryGetValue(grabKey, out var s))
 		{
@@ -264,6 +266,39 @@ internal static partial class HeldItem
 		else if (floating)
 		{
 			p = Vector3.zero;
+		}
+	}
+
+	// The hand drawn mirrored (on the other side's controller) is the mirror image of the unmirrored hand the tool
+	// was placed on: both have the knuckles where the controller points, the thumb up and the grip point on the
+	// controller's, only the palms face opposite ways. So the tool is mirrored across the plane through the grip
+	// point square to the palm, and sits in the drawn fist exactly as the game's tool sits in the game's hand (the
+	// rod's reel goes to that hand's side with it).
+	private static void MirrorGrabbed(Vector3 hp, Quaternion hr)
+	{
+		GripFrame g = Grip(itemHand);
+		if (g == null || !g.Ok)
+		{
+			return;
+		}
+		Vector3 p = hp + hr * g.G;
+		Vector3 n = (hr * Vector3.Cross(g.F, g.T)).normalized;
+		foreach (GrabRel r in grabRel.Values)
+		{
+			Transform t = r.T;
+			if (t == null || t.WasCollected || !t.gameObject.activeInHierarchy)
+			{
+				continue;
+			}
+			Vector3 pos = t.position;
+			Vector3 fwd = t.forward;
+			Vector3 up = t.up;
+			pos -= 2f * Vector3.Dot(pos - p, n) * n;
+			fwd -= 2f * Vector3.Dot(fwd, n) * n;
+			up -= 2f * Vector3.Dot(up, n) * n;
+			t.SetPositionAndRotation(pos, Quaternion.LookRotation(fwd, up));
+			Vector3 sc = t.localScale;
+			t.localScale = new Vector3(0f - sc.x, sc.y, sc.z);
 		}
 	}
 
@@ -489,17 +524,21 @@ internal static partial class HeldItem
 		{
 			return;
 		}
-		grabState = GrabState.Held;
-		heldLeft = left;
-		GrabVersion++;
+		bool wasFloating = grabState == GrabState.Float;
+		bool seenMirrored = !wasFloating && Mirrored(itemHand);
 		// the character's gripping hand goes to the hand that holds the tool
 		string side = left ? "Left" : "Right";
 		if (Plugin.ToolsHand.Value != side)
 		{
 			Plugin.ToolsHand.Value = side;
 		}
+		// a tool with a handle goes into the fist where you take it; others to the game's grip
+		bool onHandle = GrabOnHandle(c, left, hp, hr, wasFloating, seenMirrored);
+		grabState = GrabState.Held;
+		heldLeft = left;
+		GrabVersion++;
 		Controls.Haptic(main ? global::DreamlightVR.Hand.Main : global::DreamlightVR.Hand.Off, 0.6f, 0.08f);
-		Plugin.L.LogInfo("Grab: " + HeldName + " in your " + side.ToLowerInvariant() + " hand, at the game's grip");
+		Plugin.L.LogInfo("Grab: " + HeldName + " in your " + side.ToLowerInvariant() + " hand" + (onHandle ? "" : ", at the game's grip"));
 	}
 
 	// Close enough to grab: near a drawn part of the tool (the whole tool, not just its grip - the rod's mesh

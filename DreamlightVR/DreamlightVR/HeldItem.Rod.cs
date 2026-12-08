@@ -6,86 +6,13 @@ using UnityEngine;
 namespace DreamlightVR;
 
 /// <summary>
-/// The fishing rod: mirrored when grabbed with the right controller, its reel cranked with the other hand
+/// The fishing rod: its reel cranked with the other hand
 /// (ToolReel / RodModel), and what of it stays in the world while the rod is moved to the hand - the cast circle and
 /// the thrown hook keep their place (pins), the hook hangs from the rod tip before a cast, and the line is drawn
 /// again from the tip in the hand.
 /// </summary>
 internal static partial class HeldItem
 {
-	// ---------- the fishing rod in the right hand, mirrored ----------
-	// The game holds the rod in the character's left hand, reel on that hand's side. Grabbed with the right
-	// controller it is mirrored across a plane along the rod, so the reel is on the other side of the rod for
-	// that hand: the rod itself stays where it was grabbed.
-	private static void MirrorRodOnRight(Transform c)
-	{
-		if (c == null)
-		{
-			return;
-		}
-		FishingRod rod = null;
-		Transform handle = null;
-		foreach (GrabRel g in grabRel.Values)
-		{
-			// what is grabbed is the rod's visual (bn_rod_01), under the object with the FishingRod
-			if (g.T != null && !g.T.WasCollected)
-			{
-				rod = g.T.GetComponentInParent<FishingRod>() ?? g.T.GetComponentInChildren<FishingRod>(true);
-				if (rod != null)
-				{
-					handle = g.T;
-					break;
-				}
-			}
-		}
-		Transform tip = rod != null ? rod.fishingLineAttachStart : null;
-		if (rod == null || tip == null || !tip.IsChildOf(handle))
-		{
-			return;
-		}
-		// the mirror plane runs along the rod, square to the side the reel sticks out on: the rod stays where you
-		// grabbed it and the reel goes straight to the other side. It is fixed on the rod's handle (worked out once
-		// per grab) - not taken from the bending tip or from how the controller is turned.
-		if (mirrorHandle != handle.Pointer || mirrorVersion != GrabVersion)
-		{
-			mirrorHandle = handle.Pointer;
-			mirrorVersion = GrabVersion;
-			mirrorN = ReelSide(rod, handle, out _);
-			if (mirrorN == Vector3.zero)
-			{
-				// no rod model to read: the controller's side when grabbed, kept on the rod from then on
-				Vector3 a = tip.position - handle.position;
-				Vector3 s = (a.sqrMagnitude < 1e-4f) ? c.right : (c.right - Vector3.Dot(c.right, a.normalized) * a.normalized);
-				mirrorN = handle.InverseTransformDirection(s).normalized;
-				Plugin.L.LogInfo("Rod mirror: no rod model, mirrored across the controller's side");
-			}
-		}
-		Vector3 p = handle.position;
-		Vector3 n = handle.TransformDirection(mirrorN);
-		if (n.sqrMagnitude < 1e-8f)
-		{
-			return;
-		}
-		n.Normalize();
-		foreach (GrabRel g in grabRel.Values)
-		{
-			Transform t = g.T;
-			if (t == null || t.WasCollected || !t.gameObject.activeInHierarchy)
-			{
-				continue;
-			}
-			Vector3 pos = t.position;
-			Vector3 fwd = t.forward;
-			Vector3 up = t.up;
-			pos -= 2f * Vector3.Dot(pos - p, n) * n;
-			fwd -= 2f * Vector3.Dot(fwd, n) * n;
-			up -= 2f * Vector3.Dot(up, n) * n;
-			t.SetPositionAndRotation(pos, Quaternion.LookRotation(fwd, up));
-			Vector3 sc = t.localScale;
-			t.localScale = new Vector3(0f - sc.x, sc.y, sc.z);
-		}
-	}
-
 	// The grabbed rod's handle (bn_rod_01, under the object with the FishingRod), or false.
 	private static bool GrabbedRod(out FishingRod rod, out Transform handle)
 	{
@@ -144,21 +71,10 @@ internal static partial class HeldItem
 		}
 	}
 
-	private static IntPtr mirrorHandle;
-	private static int mirrorVersion = -1;
-
-	// the mirror plane's normal, in the handle's own space
-	private static Vector3 mirrorN;
-
 	// The side the reel sticks out on, in the handle's space, from the rod's skinned mesh in its straight bind
 	// pose: the rod runs from the handle bone to the furthest bone, and the mesh's centre lies off that line
 	// towards the reel. Zero if there is no such mesh.
-	private static Vector3 ReelSide(FishingRod rod, Transform handle, out Vector3 axisLocal)
-	{
-		return ReelSide(rod, handle, out axisLocal, out _);
-	}
-
-	// also the reel's offset from the rod (in the handle's space, not normalised)
+	// also gives the reel's offset from the rod (in the handle's space, not normalised)
 	private static Vector3 ReelSide(FishingRod rod, Transform handle, out Vector3 axisLocal, out Vector3 offLocal)
 	{
 		axisLocal = Vector3.zero;
