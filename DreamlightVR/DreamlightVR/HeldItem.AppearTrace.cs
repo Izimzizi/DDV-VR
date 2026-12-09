@@ -11,9 +11,9 @@ internal static partial class HeldItem
 	private static readonly List<Renderer> offR = new List<Renderer>();
 
 	/// <summary>
-	/// Keeps everything carried in either hand or with it (its effects too) from drawing this frame. Scaling only
-	/// the objects that show something left out what the game shows only as effects or switches on later (build 23:
-	/// the phone flashed in at the hand on its second summon).
+	/// Keeps every mesh carried in either hand or with it from drawing this frame. Not the effects: the game's
+	/// summon cloud and sparkles (emitter_smokeburst, emitter_Burst_sparkles, ... next to "Tool" under
+	/// item_anc_L_01, build 24's trace) play where the tool appears; build 24 hid them too and the cloud was gone.
 	/// </summary>
 	private static void HideCarried()
 	{
@@ -50,10 +50,34 @@ internal static partial class HeldItem
 	{
 		foreach (Renderer r in t.GetComponentsInChildren<Renderer>(true))
 		{
-			if (r != null && !r.forceRenderingOff)
+			if (r != null && !r.forceRenderingOff && r.TryCast<ParticleSystemRenderer>() == null)
 			{
 				r.forceRenderingOff = true;
 				offR.Add(r);
+			}
+		}
+	}
+
+	/// <summary>
+	/// While a tool floats: the game's summon silhouette ("Tool", the mesh its summon sparkles come off, next to the
+	/// summon effects) is kept from drawing. Build 24's trace: it is switched on before the tool itself at every
+	/// summon and stays on; the phone, shown 0.2 s after its pick, flashed in as a whole silhouette.
+	/// </summary>
+	private static void HideSilhouette()
+	{
+		foreach (Transform t in grabObjs)
+		{
+			if (!Alive(t) || looseT.Contains(t))
+			{
+				continue;
+			}
+			foreach (Renderer r in t.GetComponentsInChildren<Renderer>(false))
+			{
+				if (r != null && r.name == "Tool" && !r.forceRenderingOff && r.TryCast<ParticleSystemRenderer>() == null)
+				{
+					r.forceRenderingOff = true;
+					offR.Add(r);
+				}
 			}
 		}
 	}
@@ -75,44 +99,6 @@ internal static partial class HeldItem
 			}
 		}
 		offR.Clear();
-	}
-
-	// since when only effects have been in the hand (no tool showing); -1: not now
-	private static float effectsSince = -1f;
-	private const float EffectsHide = 2f;
-
-	/// <summary>Nothing shown in the hand: is anything carried there (effects), first seen under EffectsHide ago?</summary>
-	private static bool EffectsOnlyInHand(float now)
-	{
-		bool any = AnyCarried(leftBone) || AnyCarried(rightBone);
-		if (!any)
-		{
-			effectsSince = -1f;
-			return false;
-		}
-		if (effectsSince < 0f)
-		{
-			effectsSince = now;
-			TraceStart();
-		}
-		return now - effectsSince < EffectsHide;
-	}
-
-	private static bool AnyCarried(Transform bone)
-	{
-		if (!Alive(bone))
-		{
-			return false;
-		}
-		for (int c = 0; c < bone.childCount; c++)
-		{
-			Transform ch = bone.GetChild(c);
-			if (IsCarried(ch) && ch.gameObject.activeInHierarchy && ch.GetComponentInChildren<Renderer>(false) != null)
-			{
-				return true;
-			}
-		}
-		return false;
 	}
 
 	// ---- trace: what is in or with the hands and how it is drawn, at each change, for TraceTime after a pick ----

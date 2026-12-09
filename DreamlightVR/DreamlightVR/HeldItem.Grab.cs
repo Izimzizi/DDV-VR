@@ -128,12 +128,6 @@ internal static partial class HeldItem
 		AppearTrace(grabObjs.Count == 0 ? "nothing shown in the hand" : "in the hand");
 		if (grabObjs.Count == 0)
 		{
-			// only effects in the hand (the game's summon effect, before the tool itself shows): kept from drawing
-			// for a moment, or they flash at your hand
-			if (EffectsOnlyInHand(now))
-			{
-				HideCarried();
-			}
 			// put away (not just a frame or two out of the hand)
 			if (now - grabLastSeen > PutAwaySeconds)
 			{

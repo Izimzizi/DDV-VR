@@ -149,6 +149,16 @@ internal static partial class HeldItem
 		// still showed them, flashing; only the pickaxe's equip was over by then
 		bool equipping = Equipping();
 		all &= !equipping;
+		// the rod (carried beside the hand): not before the game's take-out has left it still in the hand this pick
+		// (LockTool, "settled in the hand - kept there"); build 24 showed the rod's second summon at 0.12 s with its
+		// kept grip, during the take-out, and it didn't grow visibly
+		foreach (Transform t in looseT)
+		{
+			if (t != null && locks.TryGetValue(t.Pointer, out ToolLock l) && !l.Locked)
+			{
+				all = false;
+			}
+		}
 		// the rod's grip bone: not until the rod has settled in the game's hand (its place kept, FloatPlace); build 16
 		// showed it after 0.2 s, before the rod settled, and it then jumped
 		foreach (GrabRel g in grabRel.Values)
@@ -232,21 +242,34 @@ internal static partial class HeldItem
 	}
 
 	/// <summary>GrabTick, after the tool is placed: hidden while it settles, then grown in (scales put back after the frame).</summary>
-	private static void ApplyAppear()
+	/// <summary>The tool's size now: 0.001 while hidden, growing to 1 (with a slight overshoot), else 1.</summary>
+	private static float AppearFactor()
 	{
-		float f;
 		if (ToolHidden)
 		{
-			HideCarried();
-			f = 0.001f;
+			return 0.001f;
 		}
-		else if (appearFrom >= 0f && Time.unscaledTime - appearFrom < AppearTime)
+		if (grabState == GrabState.Float && appearFrom >= 0f && Time.unscaledTime - appearFrom < AppearTime)
 		{
 			// ease-out with a slight overshoot (about 5 % bigger, then settling)
 			float u = (Time.unscaledTime - appearFrom) / AppearTime - 1f;
-			f = Mathf.Max(0.001f, 1f + (AppearOvershoot + 1f) * u * u * u + AppearOvershoot * u * u);
+			return Mathf.Max(0.001f, 1f + (AppearOvershoot + 1f) * u * u * u + AppearOvershoot * u * u);
 		}
-		else
+		return 1f;
+	}
+
+	private static void ApplyAppear()
+	{
+		if (grabState == GrabState.Float)
+		{
+			HideSilhouette();
+		}
+		if (ToolHidden)
+		{
+			HideCarried();
+		}
+		float f = AppearFactor();
+		if (f == 1f)
 		{
 			return;
 		}

@@ -315,9 +315,14 @@ internal static partial class HeldItem
 				hook.rotation = Quaternion.FromToRotation(up, Vector3.up) * hook.rotation;
 			}
 		}
-		Vector3 hangAt = tip.position + Vector3.down * HookDrop;
+		// with the rod as it appears (hidden: the hook and string too; build 24: a stray line in front of you)
+		float f = AppearFactor();
+		Vector3 hangAt = tip.position + Vector3.down * HookDrop * f;
 		hook.position += hangAt - end.position;
-		DrawHookString(tip.position, end.position);
+		if (!ToolHidden)
+		{
+			DrawHookString(tip.position, end.position);
+		}
 	}
 
 	// The string is drawn only in a frame the hook was hung (EndOfFrame).
