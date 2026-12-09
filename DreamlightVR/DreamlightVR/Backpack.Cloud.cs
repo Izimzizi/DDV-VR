@@ -497,7 +497,11 @@ internal static partial class Backpack
 			t.T.SetParent(tabRow, false);
 			t.T.localPosition = new Vector3(0f, -i * (TabD + 0.008f), 0f);
 			t.Back = Quad(t.T, "Back", new Vector2(TabD, TabD), new Color(1f, 1f, 1f, 0.55f));
-			Text(t.T, (i + 1).ToString(), 0.15f, new Vector2(TabD, TabD), Vector3.back * 0.001f);
+			// dark and bold on the light disc, drawn after it
+			TextMeshPro num = Text(t.T, (i + 1).ToString(), 0.15f, new Vector2(TabD, TabD), Vector3.back * 0.001f);
+			num.color = new Color(0.12f, 0.1f, 0.22f, 1f);
+			num.fontStyle = FontStyles.Bold;
+			num.fontMaterial.renderQueue = t.Back.material.renderQueue + 1;
 			tabs.Add(t);
 		}
 		for (int i = 0; i < spots.Count; i++)
@@ -645,8 +649,12 @@ internal static partial class Backpack
 			Bar(spot.T, new Vector2(size * 0.9f, size * 0.06f), -45f, new Color(1f, 1f, 1f, 0.22f));
 			return spot;
 		}
-		// a faint ring: an empty slot, or the place of an item
-		Quad(spot.T, "Ring", new Vector2(size * 1.2f, size * 1.2f), new Color(1f, 1f, 1f, s.Id != 0 ? 0.08f : 0.18f), Vector3.forward * size * 0.4f);
+		// a faint ring: an empty slot, or the place of an item; or ([UI] BackpackSlotLook Cloud, a test) a puff of the
+		// tool wheel's cloud behind it
+		if (Plugin.BackpackSlotLook.Value != "Cloud" || MakeCloud(spot.T, Vector3.forward * size * 0.4f, new Vector2(size * 1.1f, size * 1.1f), 3000, false, 0) == null)
+		{
+			Quad(spot.T, "Ring", new Vector2(size * 1.2f, size * 1.2f), new Color(1f, 1f, 1f, s.Id != 0 ? 0.08f : 0.18f), Vector3.forward * size * 0.4f);
+		}
 		if (s.Id != 0)
 		{
 			spot.Count = CountBadge(spot.T, size);
@@ -766,7 +774,6 @@ internal static partial class Backpack
 		float k = size / Mathf.Max(1e-4f, Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)));
 		body.transform.localScale = new Vector3(k, k, k);
 		body.transform.localPosition = -b.center * k;
-		ItemMask(t, body.transform);
 		return t;
 	}
 

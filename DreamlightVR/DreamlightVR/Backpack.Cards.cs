@@ -122,93 +122,12 @@ internal static partial class Backpack
 			Object.Destroy(old.T.gameObject);
 		}
 		Rect box = TextBox(0.012f, texts);
-		CloudBack c = new CloudBack { Alpha = 1f };
-		GameObject fx = WheelCloud();
-		if (fx != null)
+		CloudBack c = MakeCloud(parent, new Vector3(box.center.x, box.center.y, 0.01f), new Vector2(box.width * 1.15f, box.height * 1.3f), queue, true, UiPass.Layer);
+		if (c != null)
 		{
-			GameObject g = Object.Instantiate(fx);
-			g.name = "VR_NoteCloud";
-			c.T = g.transform;
-			c.T.SetParent(parent, false);
-			c.T.localPosition = new Vector3(box.center.x, box.center.y, 0.01f);
-			c.T.localRotation = Quaternion.identity;
-			c.T.localScale = Vector3.one;
-			SetLayer(c.T, UiPass.Layer);
-			// any animator on it would play the effect's own end, and lights flash: the particles only
-			foreach (Animator a in g.GetComponentsInChildren<Animator>(true))
-			{
-				a.enabled = false;
-			}
-			foreach (Light l in g.GetComponentsInChildren<Light>(true))
-			{
-				l.enabled = false;
-			}
-			// the cloud's own puffs only: the bright parts (flashes, sparkles, glows) left out
-			List<ParticleSystem> kept = new List<ParticleSystem>();
-			List<string> parts = new List<string>();
-			foreach (ParticleSystem ps in g.GetComponentsInChildren<ParticleSystem>(true))
-			{
-				bool bright = Bright(ps, out string why);
-				parts.Add(ps.name + (bright ? " (left out: " + why + ")" : ""));
-				if (bright)
-				{
-					ps.gameObject.SetActive(false);
-					continue;
-				}
-				kept.Add(ps);
-			}
-			if (kept.Count == 0)
-			{
-				// all of it looked bright: keep it all rather than nothing
-				foreach (ParticleSystem ps in g.GetComponentsInChildren<ParticleSystem>(true))
-				{
-					ps.gameObject.SetActive(true);
-					kept.Add(ps);
-				}
-				parts.Add("all kept");
-			}
-			c.Particles = kept.ToArray();
-			if (!cloudLogged)
-			{
-				Plugin.L.LogInfo("Backpack: the tool wheel cloud's parts: " + string.Join(", ", parts));
-			}
-			foreach (ParticleSystem ps in c.Particles)
-			{
-				ParticleSystem.MainModule main = ps.main;
-				main.scalingMode = ParticleSystemScalingMode.Hierarchy;
-				main.simulationSpace = ParticleSystemSimulationSpace.Local;
-				main.loop = true;
-				ParticleSystemRenderer r = ps.GetComponent<ParticleSystemRenderer>();
-				if (r != null)
-				{
-					Material[] ms = r.materials;
-					foreach (Material m in ms)
-					{
-						if (m != null)
-						{
-							m.renderQueue = queue;
-							m.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
-							m.SetFloat("_ZTest", (float)CompareFunction.Always);
-						}
-					}
-				}
-			}
-			// its size once settled, then grown (never shrunk) so it covers the whole text
-			Vector2 natural = CloudSize(c, parent);
-			float grow = Mathf.Max(1f, Mathf.Max(box.width * 1.15f / Mathf.Max(1e-3f, natural.x), box.height * 1.3f / Mathf.Max(1e-3f, natural.y)));
-			c.T.localScale = new Vector3(grow, grow, grow);
-			foreach (ParticleSystem ps in c.Particles)
-			{
-				ps.Play(true);
-			}
-			if (!cloudLogged)
-			{
-				cloudLogged = true;
-				Plugin.L.LogInfo("Backpack: note cloud from the tool wheel's effect " + fx.name + ": " + c.Particles.Length + " particle systems, "
-					+ natural.ToString("F3") + " m, grown x" + grow.ToString("F2") + " for a " + box.size.ToString("F3") + " m text");
-			}
 			return c;
 		}
+		c = new CloudBack { Alpha = 1f };
 		// our own until the game's can be found
 		GameObject f = new GameObject("Cloud");
 		f.layer = UiPass.Layer;
@@ -261,6 +180,111 @@ internal static partial class Backpack
 	}
 
 	// the effect's width and height (in the parent's space) after a second of play
+	private static Vector2? cloudNatural;
+
+	// the tool wheel's cloud (its puffs only), at `at` in parent, grown to cover `cover` (its local size); onTop: over
+	// everything; null when the game's effect can't be found
+	private static CloudBack MakeCloud(Transform parent, Vector3 at, Vector2 cover, int queue, bool onTop, int layer)
+	{
+		GameObject fx = WheelCloud();
+		if (fx == null)
+		{
+			return null;
+		}
+		CloudBack c = new CloudBack { Alpha = 1f };
+		GameObject g = Object.Instantiate(fx);
+		g.name = "VR_NoteCloud";
+		c.T = g.transform;
+		c.T.position = Vector3.zero;
+		c.T.rotation = Quaternion.identity;
+		c.T.localScale = Vector3.one;
+		SetLayer(c.T, layer);
+		// any animator on it would play the effect's own end, and lights flash: the particles only
+		foreach (Animator a in g.GetComponentsInChildren<Animator>(true))
+		{
+			a.enabled = false;
+		}
+		foreach (Light l in g.GetComponentsInChildren<Light>(true))
+		{
+			l.enabled = false;
+		}
+		// the cloud's own puffs only: the bright parts (flashes, sparkles, glows) left out
+		List<ParticleSystem> kept = new List<ParticleSystem>();
+		List<string> parts = new List<string>();
+		foreach (ParticleSystem ps in g.GetComponentsInChildren<ParticleSystem>(true))
+		{
+			bool bright = Bright(ps, out string why);
+			parts.Add(ps.name + (bright ? " (left out: " + why + ")" : ""));
+			if (bright)
+			{
+				ps.gameObject.SetActive(false);
+				continue;
+			}
+			kept.Add(ps);
+		}
+		if (kept.Count == 0)
+		{
+			// all of it looked bright: keep it all rather than nothing
+			foreach (ParticleSystem ps in g.GetComponentsInChildren<ParticleSystem>(true))
+			{
+				ps.gameObject.SetActive(true);
+				kept.Add(ps);
+			}
+			parts.Add("all kept");
+		}
+		c.Particles = kept.ToArray();
+		if (!cloudLogged)
+		{
+			Plugin.L.LogInfo("Backpack: the tool wheel cloud's parts: " + string.Join(", ", parts));
+		}
+		foreach (ParticleSystem ps in c.Particles)
+		{
+			ParticleSystem.MainModule main = ps.main;
+			main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+			main.simulationSpace = ParticleSystemSimulationSpace.Local;
+			main.loop = true;
+			ParticleSystemRenderer r = ps.GetComponent<ParticleSystemRenderer>();
+			if (r != null)
+			{
+				Material[] ms = r.materials;
+				foreach (Material m in ms)
+				{
+					if (m != null)
+					{
+						m.renderQueue = queue;
+						if (onTop)
+						{
+							m.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
+							m.SetFloat("_ZTest", (float)CompareFunction.Always);
+						}
+					}
+				}
+			}
+		}
+		// its size once settled (measured once, on its own at scale 1), then grown (never shrunk) to cover
+		if (cloudNatural == null)
+		{
+			cloudNatural = CloudSize(c, c.T);
+		}
+		Vector2 natural = cloudNatural.Value;
+		float grow = Mathf.Max(1f, Mathf.Max(cover.x / Mathf.Max(1e-3f, natural.x), cover.y / Mathf.Max(1e-3f, natural.y)));
+		c.T.SetParent(parent, false);
+		c.T.localPosition = at;
+		c.T.localRotation = Quaternion.identity;
+		c.T.localScale = new Vector3(grow, grow, grow);
+		foreach (ParticleSystem ps in c.Particles)
+		{
+			ps.Play(true);
+		}
+		if (!cloudLogged)
+		{
+			cloudLogged = true;
+			Plugin.L.LogInfo("Backpack: note cloud from the tool wheel's effect " + fx.name + ": " + c.Particles.Length + " particle systems, "
+				+ natural.ToString("F3") + " m, grown x" + grow.ToString("F2") + " to cover " + cover.ToString("F3") + " m");
+		}
+		return c;
+	}
+
 	private static Vector2 CloudSize(CloudBack c, Transform parent)
 	{
 		Bounds? all = null;

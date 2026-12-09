@@ -26,7 +26,8 @@ namespace DreamlightVR;
 //    the item shaking before it flies back, and what to do instead on a small panel in your view. While you hold an item that hand's trigger doesn't reach the game.
 //  - Split a stack: holding a stack in one hand, grip at it with the other hand and pull apart: the further you pull
 //    (up to [UI] BackpackSplitPull), the more the second hand takes (1 up to all but one, a tick on each change).
-//    Letting either hand go fixes the split; each part is then an item held on its own.
+//    Letting either hand go splits it, as the game's Split does: the part pulled off goes to the first empty slot,
+//    the rest back to its own; no empty slot: the "no" and both back.
 // The fingertip (FingerPoint) is for the buttons only: page tabs and buying.
 internal static partial class Backpack
 {
@@ -237,6 +238,46 @@ internal static partial class Backpack
 		return true;
 	}
 
+	// a split let go (by hand `by`): the part in hand `part` to the first empty slot, the rest (hand `rest`) back
+	private static void FinishSplit(Hand by, Hand part, Hand rest)
+	{
+		Held p = held[(int)part];
+		int e = FirstEmpty(p.Slot);
+		string how;
+		if (e < 0)
+		{
+			No(by, "No free slot to split");
+			FlyBack(part, true);
+			FlyBack(rest, true);
+			how = "not split: no empty slot, both back";
+		}
+		else
+		{
+			try
+			{
+				if (MoveInBag(p.Slot, e, p.Amount))
+				{
+					p.Slot = e;
+					how = "split to slot " + e;
+					Controls.Haptic(part, 0.3f, 0.03f);
+					Controls.Haptic(rest, 0.3f, 0.03f);
+				}
+				else
+				{
+					how = "not split (no inventory), both back";
+				}
+			}
+			catch (Exception ex)
+			{
+				Warn("split", ex);
+				how = "the split failed, both back";
+			}
+			FlyBack(part);
+			FlyBack(rest);
+		}
+		Plugin.L.LogInfo("Backpack: split let go: " + p.Amount + " of item " + p.Id + ": " + how);
+	}
+
 	private static Hand Other(Hand h) => h == Hand.Main ? Hand.Off : Hand.Main;
 
 	// while both hands hold the parts: the pull sets this hand's share, the rest stays in the other
@@ -269,6 +310,17 @@ internal static partial class Backpack
 	private static void LetGo(Hand h)
 	{
 		Held hd = held[(int)h];
+		Held other = held[(int)Other(h)];
+		if (hd.SplitOf != null && other == hd.SplitOf)
+		{
+			FinishSplit(h, h, Other(h));
+			return;
+		}
+		if (other?.SplitOf == hd)
+		{
+			FinishSplit(h, Other(h), h);
+			return;
+		}
 		Vector3 v = HandVelocity(h);
 		Vector3 away = HandT(h).position - BagCentre();
 		bool outwards = Vector3.Dot(v, away) > 0f;

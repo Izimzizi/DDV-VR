@@ -143,7 +143,7 @@ internal static partial class SettingsMenu
 		Slider("  split: pull for all but one (m)", Plugin.BackpackSplitPull, 0.05f, 0.15f, 0.8f, "0.00");
 		Options("  hovered item", Plugin.BackpackHoverMotion, "Sway: rocks and bobs gently. Spin: turns slowly. Off: still.");
 		Options("  markers", Plugin.BackpackMarkerPlace, "Front: a little in front of each item's middle. Clear: further, clear of the item. Beside: at its middle.");
-		Options("  markers drawn", Plugin.BackpackMarkerDraw, "OverItem: always over the item (your hand still covers them). Depth: like everything else, the item can cover them.");
+		Options("  slots", Plugin.BackpackSlotLook, "Ring: a faint disc. Cloud: a puff of the tool wheel's cloud (a test).");
 		Options("  items", Plugin.BackpackItemsPlace, "Front: in front of the bag. Above: over its opening.");
 		Slider("  items in front of the bag (m)", Plugin.BackpackPanelGap, 0.01f, 0.02f, 0.5f, "0.00");
 		Options("  layout", Plugin.BackpackLayout, "Blocks: the game's sets of 7 as blocks of 4 over 3. Rows: rows of slots.");
