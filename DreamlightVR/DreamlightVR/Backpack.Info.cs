@@ -165,17 +165,18 @@ internal static partial class Backpack
 		return parts.Count > 0 ? parts : null;
 	}
 
-	// the markers on a spot: quest at its top right, gift at its top left
+	// the markers on a spot, beside the item's model at its depth (so they belong to the item, not to the slot's
+	// ring in front of it): quest at its top right, gift at its top left
 	private static void SpotMarks(Spot spot, float size)
 	{
 		ReadMarkerSprites();
 		if (spot.Slot.Quest)
 		{
-			Marker(spot.T, questParts, "!", new Color(1f, 0.85f, 0.25f), new Vector3(size * 0.5f, size * 0.5f, -size * 0.3f), size * 0.45f);
+			Marker(spot.T, questParts, "!", new Color(1f, 0.85f, 0.25f), new Vector3(size * 0.45f, size * 0.35f, 0f), size * 0.35f);
 		}
 		if (spot.Slot.Gift)
 		{
-			Marker(spot.T, giftParts, "♥", new Color(1f, 0.45f, 0.6f), new Vector3(-size * 0.5f, size * 0.5f, -size * 0.3f), size * 0.45f);
+			Marker(spot.T, giftParts, "♥", new Color(1f, 0.45f, 0.6f), new Vector3(-size * 0.45f, size * 0.35f, 0f), size * 0.35f);
 		}
 	}
 

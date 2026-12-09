@@ -4,9 +4,9 @@ using UnityEngine.Rendering;
 
 namespace DreamlightVR;
 
-// The cloud behind the backpack's notes ("no") and item cards: the game's own tool cloud (the purple cloud of the
-// tool wheel, HandVfx.CloudTexture: its particle texture, one tile of it per puff) as a few overlapping puffs; our
-// own soft cloud shape (Shapes.Cloud) until the tool cloud has been seen. Drawn over everything (no depth test).
+// The cloud behind the backpack's notes ("no") and item cards: the game's own tool cloud (the purple cloud a tool
+// comes out of, HandVfx.CloudTexture: its particle texture from the tools' own effect prefab, one tile of it per
+// puff) as a few overlapping puffs; our own soft cloud shape (Shapes.Cloud) if no tool is loaded. Drawn over everything (no depth test).
 internal static partial class Backpack
 {
 	private sealed class CloudBack

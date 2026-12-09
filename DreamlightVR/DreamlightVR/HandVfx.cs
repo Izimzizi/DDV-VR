@@ -118,11 +118,41 @@ internal static class HandVfx
 	public static Vector4 CloudTile { get; private set; } = new Vector4(1f, 1f, 0f, 0f);
 	public static Color CloudColor { get; private set; } = Color.white;
 
-	/// <summary>Look for the tool cloud's particles under the hand's VFX anchor (they stay there once played).</summary>
+	/// <summary>Find the tool cloud's look: from the game's tool prefab of that cloud (Tool._equipHandVFXPrefab, the
+	/// cloud the game plays on the hand when a tool comes out; every tool has it), else from its particles under the
+	/// hand's VFX anchor once played.</summary>
 	public static void FindCloudLook()
 	{
+		if (CloudTexture != null)
+		{
+			return;
+		}
+		try
+		{
+			foreach (Mdl.Avatar.Tool t in Resources.FindObjectsOfTypeAll<Mdl.Avatar.Tool>())
+			{
+				GameObject fx = t != null ? t._equipHandVFXPrefab : null;
+				if (fx == null)
+				{
+					continue;
+				}
+				foreach (ParticleSystem ps in fx.GetComponentsInChildren<ParticleSystem>(true))
+				{
+					ReadCloudLook(ps);
+					if (CloudTexture != null)
+					{
+						Plugin.L.LogInfo("Tool cloud look: from the tool's hand effect " + fx.name + " (" + t.GetIl2CppType().Name + ")");
+						return;
+					}
+				}
+			}
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("Tool cloud look: " + ex.Message);
+		}
 		ReadNodes();
-		if (CloudTexture != null || !Alive(cloud))
+		if (!Alive(cloud))
 		{
 			return;
 		}
