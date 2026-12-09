@@ -169,19 +169,22 @@ internal static partial class Backpack
 		return parts.Count > 0 ? parts : null;
 	}
 
-	// the markers on a spot, at the item's corners just in front of its model and drawn over it (no depth test), so
-	// they are never inside it: gift at its top left, quest at its bottom right
+	// the markers on a spot, at the item's corners: gift at its top left, quest at its bottom right. [UI]
+	// BackpackMarkerPlace: Front = in front of the model, clear of it however it turns (with depth, so your hand still
+	// covers them); Beside = at the model's middle depth, as before
+	private static float MarkerZ(float size) => Plugin.BackpackMarkerPlace.Value == "Beside" ? 0f : -size * 0.6f;
 	private static void SpotMarks(Spot spot, float size)
 	{
 		ReadMarkerSprites();
+		float z = MarkerZ(size);
 		if (spot.Slot.Quest)
 		{
 			// bottom right, as in the inventory (the top right has the amount)
-			Marker(spot.T, questParts, "!", new Color(1f, 0.85f, 0.25f), new Vector3(size * 0.45f, -size * 0.35f, -size * 0.3f), size * 0.35f);
+			Marker(spot.T, questParts, "!", new Color(1f, 0.85f, 0.25f), new Vector3(size * 0.45f, -size * 0.35f, z), size * 0.35f);
 		}
 		if (spot.Slot.Gift)
 		{
-			Marker(spot.T, giftParts, "♥", new Color(1f, 0.45f, 0.6f), new Vector3(-size * 0.45f, size * 0.35f, -size * 0.3f), size * 0.35f);
+			Marker(spot.T, giftParts, "♥", new Color(1f, 0.45f, 0.6f), new Vector3(-size * 0.45f, size * 0.35f, z), size * 0.35f);
 		}
 	}
 
@@ -190,8 +193,9 @@ internal static partial class Backpack
 		if (parts == null)
 		{
 			TextMeshPro t = Text(parent, fallback, 0.16f, new Vector2(size, size), at);
+			t.name = "Marker";
 			t.color = color;
-			OnTop(t, 3110);
+			t.fontMaterial.renderQueue = 3110;
 			return;
 		}
 		GameObject g = new GameObject("Marker");
@@ -211,8 +215,7 @@ internal static partial class Backpack
 			r.color = p.Color;
 			Vector3 b = p.Sprite.bounds.size;
 			q.transform.localScale = new Vector3(b.x > 1e-5f ? p.Size.x * size / b.x : 1f, b.y > 1e-5f ? p.Size.y * size / b.y : 1f, 1f);
-			// over the item's model however it turns (no depth test)
-			Material m = OnTopMaterial(3100 + i, Color.white);
+			Material m = Util.MakeUnlitMaterial(Color.white, 3100 + i);
 			if (m != null)
 			{
 				r.sharedMaterial = m;
@@ -267,14 +270,14 @@ internal static partial class Backpack
 	{
 		ReadCounter();
 		float d = size * 0.35f;
-		TextMeshPro t = Text(parent, "", 0.09f, new Vector2(d * 0.78f, d * 0.6f), new Vector3(size * 0.45f, size * 0.35f, -size * 0.3f));
+		TextMeshPro t = Text(parent, "", 0.09f, new Vector2(d * 0.78f, d * 0.6f), new Vector3(size * 0.45f, size * 0.35f, MarkerZ(size)));
 		t.color = counterInk;
 		t.fontStyle = FontStyles.Bold;
 		t.enableAutoSizing = true;
 		t.fontSizeMin = 0.02f;
 		t.fontSizeMax = 0.09f;
-		// over its badge and the item's model (no depth test; drawn in queue order)
-		OnTop(t, 3060);
+		// over its badge (both see-through, drawn in queue order)
+		t.fontMaterial.renderQueue = 3060;
 		GameObject b = new GameObject("Badge");
 		b.layer = t.gameObject.layer;
 		b.transform.SetParent(t.transform, false);
@@ -285,7 +288,7 @@ internal static partial class Backpack
 		r.color = counterColor;
 		Vector3 sz = r.sprite.bounds.size;
 		b.transform.localScale = new Vector3(d / Mathf.Max(1e-5f, sz.x), d / Mathf.Max(1e-5f, sz.y), 1f);
-		Material m = OnTopMaterial(3050, Color.white);
+		Material m = Util.MakeUnlitMaterial(Color.white, 3050);
 		if (m != null)
 		{
 			r.sharedMaterial = m;

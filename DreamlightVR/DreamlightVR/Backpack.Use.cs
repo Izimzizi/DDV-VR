@@ -727,11 +727,12 @@ internal static partial class Backpack
 		{
 			Transform copy = UnityEngine.Object.Instantiate(sp.Inner.gameObject).transform;
 			copy.SetParent(hd.T, false);
-			copy.localPosition = sp.Inner.localPosition;
-			copy.localRotation = sp.Inner.localRotation;
+			copy.localPosition = sp.InnerPos;
+			copy.localRotation = sp.InnerRot;
 			copy.localScale = sp.Inner.localScale;
 			hd.Model = copy;
 		}
+		CopyMarkers(sp.T, hd.T);
 		float size = Plugin.BackpackItemSize.Value;
 		hd.Count = CountBadge(hd.T, size);
 		hd.Shown = -1;
@@ -752,11 +753,45 @@ internal static partial class Backpack
 			copy.localScale = from.Model.localScale;
 			hd.Model = copy;
 		}
+		CopyMarkers(from.T, hd.T);
 		hd.T.position = from.T.position;
 		hd.T.rotation = from.T.rotation;
 		hd.T.localScale = from.T.localScale;
 		hd.Count = CountBadge(hd.T, Plugin.BackpackItemSize.Value);
 		hd.Shown = -1;
+	}
+
+	// the quest and gift markers go with the item into the hand (copies, where they are on the slot)
+	private static void CopyMarkers(Transform from, Transform to)
+	{
+		for (int i = 0; i < from.childCount; i++)
+		{
+			Transform c = from.GetChild(i);
+			if (c.name != "Marker")
+			{
+				continue;
+			}
+			Transform m = UnityEngine.Object.Instantiate(c.gameObject).transform;
+			m.name = "Marker";
+			m.SetParent(to, false);
+			m.localPosition = c.localPosition;
+			m.localRotation = c.localRotation;
+			m.localScale = c.localScale;
+			m.gameObject.SetActive(true);
+		}
+	}
+
+	// a slot's markers shown while something is left in it
+	private static void ShowMarkers(Transform spot, bool on)
+	{
+		for (int i = 0; i < spot.childCount; i++)
+		{
+			Transform c = spot.GetChild(i);
+			if (c.name == "Marker" && c.gameObject.activeSelf != on)
+			{
+				c.gameObject.SetActive(on);
+			}
+		}
 	}
 
 	private static void Release(Hand h)
@@ -854,6 +889,7 @@ internal static partial class Backpack
 			if (sp.Inner != null && !sp.Inner.WasCollected)
 			{
 				sp.Inner.gameObject.SetActive(left > 0);
+				ShowMarkers(sp.T, left > 0);
 			}
 			if (sp.Count != null)
 			{

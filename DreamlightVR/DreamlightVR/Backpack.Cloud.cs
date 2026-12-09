@@ -98,6 +98,7 @@ internal static partial class Backpack
 	private static Transform cloud, mainCloud, petCloud, tabRow;
 	private static Vector3 petHome;
 	private static bool cloudDirty = true;
+	private static string markersBuilt;
 	private static Spot hovered;
 	private static readonly bool[] tabArmed = { true, true };
 	private static Material discMat;
@@ -341,6 +342,11 @@ internal static partial class Backpack
 
 	private static void CloudTick()
 	{
+		// a marker place changed in the settings: built again, to compare
+		if (Plugin.BackpackMarkerPlace.Value != markersBuilt && markersBuilt != null)
+		{
+			cloudDirty = true;
+		}
 		// our own actions read the inventory again a moment later too, whatever the events do
 		for (int i = refreshAt.Count - 1; i >= 0; i--)
 		{
@@ -490,7 +496,7 @@ internal static partial class Backpack
 			t.T = tg.transform;
 			t.T.SetParent(tabRow, false);
 			t.T.localPosition = new Vector3(0f, -i * (TabD + 0.008f), 0f);
-			t.Back = Quad(t.T, "Back", new Vector2(TabD, TabD), new Color(1f, 1f, 1f, 0.25f));
+			t.Back = Quad(t.T, "Back", new Vector2(TabD, TabD), new Color(1f, 1f, 1f, 0.55f));
 			Text(t.T, (i + 1).ToString(), 0.15f, new Vector2(TabD, TabD), Vector3.back * 0.001f);
 			tabs.Add(t);
 		}
@@ -502,6 +508,10 @@ internal static partial class Backpack
 		// UiAntiAliasing) it would be laid over the world, its slot discs over the models. The notes and the item card
 		// stay in the UI's pass, over everything.
 		SetLayer(cloud, 0);
+		// and after the world's see-through things (smoke, mist, glows), so they draw over the panel only where they
+		// are in front of it, not over all of it: its see-through parts (rings, buttons, texts, markers) 500 queues on
+		AfterWorld(cloud);
+		markersBuilt = Plugin.BackpackMarkerPlace.Value;
 		// the items come up out of the bag when it comes out and when the page changes (not when an item changes)
 		riseStart = riseArmed ? (riseOpening ? openedAt + RiseDelayOut : Time.unscaledTime) : -100f;
 		riseSlow = riseArmed && riseOpening;
@@ -939,6 +949,33 @@ internal static partial class Backpack
 		}
 	}
 
+	private static void AfterWorld(Transform t)
+	{
+		foreach (TextMeshPro tm in t.GetComponentsInChildren<TextMeshPro>(true))
+		{
+			Material fm = tm != null ? tm.fontMaterial : null;
+			if (fm != null && fm.renderQueue >= 2450 && fm.renderQueue < 3500)
+			{
+				fm.renderQueue += 500;
+			}
+		}
+		foreach (Renderer r in t.GetComponentsInChildren<Renderer>(true))
+		{
+			// texts done above, through their own material
+			if (r == null || r.GetComponent<TextMeshPro>() != null)
+			{
+				continue;
+			}
+			foreach (Material m in r.materials)
+			{
+				if (m != null && m.renderQueue >= 2450 && m.renderQueue < 3500)
+				{
+					m.renderQueue += 500;
+				}
+			}
+		}
+	}
+
 	// [UI] BackpackHoverMotion: the hovered item sways gently (rocking and bobbing) or turns slowly, easing in and out
 	// with the hover; Off keeps it still
 	private static void HoverMotion(Spot sp, float dt)
@@ -1025,7 +1062,7 @@ internal static partial class Backpack
 		{
 			if (t.Back != null && t.Page >= 0)
 			{
-				t.Back.material.color = new Color(1f, 1f, 1f, t.Page == page ? 0.55f : 0.2f);
+				t.Back.material.color = new Color(1f, 1f, 1f, t.Page == page ? 0.92f : 0.55f);
 			}
 		}
 	}
