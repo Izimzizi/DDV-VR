@@ -39,7 +39,7 @@ internal static partial class HeldItem
 	private const float StillTurn = 1f;
 	private const int StillFrames = 8;
 	private const float MinSettle = 0.2f;
-	private const float MaxHide = 2f;
+	private const float MaxHide = 2.5f;
 	// the grow-in: long enough to see it pop up in front of you (0.15 s was too quick), with a small overshoot; it
 	// can be taken while it grows
 	private const float AppearTime = 0.4f;
@@ -143,6 +143,11 @@ internal static partial class HeldItem
 			all &= s.Frames >= StillFrames;
 		}
 		float off = InFist();
+		// the game's equip (Tool.Equip: the take-out animation and its summon effect, Tool.IsEquippingTool) has to
+		// be over: build 22 showed the can and shovel once still and in the fist (0.42 s), the game's equip then
+		// still showed them, flashing; only the pickaxe's equip was over by then
+		bool equipping = Equipping();
+		all &= !equipping;
 		// the rod's grip bone: not until the rod has settled in the game's hand (its place kept, FloatPlace); build 16
 		// showed it after 0.2 s, before the rod settled, and it then jumped
 		foreach (GrabRel g in grabRel.Values)
@@ -169,11 +174,25 @@ internal static partial class HeldItem
 		else if (age >= MaxHide)
 		{
 			pickSettled = true;
-			Plugin.L.LogInfo("Grab: " + HeldName + " not settled in the game's hand after " + MaxHide + " s (still: " + all + ", handle " + (off * 100f).ToString("0.0") + " cm from the fist) - shown as it is");
+			Plugin.L.LogInfo("Grab: " + HeldName + " not settled in the game's hand after " + MaxHide + " s (equipping: " + equipping + ", still: " + all + ", handle " + (off * 100f).ToString("0.0") + " cm from the fist) - shown as it is");
 		}
 		if (pickSettled)
 		{
 			appearFrom = Time.unscaledTime;
+		}
+	}
+
+	// The game is still equipping the tool (Tool.IsEquippingTool; false for what isn't a Tool).
+	private static bool Equipping()
+	{
+		try
+		{
+			Mdl.Avatar.Tool t = Game.LocalPlayer?.Toolbox?.EquippedTool;
+			return t != null && t.IsEquippingTool;
+		}
+		catch
+		{
+			return false;
 		}
 	}
 

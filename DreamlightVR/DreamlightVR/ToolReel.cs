@@ -270,6 +270,10 @@ internal static class ToolReel
 	private static float alongAvg;
 	// per log: frames counted, and those not counted (circle too small, sense unclear, jump)
 	private static int fCounted, fSmall, fUnclear, fJump;
+	// the crank's arm (the knob's distance from the axle, from the model when taken): a hand going round a circle
+	// smaller than that turns the reel less, as far as it would turn a real crank of that length (build 22: a small
+	// move of the hand turned it 45 degrees, round a middle that had caught up with the hand)
+	private static float crankR = 0.05f;
 	private static Vector3 fc;
 	private static Vector3 fPrev;
 	private static bool fPrevOk;
@@ -289,6 +293,7 @@ internal static class ToolReel
 			if (RodModel.Knob(out Vector3 knob))
 			{
 				Vector3 k = knob - centre;
+				crankR = Mathf.Clamp(Vector3.ProjectOnPlane(k, axle).magnitude, 0.03f, 0.1f);
 				turned += Mathf.DeltaAngle(Mathf.Atan2(Vector3.Dot(k, v), Vector3.Dot(k, u)) * Mathf.Rad2Deg, Mathf.Atan2(y, x) * Mathf.Rad2Deg);
 			}
 			// turning it to your hand is not cranking
@@ -334,7 +339,7 @@ internal static class ToolReel
 			else
 			{
 				fCounted++;
-				Turn(Mathf.Sign(alongAvg) * turn, main);
+				Turn(Mathf.Sign(alongAvg) * turn * Mathf.Min(1f, lastRadius / crankR), main);
 			}
 		}
 		fPrev = r;
