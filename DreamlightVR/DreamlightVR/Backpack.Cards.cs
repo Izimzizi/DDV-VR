@@ -22,6 +22,10 @@ internal static partial class Backpack
 		// bound to a ring: its slot's item size (0: not); the puff count set
 		public float Ring;
 		public int Count;
+		// time not placed yet (BackpackCloudEvery), the frames since; the puffs' own speed set
+		public float Owed;
+		public int Frames;
+		public float Life = -1f;
 		public Material Flat;
 		public float Alpha;
 	}
@@ -331,7 +335,18 @@ internal static partial class Backpack
 		{
 			return;
 		}
-		float dt = Time.unscaledDeltaTime;
+		// placed every BackpackCloudEvery frames, with the time owed since
+		c.Owed += Time.unscaledDeltaTime;
+		int every = Mathf.Clamp(Mathf.RoundToInt(Plugin.BackpackCloudEvery.Value), 1, 4);
+		if (++c.Frames < every)
+		{
+			return;
+		}
+		c.Frames = 0;
+		float dt = c.Owed;
+		c.Owed = 0f;
+		// the puffs' own life (coming, fading, going) slowed: their circling is ours and keeps its speed
+		float life = Mathf.Clamp(Plugin.BackpackCloudLife.Value, 0.05f, 2f);
 		float r = c.Ring * Mathf.Max(0.01f, Plugin.BackpackCloudRadius.Value);
 		float band = Mathf.Clamp(Plugin.BackpackCloudBand.Value, 0f, 0.45f);
 		float want = c.Ring * Mathf.Max(0.005f, Plugin.BackpackCloudPuff.Value);
@@ -346,6 +361,11 @@ internal static partial class Backpack
 			if (ps == null || ps.WasCollected)
 			{
 				continue;
+			}
+			if (c.Life != life)
+			{
+				ParticleSystem.MainModule main = ps.main;
+				main.simulationSpeed = life;
 			}
 			if (c.Count != count)
 			{
@@ -385,6 +405,7 @@ internal static partial class Backpack
 			ps.SetParticles(ringBuf, n);
 		}
 		c.Count = count;
+		c.Life = life;
 	}
 
 	private static Vector2 CloudSize(CloudBack c, Transform parent)

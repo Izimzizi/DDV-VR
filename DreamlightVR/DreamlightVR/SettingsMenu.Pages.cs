@@ -146,9 +146,11 @@ internal static partial class SettingsMenu
 		Options("  slots", Plugin.BackpackSlotLook, "Ring: a faint disc. Cloud: a ring of the tool wheel's cloud circling it (a test).");
 		Slider("    cloud ring size", Plugin.BackpackCloudRadius, 0.02f, 0.2f, 0.8f, "0.00");
 		Slider("    cloud band width", Plugin.BackpackCloudBand, 0.01f, 0f, 0.4f, "0.00");
-		Slider("    cloud puff size", Plugin.BackpackCloudPuff, 0.01f, 0.05f, 0.6f, "0.00");
+		Slider("    cloud puff size", Plugin.BackpackCloudPuff, 0.01f, 0.05f, 1.2f, "0.00");
 		Slider("    cloud puffs", Plugin.BackpackCloudCount, 1f, 4f, 60f, "0");
 		Slider("    cloud speed", Plugin.BackpackCloudSpeed, 0.1f, 0f, 5f, "0.0");
+		Slider("    cloud puff life pace", Plugin.BackpackCloudLife, 0.05f, 0.05f, 1.5f, "0.00");
+		Slider("    cloud update every (frames)", Plugin.BackpackCloudEvery, 1f, 1f, 4f, "0");
 		Options("  items", Plugin.BackpackItemsPlace, "Front: in front of the bag. Above: over its opening.");
 		Slider("  items in front of the bag (m)", Plugin.BackpackPanelGap, 0.01f, 0.02f, 0.5f, "0.00");
 		Options("  layout", Plugin.BackpackLayout, "Blocks: the game's sets of 7 as blocks of 4 over 3. Rows: rows of slots.");
