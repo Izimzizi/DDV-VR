@@ -304,8 +304,8 @@ internal static partial class Backpack
 
 	// a cloud bound to a ring of radius r around its middle (its parent's plane): the game strips the particle modules'
 	// setters (shape, velocity), so its puffs are put on the ring by hand each frame (RingTick): a new one (still near
-	// the middle) gets a random place on it and a distance from the middle of 0.85 to 1.15 r, which also sets its speed
-	// round (each its own); fewer and smaller than the note's
+	// the middle) gets a random place on it and a distance from the middle of 0.94 to 1.06 r, which also sets its speed
+	// round (each its own); small (RingPuff r across, all its life) so each slot's ring stays apart from its neighbours'
 	private static void BindToRing(CloudBack c, float r)
 	{
 		c.Ring = r;
@@ -315,13 +315,16 @@ internal static partial class Backpack
 			ps.transform.localRotation = Quaternion.identity;
 			ps.transform.localScale = Vector3.one;
 			ParticleSystem.MainModule main = ps.main;
-			main.maxParticles = 14;
-			main.startSizeMultiplier = r * 0.7f;
+			main.maxParticles = 20;
+			main.startSizeMultiplier = r * RingPuff;
 			main.startSpeedMultiplier = 0f;
 			ParticleSystem.EmissionModule em = ps.emission;
-			em.rateOverTime = new ParticleSystem.MinMaxCurve(10f);
+			em.rateOverTime = new ParticleSystem.MinMaxCurve(14f);
 		}
 	}
+
+	// a ring puff's size, times the ring's radius
+	private const float RingPuff = 0.45f;
 
 	private static Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<ParticleSystem.Particle> ringBuf;
 
@@ -349,14 +352,20 @@ internal static partial class Backpack
 				if (f < 0.5f)
 				{
 					a = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-					f = UnityEngine.Random.Range(0.85f, 1.15f);
+					f = UnityEngine.Random.Range(0.94f, 1.06f);
 				}
 				else
 				{
 					a = Mathf.Atan2(pos.y, pos.x);
 				}
-				a += (0.8f + (f - 0.85f) / 0.3f) * dt;
+				a += (0.8f + (f - 0.94f) / 0.12f) * dt;
 				q.position = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * (c.Ring * f);
+				// the same size all its life: the effect's own growing (its size over lifetime can't be switched off
+				// here) undone
+				float want = c.Ring * RingPuff;
+				q.startSize = want;
+				float grown = q.GetCurrentSize(ps) / want;
+				q.startSize = grown > 1e-3f ? Mathf.Clamp(want / grown, want * 0.1f, want * 3f) : want;
 				q.velocity = Vector3.zero;
 				ringBuf[i] = q;
 			}

@@ -655,7 +655,7 @@ internal static partial class Backpack
 		// tool wheel's cloud around it, circling it
 		if (Plugin.BackpackSlotLook.Value == "Cloud")
 		{
-			spot.Ring = MakeCloud(spot.T, Vector3.forward * size * 0.4f, Vector2.zero, 3000, false, 0, size * 0.55f);
+			spot.Ring = MakeCloud(spot.T, Vector3.forward * size * 0.4f, Vector2.zero, 3000, false, 0, size * 0.42f);
 		}
 		if (spot.Ring == null)
 		{
