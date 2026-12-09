@@ -92,14 +92,13 @@ becomes that version's section, and the release notes on GitHub are taken from i
   `BackpackThrowSpeed`, `BackpackUseHold`, `BackpackEatHold`, `BackpackHold`, `BackpackHoldTurn`. The companion's
   slots go lower under the items, leaving a gap to grab the handle, or at the handle or beside the items (`[UI]
   BackpackCompanionPlace`), facing you, moved and turned to taste (`[UI] BackpackCompanionX` / `Y` / `Z` / `Turn` /
-  `Tilt`). The items and slots are drawn with the world, so they stay right with the UI drawn apart (`[Camera]
-  UiAntiAliasing`). A bag left behind goes back to your back when you walk away from it, shrinking to a ball that
-  flies over your shoulder or flying back whole (`[UI] BackpackFlyBack`), and stays out while the VR settings are
-  open. Each item's amount is on a badge at its top right, as in the inventory. Split a stack by gripping it with
-  your other hand and pulling apart: the further you pull, the more you take (`[UI] BackpackSplitPull`); let go and
-  the part goes to an empty slot, like the game's Split. The item your hand is at sways gently or turns slowly
-  (`[UI] BackpackHoverMotion`). Each slot is marked by a ring of the tool wheel's cloud (`[UI] BackpackSlotLook2`,
-  `BackpackCloud*`; or a plain disc).
+  `Tilt`). The items and slots are drawn as the VR UI is (`[Camera] UiAntiAliasing2`). A bag left behind goes back
+  to your back when you walk away from it, shrinking to a ball that flies over your shoulder or flying back whole
+  (`[UI] BackpackFlyBack`), and stays out while the VR settings are open. Each item's amount is on a badge at its
+  top right, as in the inventory. Split a stack by gripping it with your other hand and pulling apart: the further
+  you pull, the more you take (`[UI] BackpackSplitPull`); let go and the part goes to an empty slot, like the game's
+  Split. The item your hand is at sways gently or turns slowly (`[UI] BackpackHoverMotion`). Each slot is marked by
+  a ring of the tool wheel's cloud (`[UI] BackpackSlotLook2`, `BackpackCloud*`; or a plain disc).
 - **Tool ring**: holding the tool button shows your real tools in a ring around your hand instead of the flat
   wheel; reach into one to pick it (it grows and turns), let go of the button to take it. The stick still works.
   `[UI] ToolRing`, `ToolRingRadius`, `ToolRingModelSize`. The emote wheel stays the game's wheel, on the HUD screen.
@@ -126,9 +125,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   `LICENSES README.txt`). Changes apply live. The flat game camera stays without MSAA.
   DLSS Quality / Balanced / Performance draw the eyes at 67 / 58 / 50 % size per side and let DLSS bring them up to
   the headset's resolution (faster; the same `DlssPreset`; textures get a matching mip bias).
-  `[Camera] UiAntiAliasing` keeps the VR UI (UI screen, world prompts) out of the world's anti-aliasing:
+  `[Camera] UiAntiAliasing2` keeps the VR UI (UI screen, world prompts) out of the world's anti-aliasing:
   it is drawn on its own and laid over each eye afterwards, so TAA / DLAA don't smear it and FXAA / SMAA don't blur
-  its text (Auto: with those modes; the UI is then always on top, so world prompts show through walls). (#18, #19)
+  its text, against the world's depth (see "One setting for the VR UI's anti-aliasing"). (#18, #19)
 - **Diorama view** (replaces the Normal view): the valley as a model on a table in front of you, your character in
   the middle. One grip drags it, both grips zoom and turn it, the right stick turns it in steps and zooms
   (`[Diorama] Scale`, `TableTop` above your real floor, `TableDistance`). Cutscenes still show the
