@@ -36,6 +36,9 @@ internal static partial class HeldItem
 
 		/// <summary>The grip point, inside the fist.</summary>
 		public Vector3 G;
+
+		/// <summary>The palm's way (square to F and T).</summary>
+		public Vector3 P;
 	}
 
 	// per hand bone, read once (cleared when the bones are found again)
@@ -75,10 +78,29 @@ internal static partial class HeldItem
 		return bone != null && leftBone != null && !leftBone.WasCollected && bone.Pointer == leftBone.Pointer;
 	}
 
+	// The hand holding tools now: [Hands] ToolsHand, or (grabbing) the hand that took the tool this pick. Changing the
+	// setting takes over again.
+	private static string toolsSideNow;
+	private static string toolsSetting;
+
+	internal static bool ToolsLeftNow
+	{
+		get
+		{
+			string set = Plugin.ToolsHand.Value;
+			if (set != toolsSetting)
+			{
+				toolsSetting = set;
+				toolsSideNow = null;
+			}
+			return (toolsSideNow ?? set) == "Left";
+		}
+	}
+
 	/// <summary>Which controller a hand bone follows (left = true).</summary>
 	internal static bool OnLeftController(Transform bone)
 	{
-		bool toolsLeft = Plugin.ToolsHand.Value == "Left";
+		bool toolsLeft = ToolsLeftNow;
 		bool itemLeft = IsLeftBone(itemHand);
 		bool swap = itemLeft != toolsLeft;
 		bool boneLeft = IsLeftBone(bone);
@@ -193,6 +215,7 @@ internal static partial class HeldItem
 			g.F = f;
 			g.T = t;
 			g.G = f * (GripAlong * len) + palm * (GripTowardsPalm * len);
+			g.P = palm;
 			g.Ok = true;
 			Plugin.L.LogInfo("Hand grip of " + bone.name + ": " + len.ToString("0.000") + " m to the knuckles, " + count + " fingers");
 		}
@@ -283,7 +306,17 @@ internal static partial class HeldItem
 	private static void PlaceOtherHand()
 	{
 		Transform other = OtherHandBone;
-		if (other == null || !HandTarget(other, out Vector3 p, out Quaternion r))
+		if (other == null)
+		{
+			return;
+		}
+		// holding the tool with both hands: on its handle (HeldItem.Handles.cs)
+		if (OtherHandOnTool(out Vector3 hp, out Quaternion hr))
+		{
+			other.SetPositionAndRotation(hp, hr);
+			return;
+		}
+		if (!HandTarget(other, out Vector3 p, out Quaternion r))
 		{
 			return;
 		}
@@ -294,7 +327,7 @@ internal static partial class HeldItem
 		Transform rc = ToolReel.Hand;
 		if (rc != null && RodModel.Knob(out Vector3 knob))
 		{
-			if (RodModel.KnobAxis(out Vector3 kAxis) && GripIn(other, out Vector3 gp, out Vector3 tAxis))
+			if (RodModel.KnobAxis(out Vector3 kAxis) && FistIn(other, out _, out Vector3 tAxis, out _))
 			{
 				Vector3 tW = r * tAxis;
 				// which way along the handle the thumb points: kept from when you took the reel
@@ -303,8 +336,14 @@ internal static partial class HeldItem
 					handHoldId = ToolReel.HoldId;
 					handAlong = (Vector3.Dot(tW, kAxis) < 0f) ? -1f : 1f;
 				}
-				r = Quaternion.FromToRotation(tW, kAxis * handAlong) * r;
-				p = knob - r * gp;
+				// the middle of the fist on the knob, its line along the knob's axle (FullBody's drawn hand and the
+				// fingers take it from handOn)
+				HandOn on = handOn[1];
+				if (OnHandle(other, knob, kAxis * handAlong, KnobRadius, on))
+				{
+					other.SetPositionAndRotation(on.Hand.P, on.Hand.R);
+					return;
+				}
 			}
 			else
 			{

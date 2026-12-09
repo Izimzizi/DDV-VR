@@ -111,15 +111,16 @@ internal static class ToolReel
 	}
 
 	// The off-hand grip was pressed near the held rod: take the reel if it is near enough.
-	internal static bool TryTake(Transform c, bool left, bool main)
+	internal static bool TryTake(Transform c, bool left, bool main, Vector3 from)
 	{
 		if (!Plugin.TwoHandedReel.Value || !haveFrame || Time.frameCount - tickFrame > 2 || c == null || left == heldLeft)
 		{
 			return false;
 		}
-		float d = (c.position - reelPoint).magnitude;
+		// from the middle of the fist (from)
+		float d = Mathf.Min((c.position - reelPoint).magnitude, (from - reelPoint).magnitude);
 		// anywhere on the drawn reel counts
-		if (d > Reach && !(haveModel && RodModel.NearReel(c.position, 0.06f)))
+		if (d > Reach && !(haveModel && (RodModel.NearReel(c.position, 0.06f) || RodModel.NearReel(from, 0.06f))))
 		{
 			Log("grip " + (d * 100f).ToString("0") + " cm from the reel - takes the rod instead");
 			return false;
@@ -256,46 +257,101 @@ internal static class ToolReel
 
 	// With the rod model: the reel goes round with your hand, round the spool's own axis (centre, plane u / v): the
 	// crank handle is turned to your hand when you take it and stays under it.
+	// The crank works like a real one under your hand: each frame the hand's move (relative to the reel, so moving
+	// the rod doesn't count) along the way the knob goes round - square to its arm, in the reel's plane - turns the
+	// knob that far round its circle (crankR, the arm's length from the model). Moving the hand out from or in
+	// towards the axle, or along it, turns nothing; a circle drawn off-centre or tilted still drives the knob round
+	// with it, and slowly as much as fast. Builds 18-23 measured the angle round where the hand had been lately: slow
+	// turns hardly counted (that middle caught up with the hand) and small moves near it counted too much.
+	private static float crankR = 0.05f;
+	// the knob's angle round the axle (u towards v, degrees) and the hand's place last frame (relative to the reel)
+	private static float knobAng;
+	// The way round is taken square to the hand's offset from the middle of the circle it is making (in the reel's
+	// plane, averaged over CircleTau, at most CircleDrift off the axle), not from the knob's counted angle: build 25
+	// counted the knob round by the hand's moves, and with the hand's circle off the axle the two came apart - after
+	// a few turns the hand moved across the knob's way and it hardly turned.
+	private const float CircleTau = 2f;
+	private const float CircleDrift = 0.2f;
+	private static Vector3 circleMid;
+	private static Vector3 fPrev;
+	private static bool fPrevOk;
+	// per log: how far the hand moved along the knob's way, and across it (cm)
+	private static float movedAlong, movedAcross;
+
 	private static void Follow(Transform c, bool main, Vector3 centre, Vector3 u, Vector3 v)
 	{
 		Vector3 d = c.position - centre;
-		float x = Vector3.Dot(d, u), y = Vector3.Dot(d, v);
-		lastRadius = Mathf.Sqrt(x * x + y * y);
-		if (lastRadius < 0.01f)
-		{
-			return;
-		}
-		float ang = Mathf.Atan2(y, x) * Mathf.Rad2Deg;
+		Vector3 axle = Vector3.Cross(u, v).normalized;
 		if (align)
 		{
+			float x = Vector3.Dot(d, u), y = Vector3.Dot(d, v);
+			if (x * x + y * y < 1e-4f)
+			{
+				return;
+			}
 			align = false;
+			knobAng = Mathf.Atan2(y, x) * Mathf.Rad2Deg;
 			if (RodModel.Knob(out Vector3 knob))
 			{
 				Vector3 k = knob - centre;
-				turned += Mathf.DeltaAngle(Mathf.Atan2(Vector3.Dot(k, v), Vector3.Dot(k, u)) * Mathf.Rad2Deg, ang);
+				crankR = Mathf.Clamp(Vector3.ProjectOnPlane(k, axle).magnitude, 0.03f, 0.1f);
+				turned += Mathf.DeltaAngle(Mathf.Atan2(Vector3.Dot(k, v), Vector3.Dot(k, u)) * Mathf.Rad2Deg, knobAng);
 			}
 			// turning it to your hand is not cranking
 			mark = takenAt = logTurned = turned;
+			fPrev = d;
+			fPrevOk = true;
+			movedAlong = movedAcross = 0f;
+			circleMid = Vector3.zero;
+			return;
 		}
-		else
+		Vector3 flat = Vector3.ProjectOnPlane(d, axle);
+		float dtc = Time.unscaledDeltaTime;
+		if (dtc > 0f)
 		{
-			float delta = Mathf.DeltaAngle(prevAng, ang);
-			if (Mathf.Abs(delta) < 120f)
+			circleMid += (flat - circleMid) * (1f - Mathf.Exp(-dtc / CircleTau));
+			if (circleMid.magnitude > CircleDrift)
 			{
-				Turn(delta, main);
+				circleMid *= CircleDrift / circleMid.magnitude;
 			}
 		}
-		prevAng = ang;
+		Vector3 off = flat - circleMid;
+		lastRadius = off.magnitude;
+		if (fPrevOk)
+		{
+			Vector3 arm;
+			if (lastRadius > 0.015f)
+			{
+				arm = off / lastRadius;
+			}
+			else
+			{
+				// right on the circle's middle: the knob's own way
+				float a = knobAng * Mathf.Deg2Rad;
+				arm = u * Mathf.Cos(a) + v * Mathf.Sin(a);
+			}
+			Vector3 way = Vector3.Cross(axle, arm);
+			Vector3 move = d - fPrev;
+			float along = Vector3.Dot(move, way);
+			movedAlong += Mathf.Abs(along);
+			movedAcross += (move - along * way).magnitude;
+			float deg = Mathf.Clamp(along / crankR * Mathf.Rad2Deg, -60f, 60f);
+			knobAng += deg;
+			Turn(deg, main);
+		}
+		fPrev = d;
+		fPrevOk = true;
 		float now = Time.unscaledTime;
 		if (now > nextLog)
 		{
 			nextLog = now + 1f;
 			float rate = Mathf.Abs(turned - logTurned) / 360f;
 			logTurned = turned;
-			if (rate > 0.1f)
+			if (rate > 0.05f)
 			{
-				Log("cranking " + rate.ToString("0.0") + " turns/s, hand " + (lastRadius * 100f).ToString("0") + " cm from the spool's axis");
+				Log("cranking " + rate.ToString("0.00") + " turns/s, crank arm " + (crankR * 100f).ToString("0.0") + " cm, hand circle " + (lastRadius * 100f).ToString("0") + " cm round a middle " + (circleMid.magnitude * 100f).ToString("0") + " cm off the axle; moved " + (movedAlong * 100f).ToString("0") + " cm along the knob's way, " + (movedAcross * 100f).ToString("0") + " cm across it");
 			}
+			movedAlong = movedAcross = 0f;
 		}
 	}
 
