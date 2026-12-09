@@ -51,7 +51,7 @@ internal static partial class Backpack
 		public Transform Inner;
 		public bool HasModel;
 		public float Grow;
-		// [UI] BackpackSlotLook Cloud: the cloud ring around it
+		// [UI] BackpackSlotLook2 Cloud: the cloud ring around it
 		public CloudBack Ring;
 		// the model's place in the spot, and its turn while hovered ([UI] BackpackHoverMotion Spin)
 		public Vector3 InnerPos;
@@ -661,7 +661,7 @@ internal static partial class Backpack
 			Bar(spot.T, new Vector2(size * 0.9f, size * 0.06f), -45f, new Color(1f, 1f, 1f, 0.22f));
 			return spot;
 		}
-		// a faint ring: an empty slot, or the place of an item; or ([UI] BackpackSlotLook Cloud, a test) a ring of the
+		// a faint ring: an empty slot, or the place of an item; or ([UI] BackpackSlotLook2 Cloud, the default) a ring of the
 		// tool wheel's cloud around it, circling it
 		if (Plugin.BackpackSlotLook.Value == "Cloud")
 		{

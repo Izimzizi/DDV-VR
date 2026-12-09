@@ -93,7 +93,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   open. Each item's amount is on a badge at its top right, as in the inventory. Split a stack by gripping it with
   your other hand and pulling apart: the further you pull, the more you take (`[UI] BackpackSplitPull`); let go and
   the part goes to an empty slot, like the game's Split. The item your hand is at sways gently or turns slowly
-  (`[UI] BackpackHoverMotion`).
+  (`[UI] BackpackHoverMotion`). Each slot is marked by a ring of the tool wheel's cloud (`[UI] BackpackSlotLook2`,
+  `BackpackCloud*`; or a plain disc).
 - **Tool ring**: holding the tool button shows your real tools in a ring around your hand instead of the flat
   wheel; reach into one to pick it (it grows and turns), let go of the button to take it. The stick still works.
   `[UI] ToolRing`, `ToolRingRadius`, `ToolRingModelSize`. The emote wheel stays the game's wheel, on the HUD screen.
