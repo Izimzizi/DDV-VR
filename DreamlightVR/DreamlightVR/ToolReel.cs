@@ -266,6 +266,13 @@ internal static class ToolReel
 	private static float crankR = 0.05f;
 	// the knob's angle round the axle (u towards v, degrees) and the hand's place last frame (relative to the reel)
 	private static float knobAng;
+	// The way round is taken square to the hand's offset from the middle of the circle it is making (in the reel's
+	// plane, averaged over CircleTau, at most CircleDrift off the axle), not from the knob's counted angle: build 25
+	// counted the knob round by the hand's moves, and with the hand's circle off the axle the two came apart - after
+	// a few turns the hand moved across the knob's way and it hardly turned.
+	private const float CircleTau = 2f;
+	private const float CircleDrift = 0.2f;
+	private static Vector3 circleMid;
 	private static Vector3 fPrev;
 	private static bool fPrevOk;
 	// per log: how far the hand moved along the knob's way, and across it (cm)
@@ -295,13 +302,34 @@ internal static class ToolReel
 			fPrev = d;
 			fPrevOk = true;
 			movedAlong = movedAcross = 0f;
+			circleMid = Vector3.zero;
 			return;
 		}
-		lastRadius = Vector3.ProjectOnPlane(d, axle).magnitude;
+		Vector3 flat = Vector3.ProjectOnPlane(d, axle);
+		float dtc = Time.unscaledDeltaTime;
+		if (dtc > 0f)
+		{
+			circleMid += (flat - circleMid) * (1f - Mathf.Exp(-dtc / CircleTau));
+			if (circleMid.magnitude > CircleDrift)
+			{
+				circleMid *= CircleDrift / circleMid.magnitude;
+			}
+		}
+		Vector3 off = flat - circleMid;
+		lastRadius = off.magnitude;
 		if (fPrevOk)
 		{
-			float a = knobAng * Mathf.Deg2Rad;
-			Vector3 arm = u * Mathf.Cos(a) + v * Mathf.Sin(a);
+			Vector3 arm;
+			if (lastRadius > 0.015f)
+			{
+				arm = off / lastRadius;
+			}
+			else
+			{
+				// right on the circle's middle: the knob's own way
+				float a = knobAng * Mathf.Deg2Rad;
+				arm = u * Mathf.Cos(a) + v * Mathf.Sin(a);
+			}
 			Vector3 way = Vector3.Cross(axle, arm);
 			Vector3 move = d - fPrev;
 			float along = Vector3.Dot(move, way);
@@ -321,7 +349,7 @@ internal static class ToolReel
 			logTurned = turned;
 			if (rate > 0.05f)
 			{
-				Log("cranking " + rate.ToString("0.00") + " turns/s, crank arm " + (crankR * 100f).ToString("0.0") + " cm, hand " + (lastRadius * 100f).ToString("0") + " cm from the axle; moved " + (movedAlong * 100f).ToString("0") + " cm along the knob's way, " + (movedAcross * 100f).ToString("0") + " cm across it");
+				Log("cranking " + rate.ToString("0.00") + " turns/s, crank arm " + (crankR * 100f).ToString("0.0") + " cm, hand circle " + (lastRadius * 100f).ToString("0") + " cm round a middle " + (circleMid.magnitude * 100f).ToString("0") + " cm off the axle; moved " + (movedAlong * 100f).ToString("0") + " cm along the knob's way, " + (movedAcross * 100f).ToString("0") + " cm across it");
 			}
 			movedAlong = movedAcross = 0f;
 		}

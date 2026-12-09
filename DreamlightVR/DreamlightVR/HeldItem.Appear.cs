@@ -69,7 +69,12 @@ internal static partial class HeldItem
 	private static readonly HashSet<System.IntPtr> inHand = new HashSet<System.IntPtr>();
 	private static readonly HashSet<System.IntPtr> inHandNow = new HashSet<System.IntPtr>();
 
-	/// <summary>GrabTick: is anything in the hand that wasn't last frame?</summary>
+	/// <summary>
+	/// GrabTick: is anything in the hand that wasn't last frame? The objects and the parts switched on in each: the
+	/// game keeps every tool under one anchor in the hand (item_anc_L_01, build 24's trace) and only switches the
+	/// tool's part on, so a tool switched straight from another kept the one before's name and place until the next
+	/// name look (build 25: the can drawn at your hand on its first summon).
+	/// </summary>
 	private static bool NewInHand()
 	{
 		inHandNow.Clear();
@@ -78,6 +83,15 @@ internal static partial class HeldItem
 		{
 			inHandNow.Add(t.Pointer);
 			fresh |= !inHand.Contains(t.Pointer);
+			for (int c = 0; c < t.childCount; c++)
+			{
+				Transform ch = t.GetChild(c);
+				if (ch.gameObject.activeSelf && ch.GetComponent<Renderer>() is Renderer r && r.TryCast<ParticleSystemRenderer>() == null)
+				{
+					inHandNow.Add(ch.Pointer);
+					fresh |= !inHand.Contains(ch.Pointer);
+				}
+			}
 		}
 		inHand.Clear();
 		inHand.UnionWith(inHandNow);
