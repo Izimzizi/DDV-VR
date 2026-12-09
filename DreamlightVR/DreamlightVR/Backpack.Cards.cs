@@ -404,29 +404,33 @@ internal static partial class Backpack
 		}
 	}
 
+	// all plain .NET maths here (MathF, System.Random): Unity's Mathf and Random are calls into the game under IL2CPP
+	private static readonly System.Random ringRandom = new System.Random();
+
 	private static unsafe void PlaceRaw(CloudBack c, int n, float r, float band, float want, float speed, float dt)
 	{
 		byte* b = (byte*)RawStart(ringBuf);
 		float[] grow = c.Grow;
+		const float Tau = MathF.PI * 2f;
 		for (int i = 0; i < n; i++, b += ParticleBytes)
 		{
 			float* p = (float*)b;
-			float f = Mathf.Sqrt(p[0] * p[0] + p[1] * p[1]) / r;
+			float f = MathF.Sqrt(p[0] * p[0] + p[1] * p[1]) / r;
 			float a;
 			if (f < 1f - band - 0.02f || f > 1f + band + 0.02f)
 			{
-				a = f < 0.5f ? UnityEngine.Random.Range(0f, Mathf.PI * 2f) : Mathf.Atan2(p[1], p[0]);
-				f = 1f + UnityEngine.Random.Range(-band, band);
+				a = f < 0.5f ? (float)ringRandom.NextDouble() * Tau : MathF.Atan2(p[1], p[0]);
+				f = 1f + ((float)ringRandom.NextDouble() * 2f - 1f) * band;
 			}
 			else
 			{
-				a = Mathf.Atan2(p[1], p[0]);
+				a = MathF.Atan2(p[1], p[0]);
 			}
 			float own = band > 1e-4f ? 1f + 0.4f * (f - 1f) / band : 1f;
 			a += speed * own * dt;
 			float rf = r * f;
-			p[0] = Mathf.Cos(a) * rf;
-			p[1] = Mathf.Sin(a) * rf;
+			p[0] = MathF.Cos(a) * rf;
+			p[1] = MathF.Sin(a) * rf;
 			p[2] = 0f;
 			p[3] = 0f;
 			p[4] = 0f;
@@ -434,10 +438,10 @@ internal static partial class Backpack
 			// its size now: the start size divided by the effect's growing at its age
 			float left = *(float*)(b + 0x6C);
 			float all = *(float*)(b + 0x70);
-			float age = all > 1e-5f ? Mathf.Clamp01(1f - left / all) * GrowSteps : 0f;
-			int k = Mathf.Min((int)age, GrowSteps - 1);
-			float g = Mathf.Lerp(grow[k], grow[k + 1], age - k);
-			float s = Mathf.Clamp(want / g, want * 0.1f, want * 3f);
+			float age = all > 1e-5f ? Math.Clamp(1f - left / all, 0f, 1f) * GrowSteps : 0f;
+			int k = Math.Min((int)age, GrowSteps - 1);
+			float g = grow[k] + (grow[k + 1] - grow[k]) * (age - k);
+			float s = Math.Clamp(want / g, want * 0.1f, want * 3f);
 			float* size = (float*)(b + 0x54);
 			size[0] = s;
 			size[1] = s;
