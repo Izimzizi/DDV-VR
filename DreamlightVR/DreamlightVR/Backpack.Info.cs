@@ -33,6 +33,8 @@ internal static partial class Backpack
 		public int Energy, Stars, Price;
 		// the amounts as the game's item info writes them (its sell price counts your buffs), when it could be read
 		public string EnergyText, PriceText;
+		// the inventory picture's address (IItemData.IconAddress)
+		public string Icon;
 	}
 
 	// one image of a game marker: its sprite and colour, its middle and size as parts of the marker's size
@@ -263,6 +265,7 @@ internal static partial class Backpack
 			if (fresh)
 			{
 				t.Name = Localized(d.DisplayName);
+				t.Icon = d.IconAddress;
 				t.Description = Localized(d.TryCast<IBackpackItem>()?.Description);
 				if (ManaRecovered.TryGetManaRecovered(s.Item, s.State, out int mana) && mana > 0)
 				{
@@ -374,11 +377,13 @@ internal static partial class Backpack
 			infoCard = g.transform;
 			infoShown = 0;
 		}
-		if (over.Slot.Id != infoShown)
+		if (over.Slot.Id != infoShown || Plugin.BackpackCardStyle.Value != infoStyle)
 		{
 			infoShown = over.Slot.Id;
+			infoStyle = Plugin.BackpackCardStyle.Value;
 			BuildCard(TextsOf(over.Slot.Index, over.Slot.Id), over.Slot.Quest ? "QUEST ITEM" : over.Slot.Gift ? "LIKED GIFT" : "ITEM");
 		}
+		ArtTick();
 		infoCard.gameObject.SetActive(true);
 		float sc = VRRig.S;
 		Vector3 head = VRRig.I.Head.position;
@@ -403,14 +408,38 @@ internal static partial class Backpack
 		infoBody.SetParent(infoCard, false);
 		float inner = CardWidth - 2f * CardPad;
 		float y = 0f;
-		// the band
-		TextMeshPro band = Text(infoBody, kind, 0.045f, new Vector2(CardWidth, CardBand), new Vector3(0f, -CardBand * 0.5f, 0f));
-		band.fontStyle = FontStyles.Bold;
-		band.characterSpacing = 8f;
-		band.color = CardBandInk;
-		OnTop(band, 4403);
-		y -= CardBand + CardPad;
-		float faceTop = -CardBand;
+		float faceTop;
+		if (infoStyle == "Art")
+		{
+			// a window on top with the item's inventory picture
+			CardPart(infoBody, "Window", new Vector2(CardWidth, CardArt), new Vector3(0f, -CardArt * 0.5f, 0.001f), CardArtColor, 4401);
+			artMat = null;
+			GameObject q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+			UnityEngine.Object.Destroy(q.GetComponent<Collider>());
+			q.name = "Art";
+			q.layer = UiPass.Layer;
+			q.transform.SetParent(infoBody, false);
+			q.transform.localPosition = new Vector3(0f, -CardArt * 0.5f, 0f);
+			q.transform.localScale = new Vector3(CardArt * 0.85f, CardArt * 0.85f, 1f);
+			artMat = OnTopMaterial(4402, new Color(1f, 1f, 1f, 0f));
+			if (artMat != null)
+			{
+				q.GetComponent<MeshRenderer>().sharedMaterial = artMat;
+			}
+			LoadArt(t.Icon);
+			faceTop = -CardArt - 0.003f;
+		}
+		else
+		{
+			// the band
+			TextMeshPro band = Text(infoBody, kind, 0.045f, new Vector2(CardWidth, CardBand), new Vector3(0f, -CardBand * 0.5f, 0f));
+			band.fontStyle = FontStyles.Bold;
+			band.characterSpacing = 8f;
+			band.color = CardBandInk;
+			OnTop(band, 4403);
+			faceTop = -CardBand;
+		}
+		y = faceTop - CardPad;
 		// the name
 		y = Block(t.Name, 0.1f, Color.white, true, inner, y);
 		// a thin line
@@ -509,6 +538,66 @@ internal static partial class Backpack
 			x += w + between;
 		}
 		return y - icon - 0.002f;
+	}
+
+	// ---- the art window's picture: the item's inventory icon, loaded as the inventory loads it (an AsyncRawImage on
+	// a RawImage of our own, outside any canvas so it draws nothing itself) ----
+
+	private const float CardArt = 0.05f;
+	private static readonly Color CardArtColor = new Color(0.24f, 0.33f, 0.6f, 1f);
+	private static Material artMat;
+	private static Gameloft.UI.AsyncRawImage artLoader;
+	private static string artWanted;
+	private static bool artLogged;
+	private static string infoStyle;
+
+	private static void LoadArt(string address)
+	{
+		artWanted = address;
+		if (string.IsNullOrEmpty(address))
+		{
+			return;
+		}
+		try
+		{
+			if (artLoader == null || artLoader.WasCollected)
+			{
+				GameObject g = new GameObject("VR_CardArtLoader");
+				UnityEngine.Object.DontDestroyOnLoad(g);
+				RawImage raw = g.AddComponent<RawImage>();
+				artLoader = g.AddComponent<Gameloft.UI.AsyncRawImage>();
+				artLoader._rawImage = raw;
+				artLoader._canSetWhileInactive = true;
+			}
+			artLoader.SetIcon(address);
+		}
+		catch (Exception ex)
+		{
+			Warn("card picture " + address, ex);
+		}
+	}
+
+	// once the picture has come in, on the window
+	private static void ArtTick()
+	{
+		if (artMat == null || artMat.color.a > 0f || artLoader == null || artLoader.WasCollected)
+		{
+			return;
+		}
+		RawImage r = artLoader._rawImage;
+		if (r == null || r.texture == null || !artLoader.IsReady)
+		{
+			return;
+		}
+		artMat.mainTexture = r.texture;
+		artMat.mainTextureScale = r.uvRect.size;
+		artMat.mainTextureOffset = r.uvRect.position;
+		artMat.color = Color.white;
+		if (!artLogged)
+		{
+			artLogged = true;
+			Plugin.L.LogInfo("Backpack: card picture " + artWanted + ": " + r.texture.name + " " + r.texture.width + "x" + r.texture.height);
+		}
 	}
 
 	private static void Quad(Transform parent, Vector2 size, Vector3 at, Color color, int queue)
