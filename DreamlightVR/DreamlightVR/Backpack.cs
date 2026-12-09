@@ -139,9 +139,33 @@ internal static partial class Backpack
 			return;
 		}
 		VRRig rig = VRRig.I;
-		if (!Active || rig == null || !rig.TrackingValid || root == null || root.WasCollected || Game.InMenu || SettingsMenu.Open)
+		if (!Active || rig == null || !rig.TrackingValid || root == null || root.WasCollected || Game.InMenu)
 		{
 			PutAway();
+			return;
+		}
+		// the VR settings open: the bag stays out to look at while you change its settings (one in your hand is left
+		// floating where it is, both hands free for the menu); taking things and using them waits until it closes
+		if (SettingsMenu.Open)
+		{
+			try
+			{
+				ModelTick();
+				float s = VRRig.S;
+				root.localScale = new Vector3(s, s, s);
+				if (state == State.InHand)
+				{
+					state = State.Left;
+					hangAt = root.position;
+					bopBlocked[(int)holder] = true;
+				}
+				CloudTick();
+			}
+			catch (Exception ex)
+			{
+				Warn("tick", ex);
+				PutAway();
+			}
 			return;
 		}
 		try
