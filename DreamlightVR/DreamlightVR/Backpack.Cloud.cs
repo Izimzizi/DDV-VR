@@ -520,10 +520,9 @@ internal static partial class Backpack
 		{
 			spots[i].Order = i;
 		}
-		// the panel is drawn with the world (layer 0), with the item models in it: in the UI's own pass ([Camera]
-		// UiAntiAliasing) it would be laid over the world, its slot discs over the models. The notes and the item card
-		// stay in the UI's pass, over everything.
-		SetLayer(cloud, 0);
+		// drawn with the world or in the UI's own pass ([UI] BackpackPass); the notes and the item card are always in
+		// the UI's pass, over everything
+		ToPanelLayer(cloud);
 		// and after the world's see-through things (smoke, mist, glows), so they draw over the panel only where they
 		// are in front of it, not over all of it: its see-through parts (rings, buttons, texts, markers) 500 queues on
 		AfterWorld(cloud);
@@ -745,6 +744,7 @@ internal static partial class Backpack
 			SetIcon(card, s.Slot.Icon);
 			s.Inner = card;
 		}
+		ToPanelLayer(s.T);
 		s.InnerPos = s.Inner.localPosition;
 		s.InnerRot = s.Inner.localRotation;
 		s.HasModel = true;
@@ -792,6 +792,10 @@ internal static partial class Backpack
 		float k = size / Mathf.Max(1e-4f, Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)));
 		body.transform.localScale = new Vector3(k, k, k);
 		body.transform.localPosition = -b.center * k;
+		if (PanelLayer != 0)
+		{
+			AlphaFill(t, body.transform);
+		}
 		return t;
 	}
 
@@ -1101,6 +1105,94 @@ internal static partial class Backpack
 		}
 		int p = k / PerPage;
 		return p == page ? null : tabs.Find(t => t.Page == p);
+	}
+
+	// [UI] BackpackPass: the layer the bag's panel and the items taken from it are drawn on. AsUI: the UI's own layer
+	// when the VR UI is drawn apart from the world (UiPass: after the world's anti-aliasing and upscaling, so sharp;
+	// laid over the world without its depth), else the world's (0). World: always 0.
+	private static int PanelLayer => Plugin.BackpackPass.Value == "AsUI" && UiPass.Active ? UiPass.Layer : 0;
+
+	// a part of the panel (or a held item) onto PanelLayer. In the UI's pass our see-through pieces get a plain depth
+	// test: their shader (UI/Default, TMP) otherwise takes the canvases' global one, which can be Always there (the
+	// slot discs were drawn over the models).
+	private static void ToPanelLayer(Transform t)
+	{
+		int layer = PanelLayer;
+		SetLayer(t, layer);
+		if (layer == 0)
+		{
+			return;
+		}
+		foreach (TextMeshPro tm in t.GetComponentsInChildren<TextMeshPro>(true))
+		{
+			Material m = tm != null ? tm.fontMaterial : null;
+			m?.SetFloat("unity_GUIZTestMode", (float)CompareFunction.LessEqual);
+		}
+		foreach (Renderer r in t.GetComponentsInChildren<Renderer>(true))
+		{
+			if (r == null || r.GetComponent<TextMeshPro>() != null)
+			{
+				continue;
+			}
+			foreach (Material m in r.sharedMaterials)
+			{
+				if (m != null && m.shader != null && m.shader.name == "UI/Default" && m != alphaFillMat)
+				{
+					m.SetFloat("unity_GUIZTestMode", (float)CompareFunction.LessEqual);
+				}
+			}
+		}
+	}
+
+	// In the UI's pass the picture is laid over the world by its alpha; the game's shaders don't write a solid alpha
+	// (it holds their own data), so the items came out see-through (grey). An alpha-only copy of each model sets it
+	// solid where the model is: drawn after the opaque things, writing alpha only, no depth test (where something
+	// of the panel is in front, that is drawn over it anyway).
+	private static Material alphaFillMat;
+
+	private static void AlphaFill(Transform model, Transform body)
+	{
+		if (alphaFillMat == null)
+		{
+			Shader ui = Shader.Find("UI/Default");
+			if (ui == null)
+			{
+				return;
+			}
+			alphaFillMat = new Material(ui) { color = Color.white, renderQueue = 2460 };
+			alphaFillMat.SetFloat("_ColorMask", (float)ColorWriteMask.Alpha);
+			alphaFillMat.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
+		}
+		GameObject fill = new GameObject("AlphaFill");
+		fill.transform.SetParent(model, false);
+		fill.transform.localPosition = body.localPosition;
+		fill.transform.localRotation = body.localRotation;
+		fill.transform.localScale = body.localScale;
+		for (int i = 0; i < body.childCount; i++)
+		{
+			Transform c = body.GetChild(i);
+			MeshFilter mf = c.GetComponent<MeshFilter>();
+			if (mf == null || mf.sharedMesh == null)
+			{
+				continue;
+			}
+			GameObject g = new GameObject("Fill");
+			g.transform.SetParent(fill.transform, false);
+			g.transform.localPosition = c.localPosition;
+			g.transform.localRotation = c.localRotation;
+			g.transform.localScale = c.localScale;
+			g.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
+			MeshRenderer r = g.AddComponent<MeshRenderer>();
+			int n = Mathf.Max(1, mf.sharedMesh.subMeshCount);
+			var mats = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<Material>(n);
+			for (int k = 0; k < n; k++)
+			{
+				mats[k] = alphaFillMat;
+			}
+			r.sharedMaterials = mats;
+			r.shadowCastingMode = ShadowCastingMode.Off;
+			r.receiveShadows = false;
+		}
 	}
 
 	// [UI] BackpackHoverMotion: the hovered item sways gently (rocking and bobbing) or turns slowly, easing in and out

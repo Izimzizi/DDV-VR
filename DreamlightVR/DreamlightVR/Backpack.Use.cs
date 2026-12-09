@@ -788,6 +788,7 @@ internal static partial class Backpack
 		float size = Plugin.BackpackItemSize.Value;
 		hd.Count = CountBadge(hd.T, size);
 		hd.Shown = -1;
+		ToPanelLayer(hd.T);
 	}
 
 	// a held item's look copied from another held item (a split)
@@ -811,6 +812,7 @@ internal static partial class Backpack
 		hd.T.localScale = from.T.localScale;
 		hd.Count = CountBadge(hd.T, Plugin.BackpackItemSize.Value);
 		hd.Shown = -1;
+		ToPanelLayer(hd.T);
 	}
 
 	// the quest and gift markers go with the item into the hand (copies, where they are on the slot)

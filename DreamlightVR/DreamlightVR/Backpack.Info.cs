@@ -180,7 +180,7 @@ internal static partial class Backpack
 	};
 
 	// what the panel's look was built with: built again when it changes, to compare
-	private static string MarkerKey() => Plugin.BackpackMarkerPlace.Value + "/" + Plugin.BackpackSlotLook.Value;
+	private static string MarkerKey() => Plugin.BackpackMarkerPlace.Value + "/" + Plugin.BackpackSlotLook.Value + "/" + PanelLayer;
 	private static void SpotMarks(Spot spot, float size)
 	{
 		ReadMarkerSprites();
@@ -747,18 +747,28 @@ internal static partial class Backpack
 		infoCard.gameObject.SetActive(true);
 		float sc = VRRig.S;
 		Vector3 head = VRRig.I.Head.position;
-		// its bottom just over the item, a little towards you
-		Vector3 p = over.T.position + Vector3.up * (Plugin.BackpackItemSize.Value * 0.8f * sc);
-		p += (head - p).normalized * (0.03f * sc);
+		// TEMPORARY: [UI] BackpackCardTmp* place the card while its defaults are chosen (then removed)
+		// its bottom just over the item (BackpackCardTmpHeight item sizes), a little towards you (BackpackCardTmpToward)
+		Vector3 p = over.T.position + Vector3.up * (Plugin.BackpackItemSize.Value * Plugin.BackpackCardTmpHeight.Value * sc);
+		Vector3 toYou = Vector3.ProjectOnPlane(head - p, Vector3.up).normalized;
+		p += toYou * (Plugin.BackpackCardTmpToward.Value * 0.01f * sc);
+		p += Vector3.Cross(Vector3.up, -toYou).normalized * (Plugin.BackpackCardTmpSide.Value * 0.01f * sc);
 		infoCard.position = p;
-		// turned as its slot's row is (the panel, or the companion's row), tipped towards your eyes by at most
-		// CardTiltMax (down when the bag is high, up when low)
+		// turned to face you (You) or as its slot's row is (Row: the panel, or the companion's row), then by
+		// BackpackCardTmpTurn; tipped towards your eyes by at most BackpackCardTmpTilt (down when the bag is high, up
+		// when low)
 		Vector3 flat = Vector3.ProjectOnPlane(p - head, Vector3.up);
-		Vector3 rowFwd = over.T.parent != null ? Vector3.ProjectOnPlane(over.T.parent.forward, Vector3.up) : flat;
-		Quaternion yaw = Quaternion.LookRotation(rowFwd.sqrMagnitude > 1e-6f ? rowFwd : VRRig.I.Head.forward, Vector3.up);
-		float pitch = Mathf.Clamp(Mathf.Atan2(head.y - p.y, Mathf.Max(1e-4f, flat.magnitude)) * Mathf.Rad2Deg, -CardTiltMax, CardTiltMax);
+		Vector3 fwd = flat;
+		if (Plugin.BackpackCardTmpFacing.Value == "Row" && over.T.parent != null)
+		{
+			fwd = Vector3.ProjectOnPlane(over.T.parent.forward, Vector3.up);
+		}
+		Quaternion yaw = Quaternion.LookRotation(fwd.sqrMagnitude > 1e-6f ? fwd : VRRig.I.Head.forward, Vector3.up) * Quaternion.Euler(0f, Plugin.BackpackCardTmpTurn.Value, 0f);
+		float tilt = Mathf.Max(0f, Plugin.BackpackCardTmpTilt.Value);
+		float pitch = Mathf.Clamp(Mathf.Atan2(head.y - p.y, Mathf.Max(1e-4f, flat.magnitude)) * Mathf.Rad2Deg, -tilt, tilt);
 		infoCard.rotation = yaw * Quaternion.Euler(pitch, 0f, 0f);
-		infoCard.localScale = new Vector3(sc, sc, sc);
+		float k = sc * Mathf.Max(0.1f, Plugin.BackpackCardTmpScale.Value);
+		infoCard.localScale = new Vector3(k, k, k);
 	}
 
 	// the card's parts, top down, then lifted so its bottom is at the card's origin
@@ -954,7 +964,6 @@ internal static partial class Backpack
 
 	private const float CardArt = 0.055f;
 	// the most the card tips up or down towards your eyes (degrees)
-	private const float CardTiltMax = 10f;
 	private static readonly Color CardArtColor = new Color(0.24f, 0.33f, 0.6f, 1f);
 	private static Material artMat;
 	private static Gameloft.UI.AsyncRawImage artLoader;
