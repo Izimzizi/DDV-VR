@@ -128,6 +128,7 @@ internal static class UiPass
 		{
 			return;
 		}
+		UseOwnRenderer(cam);
 		bool on = WantsDepth && keptFrame[eye] == Time.frameCount && MakeFill();
 		for (int e = 0; e < 2; e++)
 		{
@@ -145,6 +146,73 @@ internal static class UiPass
 		{
 			depthState = state;
 			Plugin.L.LogInfo("VR UI: drawn " + state);
+		}
+	}
+
+	// The game's renderer has depth priming (Auto, which is on for a desktop GPU): a camera first draws its opaque
+	// things' depth, then draws them again with ZTest Equal and no depth writes, which stops the depth quad writing
+	// anything. So the UI cameras use a copy of the current URP asset's renderer with depth priming off, added to
+	// its renderer list (URP makes its renderers again when the list grows). Per asset, as the graphics preset can
+	// change the asset.
+	private static readonly System.Collections.Generic.Dictionary<IntPtr, int> ownRenderer = new System.Collections.Generic.Dictionary<IntPtr, int>();
+
+	private static bool ownFailed;
+
+	private static void UseOwnRenderer(Camera cam)
+	{
+		if (ownFailed)
+		{
+			return;
+		}
+		try
+		{
+			UniversalRenderPipelineAsset urp = GraphicsSettings.currentRenderPipeline?.TryCast<UniversalRenderPipelineAsset>();
+			if (urp == null)
+			{
+				return;
+			}
+			if (!ownRenderer.TryGetValue(urp.Pointer, out int index))
+			{
+				index = -1;
+				var list = urp.m_RendererDataList;
+				int from = Util.UData(cam).m_RendererIndex;
+				from = from >= 0 && list != null && from < list.Length ? from : urp.m_DefaultRendererIndex;
+				UniversalRendererData data = list != null && from >= 0 && from < list.Length ? list[from]?.TryCast<UniversalRendererData>() : null;
+				if (data != null && data.depthPrimingMode == DepthPrimingMode.Disabled)
+				{
+					index = from;
+				}
+				else if (data != null)
+				{
+					UniversalRendererData copy = UnityEngine.Object.Instantiate(data).TryCast<UniversalRendererData>();
+					copy.name = "VR UI renderer (no depth priming)";
+					copy.hideFlags = HideFlags.DontSave;
+					copy.depthPrimingMode = DepthPrimingMode.Disabled;
+					var grown = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<ScriptableRendererData>(list.Length + 1);
+					for (int i = 0; i < list.Length; i++)
+					{
+						grown[i] = list[i];
+					}
+					grown[list.Length] = copy;
+					urp.m_RendererDataList = grown;
+					index = list.Length;
+				}
+				ownRenderer[urp.Pointer] = index;
+				Plugin.L.LogInfo("VR UI: its cameras use " + (index < 0 ? "the game's renderer (no renderer to copy)" : "renderer " + index + " of '" + urp.name + "' (depth priming off)"));
+			}
+			if (index >= 0)
+			{
+				UniversalAdditionalCameraData d = Util.UData(cam);
+				if (d.m_RendererIndex != index)
+				{
+					d.SetRenderer(index);
+				}
+			}
+		}
+		catch (Exception ex)
+		{
+			ownFailed = true;
+			Plugin.L.LogWarning("VR UI: own renderer: " + ex.Message + " - the UI may stay in front of the world");
 		}
 	}
 
