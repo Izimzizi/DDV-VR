@@ -87,7 +87,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   `BackpackHoldTurn`. The companion's slots go lower under the items, leaving a gap to grab the handle, or at the
   handle or beside the items (`[UI] BackpackCompanionPlace`), facing you, moved and turned to taste (`[UI]
   BackpackCompanionX` / `Y` / `Z` / `Turn` / `Tilt`). The items and slots are drawn with the world, so they stay
-  right with the UI drawn apart (`[Camera] UiAntiAliasing`).
+  right with the UI drawn apart (`[Camera] UiAntiAliasing`). A bag left behind flies back over your shoulder onto
+  your back when you walk away from it, and stays out while the VR settings are open.
 - **Tool ring**: holding the tool button shows your real tools in a ring around your hand instead of the flat
   wheel; reach into one to pick it (it grows and turns), let go of the button to take it. The stick still works.
   `[UI] ToolRing`, `ToolRingRadius`, `ToolRingModelSize`. The emote wheel stays the game's wheel, on the HUD screen.

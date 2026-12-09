@@ -96,9 +96,52 @@ internal static partial class Backpack
 		state = State.InHand;
 	}
 
+	// ---- flying back: a bag left behind when you walk [UI] BackpackFloatDistance away flies over your shoulder to
+	// your back (eased, quicker for a shorter way), its items put away first ----
+
+	private static float flyStart = -1f, flyTime;
+	private static Vector3 flyFrom;
+
+	private static void FlyBack()
+	{
+		try
+		{
+			CloudClose();
+		}
+		catch (Exception ex)
+		{
+			Warn("cloud close", ex);
+		}
+		flyStart = Time.unscaledTime;
+		flyFrom = hangAt;
+		flyTime = Mathf.Clamp(0.45f + (BackSpot() - flyFrom).magnitude / VRRig.S * 0.15f, 0.45f, 1.1f);
+	}
+
+	// behind your head, a little down: where the bag goes onto your back
+	private static Vector3 BackSpot()
+	{
+		Transform head = VRRig.I.Head;
+		Quaternion yaw = Quaternion.Euler(0f, head.eulerAngles.y, 0f);
+		return head.position + yaw * new Vector3(0f, -0.2f, -0.25f) * VRRig.S;
+	}
+
+	// while flying, the handle on its way (an arc: up over the way, then down onto your back)
+	private static void FlyPlace()
+	{
+		if (flyStart < 0f)
+		{
+			return;
+		}
+		float t = Mathf.Clamp01((Time.unscaledTime - flyStart) / flyTime);
+		float e = t * t * (3f - 2f * t);
+		Vector3 to = BackSpot();
+		hangAt = Vector3.Lerp(flyFrom, to, e) + Vector3.up * (Mathf.Sin(t * Mathf.PI) * 0.3f * VRRig.S);
+	}
+
 	private static void PutAway()
 	{
 		bool was = state != State.Away;
+		flyStart = -1f;
 		state = State.Away;
 		try
 		{
@@ -197,16 +240,26 @@ internal static partial class Backpack
 				foreach (Hand h in new[] { Hand.Main, Hand.Off })
 				{
 					// a hand that holds an item or is at one takes that, not the bag
-					if (Controls.Pressed(h, Btn.Grip) && NearBag(h) && !UsesHand(h))
+					if (flyStart < 0f && Controls.Pressed(h, Btn.Grip) && NearBag(h) && !UsesHand(h))
 					{
 						Hold(h);
 						Controls.Haptic(h, 0.4f, 0.05f);
 						break;
 					}
 				}
-				if (state == State.Left && (rig.Head.position - root.position).magnitude > Plugin.BackpackFloatDistance.Value * s)
+				if (state == State.Left && flyStart < 0f && (rig.Head.position - root.position).magnitude > Plugin.BackpackFloatDistance.Value * s)
 				{
-					PutAway();
+					FlyBack();
+				}
+				if (flyStart >= 0f)
+				{
+					// flying back to your back: nothing to take on the way; away once there
+					if (Time.unscaledTime - flyStart >= flyTime)
+					{
+						Controls.Haptic(Hand.Main, 0.15f, 0.03f);
+						Controls.Haptic(Hand.Off, 0.15f, 0.03f);
+						PutAway();
+					}
 					return;
 				}
 			}
@@ -230,8 +283,12 @@ internal static partial class Backpack
 		}
 		try
 		{
+			FlyPlace();
 			Hang();
-			CloudPlace();
+			if (flyStart < 0f)
+			{
+				CloudPlace();
+			}
 		}
 		catch (Exception ex)
 		{
