@@ -144,13 +144,6 @@ internal static partial class SettingsMenu
 		Options("  hovered item", Plugin.BackpackHoverMotion, "Sway: rocks and bobs gently. Spin: turns slowly. Off: still.");
 		Options("  markers", Plugin.BackpackMarkerPlace, "Front: a little in front of each item's middle. Clear: further, clear of the item. Beside: at its middle.");
 		Options("  drawn", Plugin.BackpackPass, "AsUI: as the VR UI (sharp when the UI is drawn apart from the world's anti-aliasing). World: with the world.");
-		Options("  card faces (temp)", Plugin.BackpackCardTmpFacing, "You: turned to you. Row: as its slot's row.");
-		Slider("    card height (temp)", Plugin.BackpackCardTmpHeight, 0.05f, 0f, 3f, "0.00");
-		Slider("    card towards you cm (temp)", Plugin.BackpackCardTmpToward, 0.5f, -10f, 20f, "0.0");
-		Slider("    card sideways cm (temp)", Plugin.BackpackCardTmpSide, 0.5f, -20f, 20f, "0.0");
-		Slider("    card turn (temp)", Plugin.BackpackCardTmpTurn, 1f, -60f, 60f, "0");
-		Slider("    card tilt max (temp)", Plugin.BackpackCardTmpTilt, 1f, 0f, 60f, "0");
-		Slider("    card size (temp)", Plugin.BackpackCardTmpScale, 0.05f, 0.3f, 2f, "0.00");
 		Options("  slots", Plugin.BackpackSlotLook, "Ring: a faint disc. Cloud: a ring of the tool wheel's cloud circling it.");
 		Slider("    cloud ring size", Plugin.BackpackCloudRadius, 0.02f, 0.2f, 0.8f, "0.00");
 		Slider("    cloud band width", Plugin.BackpackCloudBand, 0.01f, 0f, 0.4f, "0.00");

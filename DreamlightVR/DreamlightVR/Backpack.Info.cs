@@ -712,6 +712,10 @@ internal static partial class Backpack
 	}
 
 	// just before drawing: the card over the item a hand is at in the bag (not one in your hand), facing you
+	// the item card's place, chosen in the headset: over the item in item sizes, towards you and sideways in metres,
+	// its most tilt in degrees, its size times its own
+	private const float CardHeight = 0.9f, CardToward = 0.035f, CardSide = 0.005f, CardTilt = 6f, CardScale = 0.9f;
+
 	private static void InfoPlace()
 	{
 		Spot over = Plugin.BackpackItemCard.Value == "AboveItem" && hovered != null && hovered.Slot.Id != 0 ? hovered : null;
@@ -747,27 +751,19 @@ internal static partial class Backpack
 		infoCard.gameObject.SetActive(true);
 		float sc = VRRig.S;
 		Vector3 head = VRRig.I.Head.position;
-		// TEMPORARY: [UI] BackpackCardTmp* place the card while its defaults are chosen (then removed)
-		// its bottom just over the item (BackpackCardTmpHeight item sizes), a little towards you (BackpackCardTmpToward)
-		Vector3 p = over.T.position + Vector3.up * (Plugin.BackpackItemSize.Value * Plugin.BackpackCardTmpHeight.Value * sc);
+		// its bottom just over the item (CardHeight item sizes), a little towards you and to the right
+		Vector3 p = over.T.position + Vector3.up * (Plugin.BackpackItemSize.Value * CardHeight * sc);
 		Vector3 toYou = Vector3.ProjectOnPlane(head - p, Vector3.up).normalized;
-		p += toYou * (Plugin.BackpackCardTmpToward.Value * 0.01f * sc);
-		p += Vector3.Cross(Vector3.up, -toYou).normalized * (Plugin.BackpackCardTmpSide.Value * 0.01f * sc);
+		p += toYou * (CardToward * sc);
+		p += Vector3.Cross(Vector3.up, -toYou).normalized * (CardSide * sc);
 		infoCard.position = p;
-		// turned to face you (You) or as its slot's row is (Row: the panel, or the companion's row), then by
-		// BackpackCardTmpTurn; tipped towards your eyes by at most BackpackCardTmpTilt (down when the bag is high, up
-		// when low)
+		// turned to face you, sideways too; tipped towards your eyes by at most CardTilt (down when the bag is high,
+		// up when low)
 		Vector3 flat = Vector3.ProjectOnPlane(p - head, Vector3.up);
-		Vector3 fwd = flat;
-		if (Plugin.BackpackCardTmpFacing.Value == "Row" && over.T.parent != null)
-		{
-			fwd = Vector3.ProjectOnPlane(over.T.parent.forward, Vector3.up);
-		}
-		Quaternion yaw = Quaternion.LookRotation(fwd.sqrMagnitude > 1e-6f ? fwd : VRRig.I.Head.forward, Vector3.up) * Quaternion.Euler(0f, Plugin.BackpackCardTmpTurn.Value, 0f);
-		float tilt = Mathf.Max(0f, Plugin.BackpackCardTmpTilt.Value);
-		float pitch = Mathf.Clamp(Mathf.Atan2(head.y - p.y, Mathf.Max(1e-4f, flat.magnitude)) * Mathf.Rad2Deg, -tilt, tilt);
+		Quaternion yaw = Quaternion.LookRotation(flat.sqrMagnitude > 1e-6f ? flat : VRRig.I.Head.forward, Vector3.up);
+		float pitch = Mathf.Clamp(Mathf.Atan2(head.y - p.y, Mathf.Max(1e-4f, flat.magnitude)) * Mathf.Rad2Deg, -CardTilt, CardTilt);
 		infoCard.rotation = yaw * Quaternion.Euler(pitch, 0f, 0f);
-		float k = sc * Mathf.Max(0.1f, Plugin.BackpackCardTmpScale.Value);
+		float k = sc * CardScale;
 		infoCard.localScale = new Vector3(k, k, k);
 	}
 

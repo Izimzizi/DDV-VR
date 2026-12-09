@@ -56,8 +56,8 @@ public partial class Plugin
 	// [UI]: screens, panels, prompts, the tool ring and the backpack
 	internal static ConfigEntry<bool> Backpack;
 	internal static ConfigEntry<float> BackpackItemSize, BackpackFloatDistance, BackpackTakeAllHold, BackpackThrowSpeed, BackpackUseHold, BackpackEatHold;
-	internal static ConfigEntry<float> BackpackCompanionX, BackpackCompanionY, BackpackCompanionZ, BackpackCompanionTurn, BackpackCompanionTilt, BackpackCardOpacity, BackpackSplitPull, BackpackCloudRadius /* BackpackCloudRadius2 */, BackpackCloudBand /* BackpackCloudBand2 */, BackpackCloudPuff /* BackpackCloudPuff2 */, BackpackCloudCount /* BackpackCloudCount2 */, BackpackCloudSpeed /* BackpackCloudSpeed2 */, BackpackCloudLife, BackpackCloudEvery, BackpackCardTmpHeight, BackpackCardTmpToward, BackpackCardTmpSide, BackpackCardTmpTurn, BackpackCardTmpTilt, BackpackCardTmpScale;
-	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackMarkerPlace, BackpackSlotLook /* BackpackSlotLook2 */, BackpackCardTmpFacing, BackpackPass, BackpackLayout /* BackpackLayout2 */;
+	internal static ConfigEntry<float> BackpackCompanionX, BackpackCompanionY, BackpackCompanionZ, BackpackCompanionTurn, BackpackCompanionTilt, BackpackCardOpacity, BackpackSplitPull, BackpackCloudRadius /* BackpackCloudRadius2 */, BackpackCloudBand /* BackpackCloudBand2 */, BackpackCloudPuff /* BackpackCloudPuff2 */, BackpackCloudCount /* BackpackCloudCount2 */, BackpackCloudSpeed /* BackpackCloudSpeed2 */, BackpackCloudLife, BackpackCloudEvery;
+	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackMarkerPlace, BackpackSlotLook /* BackpackSlotLook2 */, BackpackPass, BackpackLayout /* BackpackLayout2 */;
 	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
 	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater;
 	internal static ConfigEntry<bool> MenusInFirstPerson, HudOnScreen;
@@ -345,13 +345,6 @@ public partial class Plugin
 		BackpackCloudLife = ui.Number("BackpackCloudLife", 0.4f, "Cloud slots: how fast the puffs come and go (1 = the effect's own pace; lower = each lasts longer, fewer changing at once). Their circling is set by BackpackCloudSpeed2.");
 		BackpackCloudEvery = ui.Number("BackpackCloudEvery", 1f, "Cloud slots: the puffs are placed on their rings every this many frames (1 to 4; more = cheaper, the circling less smooth). Compare in the log's \"Backpack: perf\" lines.");
 		// TEMPORARY, until the card's place is chosen: then these go and the chosen values are written in
-		BackpackCardTmpFacing = ui.Choice("BackpackCardTmpFacing", "You", "(Temporary) The item card faces: You = turned to you, Row = as its slot's row.", "You", "Row");
-		BackpackCardTmpHeight = ui.Number("BackpackCardTmpHeight", 0.8f, "(Temporary) The item card's bottom above the item, in item sizes.");
-		BackpackCardTmpToward = ui.Number("BackpackCardTmpToward", 3f, "(Temporary) The item card moved towards you, cm.");
-		BackpackCardTmpSide = ui.Number("BackpackCardTmpSide", 0f, "(Temporary) The item card moved sideways, cm (+ = right).");
-		BackpackCardTmpTurn = ui.Number("BackpackCardTmpTurn", 0f, "(Temporary) The item card turned further, degrees (+ = to the right).");
-		BackpackCardTmpTilt = ui.Number("BackpackCardTmpTilt", 10f, "(Temporary) The most the item card tips towards your eyes, degrees.");
-		BackpackCardTmpScale = ui.Number("BackpackCardTmpScale", 1f, "(Temporary) The item card's size, times its own.");
 		BackpackPass = ui.Choice("BackpackPass", "AsUI", "How the backpack is drawn: AsUI = as the VR UI is ([Camera] UiAntiAliasing: apart from the world's anti-aliasing and upscaling when the UI is, sharp; then over the world, your hands included), World = always with the world.", "AsUI", "World");
 		BackpackSlotLook = ui.Choice("BackpackSlotLook2", "Cloud", "What marks each slot in the bag: Ring = a faint disc, Cloud = a ring of the tool wheel's cloud circling it (BackpackCloud*).", "Ring", "Cloud");
 		BackpackItemsPlace = ui.Choice("BackpackItemsPlace2", "Above", "Where your items float: Front = in front of the bag, Above = over its opening.", "Front", "Above");
