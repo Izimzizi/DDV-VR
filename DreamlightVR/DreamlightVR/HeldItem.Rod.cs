@@ -49,9 +49,10 @@ internal static partial class HeldItem
 	private static string rodSideKey = "";
 	private static bool rodMirror;
 
-	private static void MirrorRod(VRRig rig, Vector3 hp, Quaternion hr)
+	// GrabTick, before the rod is drawn (hp, hr: its frame, unrolled): decides whether it is mirrored
+	private static void RodSide(VRRig rig, Vector3 hp, Quaternion hr)
 	{
-		if (!GrabbedRod(out FishingRod rod, out Transform handle))
+		if (HeldName != "FishingRod" || !GrabbedRod(out FishingRod rod, out Transform handle))
 		{
 			return;
 		}
@@ -90,7 +91,12 @@ internal static partial class HeldItem
 				Plugin.L.LogInfo("Rod reel: " + (held ? "held in the " + (left ? "left" : "right") + " hand (seen from that controller)" : "floating for the " + (left ? "left" : "right") + " tools hand (seen from your head)") + ": unmirrored side " + (reelLeft ? "left" : "right") + " (" + dot.ToString("F2") + "), wanted " + (wantLeft ? "left" : "right") + ", mirrored " + (rodMirror ? "yes" : "no"));
 			}
 		}
-		if (!rodMirror)
+	}
+
+	// GrabTick, once the rod is drawn: mirrored if RodSide said so
+	private static void MirrorRod()
+	{
+		if (!rodMirror || mirrorN == Vector3.zero || !GrabbedRod(out _, out Transform handle))
 		{
 			return;
 		}
@@ -131,8 +137,13 @@ internal static partial class HeldItem
 		Vector3 at = x.Point(0.5f * (p[0] + p[p.Length - 1]));
 		// towards the rod's tip (the grip line runs to the butt)
 		Vector3 u = (x.Point(p[0]) - x.Point(p[p.Length - 1])).normalized;
+		// A mirror turns a roll the other way round. The left hand's rod is the mirror image of the right hand's, and
+		// only one of them is drawn mirrored (RodSide; the log: right "mirrored yes", left "mirrored no"), so the roll
+		// before the mirror takes the hand and the mirror both into account. The right hand's (mirrored) turn is as
+		// before; build 14 turned the left hand's the other way, so its reel sat about twice the angle off.
 		bool left = grabState == GrabState.Held ? heldLeft : floatLeft;
-		Quaternion q = Quaternion.AngleAxis(left ? -a : a, u);
+		float sign = (left ? -1f : 1f) * (rodMirror ? 1f : -1f);
+		Quaternion q = Quaternion.AngleAxis(sign * a, u);
 		hp = at + q * (hp - at);
 		hr = q * hr;
 	}

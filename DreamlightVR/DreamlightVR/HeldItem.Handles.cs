@@ -578,7 +578,7 @@ internal static partial class HeldItem
 		if (!Plugin.FloatTools.Value)
 		{
 			// no floating: the tools hand takes it once it has settled in the game's hand (the take-out animation)
-			if (Time.unscaledTime - pickTime > SettleTime && (toolLines.Count > 0 || !Handles.ContainsKey(HeldName)))
+			if (Time.unscaledTime - pickTime > SettleTime && !ToolHidden && (toolLines.Count > 0 || !Handles.ContainsKey(HeldName)))
 			{
 				Take(rig, ToolsLeftNow, "put in", null);
 			}
@@ -603,6 +603,10 @@ internal static partial class HeldItem
 	// The hand on controller c (bone) is near enough to take the tool: near a handle, or (no handle known) near the tool.
 	private static bool CanTake(Transform bone, Transform c)
 	{
+		if (ToolHidden)
+		{
+			return false;
+		}
 		if (toolLines.Count == 0)
 		{
 			return Near(c.position);

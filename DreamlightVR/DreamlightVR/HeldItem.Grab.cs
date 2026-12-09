@@ -147,6 +147,7 @@ internal static partial class HeldItem
 			grabRel.Clear();
 			GrabVersion++;
 			NewPick();
+			NewPickAppear();
 			Transform head = rig.Head;
 			Vector3 fwd = head.forward;
 			fwd.y = 0f;
@@ -222,6 +223,11 @@ internal static partial class HeldItem
 				Vector3 p = inv * (t.position - itemHand.position);
 				Quaternion r = inv * t.rotation;
 				FloatPlace(t, ref p, ref r, grabState == GrabState.Float);
+				if (grabState == GrabState.Float)
+				{
+					// kept places until the game's take-out settles (HeldItem.Appear.cs)
+					SettleRel(t, looseG.Contains(t), ref p, ref r);
+				}
 				grabRel[t.Pointer] = new GrabRel
 				{
 					T = t,
@@ -230,6 +236,7 @@ internal static partial class HeldItem
 				};
 			}
 		}
+		SettleTick();
 		if (handOn[0].Snapped)
 		{
 			// the drawn hand on the handle (before the tool: it carries the tool's objects)
@@ -239,6 +246,7 @@ internal static partial class HeldItem
 		// hands on it, stay as they are
 		Vector3 dp = hp;
 		Quaternion dr = hr;
+		RodSide(rig, hp, hr);
 		ReelRoll(ref dp, ref dr);
 		foreach (GrabRel g in grabRel.Values)
 		{
@@ -266,12 +274,14 @@ internal static partial class HeldItem
 		// the rod mirrored if its reel would not face the other hand (HeldItem.Rod.cs)
 		if (HeldName == "FishingRod")
 		{
-			MirrorRod(rig, hp, hr);
+			MirrorRod();
 		}
 		if (grabState == GrabState.Held)
 		{
 			ReelTick(rig);
 		}
+		// hidden while it settles, then grown in
+		ApplyAppear();
 	}
 
 	// A carried tool (the fishing rod) that hasn't settled in the character's hand yet is still moved by the game's

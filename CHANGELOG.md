@@ -198,7 +198,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   instead of closing into a fist. The held fishing rod no longer sways with the character's idle. Each tool's hold
   is recorded once per session (`Tool hold:` lines in the log, meshes in `BepInEx\dreamlightvr_tool_holds\`).
   Floating, the pickaxe points forward, the shovel stands blade down and the watering can sits on its bottom, and
-  each bobs and sways gently in the air. Held in one hand a tool has weight (`[Hands] ToolWeight`): the watering
+  each bobs and sways gently in the air. A picked tool appears in place instead of jumping there: once it has
+  settled in the character's hand its place there is kept for the next picks, and until then (the first pick)
+  it is hidden and grows in once settled. Held in one hand a tool has weight (`[Hands] ToolWeight`): the watering
   can dangles from its handle and swings as you move, the other tools lag your hand a little and droop a few
   degrees; in both hands they are held still. Each tool's weight has its own slider (`[Hands] WeightPickaxe`,
   `WeightShovel`, `WeightCan`, `WeightRod`). "Set float position ..." on the Hands page lets you grab a floating
@@ -207,7 +209,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   right-hand place (turned using the plane its own model is symmetric about, so the watering can stays upright and
   the shovel as far away). Held by its
   D-grip the shovel swings forward and back round the grip's bar; the watering can held by its lower handle is a
-  solid weight (its body is in front of the hand). `[Hands] ReelAngle` turns it round its grip so the reel sits where you like. Taking a
+  solid weight (its body is in front of the hand). `[Hands] ReelAngle` turns it round its grip so the reel sits where you like (the same angle in either hand,
+  mirrored). Taking a
   tool with the other hand no longer changes the `ToolsHand` setting (only for that pick).
   `[Hands] FloatTools` off (settings: "tools float in front") puts a picked tool straight into your tools hand,
   where it stays until the other hand takes it. `[Diagnostics] ToolGripDiag` (off) shows and logs the handles and

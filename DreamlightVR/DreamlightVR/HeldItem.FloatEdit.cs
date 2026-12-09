@@ -167,7 +167,10 @@ internal static partial class HeldItem
 		}
 		else if (floatSavedOn)
 		{
-			LogFloatMirror();
+			if (pickSettled)
+			{
+				LogFloatMirror();
+			}
 			x = root * FloatToRoot(floatSaved, floatSavedLeft);
 		}
 		else
