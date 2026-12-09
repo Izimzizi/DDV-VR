@@ -480,7 +480,6 @@ internal static partial class Backpack
 	private static float noUntil;
 	private static bool noSoundLogged;
 	private static CloudBack noBack;
-	private static readonly Color NoCloud = new Color(0.6f, 0.45f, 1f, 0.85f);
 	private const float NoPulse = 0.06f, NoGap = 0.08f, NoLabelTime = 2f, ShakeTime = 0.3f;
 	private const string NotReady = "Not ready yet";
 
@@ -535,7 +534,7 @@ internal static partial class Backpack
 		noLabel.gameObject.SetActive(true);
 		noText.text = why;
 		// the tool cloud behind the whole text (it faces away from you: +z is further), sized to it
-		noBack = CoverTexts(noBack, noLabel, NoCloud, 4500, noText);
+		noBack = CoverTexts(noBack, noLabel, 4500, noText);
 		if (!was)
 		{
 			noLabel.position = NoSpot();

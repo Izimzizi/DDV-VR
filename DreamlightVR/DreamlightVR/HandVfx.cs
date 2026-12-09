@@ -97,7 +97,6 @@ internal static class HandVfx
 			{
 				continue;
 			}
-			ReadCloudLook(ps);
 			try
 			{
 				ParticleSystem.MainModule main = ps.main;
@@ -107,95 +106,6 @@ internal static class HandVfx
 			catch
 			{
 			}
-		}
-	}
-
-	// ---- the cloud's look, for the mod's own clouds (Backpack's notes and item cards) ----
-
-	/// <summary>The tool cloud's particle texture (null until the cloud was seen), the part of it one particle uses
-	/// (a flipbook's first tile: scale and offset), and its start colour.</summary>
-	public static Texture CloudTexture { get; private set; }
-	public static Vector4 CloudTile { get; private set; } = new Vector4(1f, 1f, 0f, 0f);
-	public static Color CloudColor { get; private set; } = Color.white;
-
-	/// <summary>Find the tool cloud's look: from the game's tool prefab of that cloud (Tool._equipHandVFXPrefab, the
-	/// cloud the game plays on the hand when a tool comes out; every tool has it), else from its particles under the
-	/// hand's VFX anchor once played.</summary>
-	public static void FindCloudLook()
-	{
-		if (CloudTexture != null)
-		{
-			return;
-		}
-		try
-		{
-			foreach (Mdl.Avatar.Tool t in Resources.FindObjectsOfTypeAll<Mdl.Avatar.Tool>())
-			{
-				GameObject fx = t != null ? t._equipHandVFXPrefab : null;
-				if (fx == null)
-				{
-					continue;
-				}
-				foreach (ParticleSystem ps in fx.GetComponentsInChildren<ParticleSystem>(true))
-				{
-					ReadCloudLook(ps);
-					if (CloudTexture != null)
-					{
-						Plugin.L.LogInfo("Tool cloud look: from the tool's hand effect " + fx.name + " (" + t.GetIl2CppType().Name + ")");
-						return;
-					}
-				}
-			}
-		}
-		catch (Exception ex)
-		{
-			Plugin.L.LogWarning("Tool cloud look: " + ex.Message);
-		}
-		ReadNodes();
-		if (!Alive(cloud))
-		{
-			return;
-		}
-		foreach (ParticleSystem ps in cloud.GetComponentsInChildren<ParticleSystem>(true))
-		{
-			ReadCloudLook(ps);
-			if (CloudTexture != null)
-			{
-				return;
-			}
-		}
-	}
-
-	private static void ReadCloudLook(ParticleSystem ps)
-	{
-		if (CloudTexture != null || ps == null)
-		{
-			return;
-		}
-		try
-		{
-			ParticleSystemRenderer r = ps.GetComponent<ParticleSystemRenderer>();
-			Texture tex = r != null && r.sharedMaterial != null ? r.sharedMaterial.mainTexture : null;
-			if (tex == null)
-			{
-				return;
-			}
-			Vector4 tile = new Vector4(1f, 1f, 0f, 0f);
-			ParticleSystem.TextureSheetAnimationModule sheet = ps.textureSheetAnimation;
-			if (sheet.enabled && sheet.mode == ParticleSystemAnimationMode.Grid && sheet.numTilesX > 0 && sheet.numTilesY > 0)
-			{
-				// the first tile: top left
-				tile = new Vector4(1f / sheet.numTilesX, 1f / sheet.numTilesY, 0f, 1f - 1f / sheet.numTilesY);
-			}
-			CloudTexture = tex;
-			CloudTile = tile;
-			CloudColor = ps.main.startColor.color;
-			Plugin.L.LogInfo("Tool cloud look: texture " + tex.name + " (" + tex.width + "x" + tex.height + "), tile " + tile
-				+ ", colour " + CloudColor + ", from " + Util.Path(ps.transform));
-		}
-		catch (Exception ex)
-		{
-			Plugin.L.LogWarning("Tool cloud look: " + ex.Message);
 		}
 	}
 

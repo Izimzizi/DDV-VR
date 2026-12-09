@@ -19,11 +19,11 @@ namespace DreamlightVR;
 //    pictures are the game's own: every image of its inventory slot's marker (BackpackSlotInventoryItem._questMarker /
 //    _giftMarker: a background and the icon over it), laid out as the slot lays them out; a plain "!" / heart until
 //    that slot has been loaded;
-//  - a small card over the item your hand is at, or the one it holds ([UI] BackpackItemCard; the watch will be a
+//  - a small card over the item your hand is at in the bag ([UI] BackpackItemCard; the watch will be a
 //    second place for it): the item's name and description (IItemData.DisplayName, IBackpackItem.Description, both
 //    string ids, through LocalizationManager.FromStringID) and its values as the inventory's item info shows them:
 //    the energy it gives (ManaRecovered), a meal's stars, what it sells for (ItemPriceDatabases
-//    .GetSoftCurrencySellPrice), on the tool cloud (Backpack.Cards.cs).
+//    .GetSoftCurrencySellPrice), on a card (Backpack.Cards.cs).
 internal static partial class Backpack
 {
 	private sealed class ItemText
@@ -47,7 +47,7 @@ internal static partial class Backpack
 	private static bool markerSpritesRead;
 	private static Transform infoCard;
 	private static TextMeshPro infoName, infoValues, infoDesc;
-	private static CloudBack infoBack;
+	private static Transform infoBack;
 	private static int infoShown;
 	private static int marksWarned;
 	private static int marksQuest, marksGift;
@@ -226,7 +226,6 @@ internal static partial class Backpack
 	}
 
 	private static int marksLoggedQ = -1, marksLoggedG = -1;
-	private static readonly Color InfoCloud = new Color(0.6f, 0.45f, 1f, 0.85f);
 
 	// ---- the item card ----
 
@@ -251,17 +250,17 @@ internal static partial class Backpack
 			List<string> v = new List<string>();
 			if (ManaRecovered.TryGetManaRecovered(s.Item, s.State, out int mana) && mana > 0)
 			{
-				v.Add("<color=#9fe870>+" + mana + " energy</color>");
+				v.Add("<color=#2f8a2f>+" + mana + " energy</color>");
 			}
 			MealItemData meal = d.TryCast<MealItemData>();
 			if (meal != null && meal.StarRating > 0)
 			{
-				v.Add("<color=#ffd94a>" + meal.StarRating + (meal.StarRating == 1 ? " star" : " stars") + "</color>");
+				v.Add("<color=#c48a00>" + meal.StarRating + (meal.StarRating == 1 ? " star" : " stars") + "</color>");
 			}
 			int price = ItemPriceDatabases.GetSoftCurrencySellPrice(s.Item, s.State, 0);
 			if (price > 0)
 			{
-				v.Add("<color=#ffe08a>sells for " + price + "</color>");
+				v.Add("<color=#8a6410>sells for " + price + "</color>");
 			}
 			t.Values = string.Join("   ", v);
 		}
@@ -294,7 +293,7 @@ internal static partial class Backpack
 		}
 	}
 
-	// just before drawing: the card over the item a hand is at (or holds), facing you
+	// just before drawing: the card over the item a hand is at in the bag (not one in your hand), facing you
 	private static void InfoPlace()
 	{
 		int id = 0, slot = -1;
@@ -307,19 +306,6 @@ internal static partial class Backpack
 				slot = hovered.Slot.Index;
 				over = hovered.T;
 			}
-			else
-			{
-				foreach (Held hd in held)
-				{
-					if (hd?.T != null && !hd.T.WasCollected)
-					{
-						id = hd.Id;
-						slot = hd.Slot;
-						over = hd.T;
-						break;
-					}
-				}
-			}
 		}
 		if (id == 0)
 		{
@@ -330,7 +316,7 @@ internal static partial class Backpack
 			infoShown = 0;
 			return;
 		}
-		if (infoCard == null || infoCard.WasCollected || (infoBack != null && !infoBack.Game && HandVfx.CloudTexture != null))
+		if (infoCard == null || infoCard.WasCollected)
 		{
 			MakeInfoCard();
 		}
@@ -341,8 +327,8 @@ internal static partial class Backpack
 			infoName.text = t.Name;
 			infoValues.text = t.Values;
 			infoDesc.text = t.Description;
-			// the cloud behind all of it, sized to the texts
-			infoBack = CoverTexts(infoBack, infoCard, InfoCloud, 4400, infoName, infoValues, infoDesc);
+			// the card behind all of it, sized to the texts
+			infoBack = CardBehind(infoBack, infoCard, 4400, infoName, infoValues, infoDesc);
 		}
 		infoCard.gameObject.SetActive(true);
 		float s = VRRig.S;
@@ -370,9 +356,11 @@ internal static partial class Backpack
 		infoDesc = Text(infoCard, "", 0.07f, new Vector2(0.17f, 0.03f), new Vector3(0f, -0.018f, 0f));
 		infoDesc.enableWordWrapping = true;
 		infoDesc.alignment = TextAlignmentOptions.Top;
+		Color ink = new Color(0.22f, 0.14f, 0.36f);
 		foreach (TextMeshPro t in new[] { infoName, infoValues, infoDesc })
 		{
-			OnTop(t, 4401);
+			t.color = ink;
+			OnTop(t, 4402);
 		}
 		infoBack = null;
 		infoShown = 0;

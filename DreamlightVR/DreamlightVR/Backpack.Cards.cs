@@ -1,101 +1,38 @@
-using System.Collections.Generic;
+using System;
+using Mdl.Avatar;
+using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering;
+using Object = UnityEngine.Object;
 
 namespace DreamlightVR;
 
-// The cloud behind the backpack's notes ("no") and item cards: the game's own tool cloud (the purple cloud a tool
-// comes out of, HandVfx.CloudTexture: its particle texture from the tools' own effect prefab, one tile of it per
-// puff) as a few overlapping puffs; our own soft cloud shape (Shapes.Cloud) if no tool is loaded. Drawn over everything (no depth test).
+// What the backpack's texts sit on, drawn over everything (no depth test, after the bag and the slots):
+//  - notes ("no"): the game's own tool wheel cloud, the real particle effect (Toolbox._selectingToolVFXPrefab, the
+//    cloud the game plays on the hand while you pick a tool), a copy of it behind the text, grown to cover the whole
+//    text; our own soft cloud shape (Shapes.Cloud) if the player's toolbox has no such effect;
+//  - item cards: a card, a rounded cream face with a purple edge, sized to its texts.
 internal static partial class Backpack
 {
 	private sealed class CloudBack
 	{
 		public Transform T;
-		public readonly List<Material> Mats = new List<Material>();
-		public Color Tint;
-		public bool Game;
+		public ParticleSystem[] Particles;
+		public Material Flat;
+		public float Alpha;
 	}
 
-	// puffs: x, y (of a 3 x 1 box, -1.5 .. 1.5, -0.5 .. 0.5), radius
-	private static readonly float[] BackPuffs =
-	{
-		-1.0f, -0.05f, 0.42f, -0.45f, 0.1f, 0.5f, 0.1f, 0.12f, 0.52f, 0.65f, 0.08f, 0.48f, 1.05f, -0.05f, 0.4f,
-		-0.5f, -0.12f, 0.45f, 0.25f, -0.12f, 0.45f
-	};
-
+	private static readonly Color CardFace = new Color(0.99f, 0.96f, 0.88f, 1f);
+	private static readonly Color CardEdge = new Color(0.45f, 0.3f, 0.75f, 1f);
 	private static Shader uiShader;
+	private static bool cloudLogged;
 
-	// a cloud covering a box of size (metres, before the parent's scale) around mid (the parent's space), behind the
-	// text: puffs in a grid over the box, a little past its edges, each slightly moved and sized so it reads as a cloud
-	private static CloudBack MakeCloudBack(Transform parent, Vector2 size, Color tint, int queue, Vector2 mid = default)
-	{
-		HandVfx.FindCloudLook();
-		CloudBack c = new CloudBack { Tint = tint };
-		GameObject g = new GameObject("Cloud");
-		g.layer = UiPass.Layer;
-		c.T = g.transform;
-		c.T.SetParent(parent, false);
-		c.T.localPosition = new Vector3(mid.x, mid.y, 0.003f);
-		uiShader ??= Shader.Find("UI/Default");
-		Texture tex = HandVfx.CloudTexture;
-		if (tex != null && uiShader != null)
-		{
-			c.Game = true;
-			Vector4 tile = HandVfx.CloudTile;
-			Color look = HandVfx.CloudColor;
-			float d = Mathf.Clamp(Mathf.Min(size.x, size.y) * 1.1f, 0.04f, 0.12f);
-			float step = d * 0.5f;
-			int cols = Mathf.Max(1, Mathf.CeilToInt(size.x / step));
-			int rows = Mathf.Max(1, Mathf.CeilToInt(size.y / step));
-			int n = 0;
-			for (int row = 0; row < rows; row++)
-			{
-				for (int col = 0; col < cols; col++, n++)
-				{
-				GameObject q = GameObject.CreatePrimitive(PrimitiveType.Quad);
-				Object.Destroy(q.GetComponent<Collider>());
-				q.name = "Puff";
-				q.layer = UiPass.Layer;
-				q.transform.SetParent(c.T, false);
-				float x = cols == 1 ? 0f : Mathf.Lerp(-size.x * 0.5f, size.x * 0.5f, col / (float)(cols - 1));
-				float y = rows == 1 ? 0f : Mathf.Lerp(-size.y * 0.5f, size.y * 0.5f, row / (float)(rows - 1));
-				int k = (col * 37 + row * 11) % 5 - 2;
-				float pd = d * (1f + k * 0.06f);
-				// each a little nearer than the last, so they overlap the same way every frame
-				q.transform.localPosition = new Vector3(x + k * d * 0.03f, y - k * d * 0.04f, -n * 0.0001f);
-				q.transform.localScale = new Vector3(pd, pd, 1f);
-				Material m = new Material(uiShader) { mainTexture = tex, renderQueue = queue };
-				m.mainTextureScale = new Vector2(tile.x, tile.y);
-				m.mainTextureOffset = new Vector2(tile.z, tile.w);
-				m.color = new Color(tint.r * look.r, tint.g * look.g, tint.b * look.b, tint.a);
-				m.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
-				q.GetComponent<MeshRenderer>().sharedMaterial = m;
-				c.Mats.Add(m);
-				}
-			}
-			return c;
-		}
-		// our own until the game's has been seen
-		c.T.localScale = new Vector3(size.x * 1.25f / 2.56f, size.y * 1.6f / 2.56f, 1f);
-		SpriteRenderer r = g.AddComponent<SpriteRenderer>();
-		r.sprite = Shapes.Cloud;
-		if (uiShader != null)
-		{
-			Material m = new Material(uiShader) { renderQueue = queue, color = tint };
-			m.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
-			r.sharedMaterial = m;
-			c.Mats.Add(m);
-		}
-		return c;
-	}
-
-	// the box the texts cover (their rendered text, in the parent's space), with a margin: what the cloud must cover
-	private static Rect TextBox(Transform parent, params TMPro.TextMeshPro[] texts)
+	// the box the texts cover (their rendered text, in the parent's space), with a margin
+	private static Rect TextBox(float pad, params TextMeshPro[] texts)
 	{
 		bool any = false;
 		Rect r = default;
-		foreach (TMPro.TextMeshPro t in texts)
+		foreach (TextMeshPro t in texts)
 		{
 			if (t == null || string.IsNullOrEmpty(t.text))
 			{
@@ -114,45 +51,244 @@ internal static partial class Backpack
 		}
 		if (!any)
 		{
-			return new Rect(-0.05f, -0.015f, 0.1f, 0.03f);
+			r = new Rect(-0.05f, -0.015f, 0.1f, 0.03f);
 		}
-		const float pad = 0.012f;
 		return Rect.MinMaxRect(r.xMin - pad, r.yMin - pad, r.xMax + pad, r.yMax + pad);
 	}
 
-	// a cloud of that colour behind those texts, sized to them (the old one replaced)
-	private static CloudBack CoverTexts(CloudBack old, Transform parent, Color tint, int queue, params TMPro.TextMeshPro[] texts)
+	private static Material OnTopMaterial(int queue, Color color)
+	{
+		uiShader ??= Shader.Find("UI/Default");
+		if (uiShader == null)
+		{
+			return null;
+		}
+		Material m = new Material(uiShader) { renderQueue = queue, color = color };
+		m.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
+		return m;
+	}
+
+	// a text drawn over everything (TextMeshPro reads unity_GUIZTestMode)
+	private static void OnTop(TextMeshPro t, int queue)
+	{
+		Material tm = t.fontMaterial;
+		tm.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
+		tm.renderQueue = queue;
+	}
+
+	private static void SetLayer(Transform t, int layer)
+	{
+		t.gameObject.layer = layer;
+		for (int i = 0; i < t.childCount; i++)
+		{
+			SetLayer(t.GetChild(i), layer);
+		}
+	}
+
+	// ---- the cloud behind a note ----
+
+	// the tool wheel's cloud effect, from the player's toolbox
+	private static GameObject WheelCloud()
+	{
+		try
+		{
+			Toolbox box = Game.LocalPlayer?.Toolbox;
+			GameObject fx = box != null ? box._selectingToolVFXPrefab : null;
+			if (fx == null)
+			{
+				foreach (Toolbox b in Resources.FindObjectsOfTypeAll<Toolbox>())
+				{
+					if (b != null && b._selectingToolVFXPrefab != null)
+					{
+						fx = b._selectingToolVFXPrefab;
+						break;
+					}
+				}
+			}
+			return fx;
+		}
+		catch (Exception ex)
+		{
+			Warn("tool wheel cloud", ex);
+			return null;
+		}
+	}
+
+	// a cloud behind the texts (the parent's origin, facing away from you: +z is further), covering them; the old
+	// one replaced
+	private static CloudBack CoverTexts(CloudBack old, Transform parent, int queue, params TextMeshPro[] texts)
 	{
 		if (old?.T != null && !old.T.WasCollected)
 		{
 			Object.Destroy(old.T.gameObject);
 		}
-		Rect box = TextBox(parent, texts);
-		return MakeCloudBack(parent, box.size, tint, queue, box.center);
+		Rect box = TextBox(0.012f, texts);
+		CloudBack c = new CloudBack { Alpha = 1f };
+		GameObject fx = WheelCloud();
+		if (fx != null)
+		{
+			GameObject g = Object.Instantiate(fx);
+			g.name = "VR_NoteCloud";
+			c.T = g.transform;
+			c.T.SetParent(parent, false);
+			c.T.localPosition = new Vector3(box.center.x, box.center.y, 0.01f);
+			c.T.localRotation = Quaternion.identity;
+			c.T.localScale = Vector3.one;
+			SetLayer(c.T, UiPass.Layer);
+			// any animator on it would play the effect's own end; the particles only
+			foreach (Animator a in g.GetComponentsInChildren<Animator>(true))
+			{
+				a.enabled = false;
+			}
+			c.Particles = g.GetComponentsInChildren<ParticleSystem>(true);
+			foreach (ParticleSystem ps in c.Particles)
+			{
+				ParticleSystem.MainModule main = ps.main;
+				main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+				main.simulationSpace = ParticleSystemSimulationSpace.Local;
+				main.loop = true;
+				ParticleSystemRenderer r = ps.GetComponent<ParticleSystemRenderer>();
+				if (r != null)
+				{
+					Material[] ms = r.materials;
+					foreach (Material m in ms)
+					{
+						if (m != null)
+						{
+							m.renderQueue = queue;
+							m.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
+							m.SetFloat("_ZTest", (float)CompareFunction.Always);
+						}
+					}
+				}
+			}
+			// its size once settled, then grown (never shrunk) so it covers the whole text
+			Vector2 natural = CloudSize(c, parent);
+			float grow = Mathf.Max(1f, Mathf.Max(box.width * 1.15f / Mathf.Max(1e-3f, natural.x), box.height * 1.3f / Mathf.Max(1e-3f, natural.y)));
+			c.T.localScale = new Vector3(grow, grow, grow);
+			foreach (ParticleSystem ps in c.Particles)
+			{
+				ps.Play(true);
+			}
+			if (!cloudLogged)
+			{
+				cloudLogged = true;
+				Plugin.L.LogInfo("Backpack: note cloud from the tool wheel's effect " + fx.name + ": " + c.Particles.Length + " particle systems, "
+					+ natural.ToString("F3") + " m, grown x" + grow.ToString("F2") + " for a " + box.size.ToString("F3") + " m text");
+			}
+			return c;
+		}
+		// our own until the game's can be found
+		GameObject f = new GameObject("Cloud");
+		f.layer = UiPass.Layer;
+		c.T = f.transform;
+		c.T.SetParent(parent, false);
+		c.T.localPosition = new Vector3(box.center.x, box.center.y, 0.003f);
+		c.T.localScale = new Vector3(box.width * 1.25f / 2.56f, box.height * 1.6f / 2.56f, 1f);
+		SpriteRenderer sr = f.AddComponent<SpriteRenderer>();
+		sr.sprite = Shapes.Cloud;
+		c.Flat = OnTopMaterial(queue, new Color(0.6f, 0.45f, 1f, 0.85f));
+		if (c.Flat != null)
+		{
+			sr.sharedMaterial = c.Flat;
+		}
+		return c;
 	}
 
+	// the effect's width and height (in the parent's space) after a second of play
+	private static Vector2 CloudSize(CloudBack c, Transform parent)
+	{
+		Bounds? all = null;
+		foreach (ParticleSystem ps in c.Particles)
+		{
+			ps.Simulate(1f, false, true);
+			ParticleSystemRenderer r = ps.GetComponent<ParticleSystemRenderer>();
+			if (r == null || ps.particleCount == 0)
+			{
+				continue;
+			}
+			Bounds b = r.bounds;
+			if (all == null)
+			{
+				all = b;
+			}
+			else
+			{
+				Bounds a = all.Value;
+				a.Encapsulate(b);
+				all = a;
+			}
+		}
+		if (all == null)
+		{
+			return new Vector2(0.1f, 0.1f);
+		}
+		Vector3 size = parent.InverseTransformVector(all.Value.size);
+		return new Vector2(Mathf.Abs(size.x), Mathf.Abs(size.y));
+	}
+
+	// fading out: the particles stop coming (those there fade on their own), the flat one fades
 	private static void FadeCloud(CloudBack c, float a)
 	{
-		if (c == null)
+		if (c == null || c.T == null || c.T.WasCollected)
 		{
 			return;
 		}
-		foreach (Material m in c.Mats)
+		if (c.Particles != null)
 		{
-			if (m != null)
+			if (a < 1f && c.Alpha >= 1f)
 			{
-				Color k = m.color;
-				k.a = c.Tint.a * a;
-				m.color = k;
+				foreach (ParticleSystem ps in c.Particles)
+				{
+					ps.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+				}
 			}
 		}
+		else if (c.Flat != null)
+		{
+			Color k = c.Flat.color;
+			k.a = 0.85f * a;
+			c.Flat.color = k;
+		}
+		c.Alpha = a;
 	}
 
-	// a text drawn over everything (TextMeshPro reads unity_GUIZTestMode)
-	private static void OnTop(TMPro.TextMeshPro t, int queue)
+	// ---- the item card ----
+
+	// a card behind the texts, sized to them: a purple edge and a cream face (rounded, sliced so the corners keep
+	// their shape at any size)
+	private static Transform CardBehind(Transform old, Transform parent, int queue, params TextMeshPro[] texts)
 	{
-		Material tm = t.fontMaterial;
-		tm.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
-		tm.renderQueue = queue;
+		if (old != null && !old.WasCollected)
+		{
+			Object.Destroy(old.gameObject);
+		}
+		Rect box = TextBox(0.01f, texts);
+		GameObject g = new GameObject("Card");
+		g.layer = UiPass.Layer;
+		Transform t = g.transform;
+		t.SetParent(parent, false);
+		t.localPosition = new Vector3(box.center.x, box.center.y, 0.002f);
+		CardLayer(t, "Edge", box.size + new Vector2(0.004f, 0.004f), CardEdge, queue, 0.001f);
+		CardLayer(t, "Face", box.size, CardFace, queue + 1, 0f);
+		return t;
+	}
+
+	private static void CardLayer(Transform parent, string name, Vector2 size, Color color, int queue, float back)
+	{
+		GameObject g = new GameObject(name);
+		g.layer = UiPass.Layer;
+		g.transform.SetParent(parent, false);
+		g.transform.localPosition = new Vector3(0f, 0f, back);
+		SpriteRenderer r = g.AddComponent<SpriteRenderer>();
+		r.sprite = Shapes.RoundRect;
+		r.drawMode = SpriteDrawMode.Sliced;
+		r.size = size;
+		Material m = OnTopMaterial(queue, color);
+		if (m != null)
+		{
+			r.sharedMaterial = m;
+		}
+		r.color = color;
 	}
 }
