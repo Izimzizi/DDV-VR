@@ -31,8 +31,6 @@ internal static partial class Backpack
 		public string Name = "";
 		public string Description = "";
 		public int Energy, Stars, Price;
-		// the amounts as the game's item info writes them (its sell price counts your buffs), when it could be read
-		public string EnergyText, PriceText;
 		// the inventory picture's address (IItemData.IconAddress)
 		public string Icon;
 	}
@@ -234,7 +232,8 @@ internal static partial class Backpack
 
 	// the card: a lavender frame with a band on top (the item's kind), a deep blue face with the name, a thin line,
 	// the values (with the inventory's own energy and coin icons) and the description
-	private const float CardWidth = 0.16f, CardPad = 0.008f, CardBand = 0.016f, CardFrame = 0.003f;
+	// a playing card's shape: 0.1 m wide, at least 1.4 times as tall (taller only for a long description)
+	private const float CardWidth = 0.1f, CardAspect = 1.4f, CardPad = 0.007f, CardBand = 0.013f, CardFrame = 0.003f;
 	private static readonly Color CardFrameColor = new Color(0.72f, 0.64f, 0.95f, 1f);
 	private static readonly Color CardFaceColor = new Color(0.13f, 0.11f, 0.24f, 1f);
 	private static readonly Color CardBandInk = new Color(0.23f, 0.18f, 0.42f, 1f);
@@ -248,12 +247,11 @@ internal static partial class Backpack
 	// the name, values and description of the item in that slot (kept by item id)
 	private static ItemText TextsOf(int slot, int id)
 	{
-		if (itemTexts.TryGetValue(id, out ItemText t) && (t.EnergyText != null || t.PriceText != null || (t.Energy == 0 && t.Price == 0)))
+		if (itemTexts.TryGetValue(id, out ItemText t))
 		{
 			return t;
 		}
-		bool fresh = t == null;
-		t ??= new ItemText();
+		t = new ItemText();
 		try
 		{
 			ContainerInventory.Types.Slot s = SlotAt(slot);
@@ -262,7 +260,6 @@ internal static partial class Backpack
 			{
 				return t;
 			}
-			if (fresh)
 			{
 				t.Name = Localized(d.DisplayName);
 				t.Icon = d.IconAddress;
@@ -273,7 +270,13 @@ internal static partial class Backpack
 				}
 				MealItemData meal = d.TryCast<MealItemData>();
 				t.Stars = meal != null ? meal.StarRating : 0;
-				t.Price = ItemPriceDatabases.GetSoftCurrencySellPrice(s.Item, s.State, 0);
+				// what the inventory shows: the price with your sell buff (thousandths) on top
+				t.Price = ItemPriceDatabases.GetSoftCurrencySellPrice(s.Item, s.State, 1);
+				ProfilePlayer pl = BackpackContent.FullProfile?.Player;
+				if (pl != null && t.Price > 0)
+				{
+					t.Price += t.Price * pl.GetBuff(BuffType.SoftCurrencyMultiplier) / 1000;
+				}
 			}
 			GameInfo(s, t);
 		}
@@ -281,49 +284,47 @@ internal static partial class Backpack
 		{
 			Warn("item text " + id, ex);
 		}
-		if (fresh)
+		itemTexts[id] = t;
+		if (itemTexts.Count <= 3)
 		{
-			itemTexts[id] = t;
-			if (itemTexts.Count <= 3)
-			{
-				Plugin.L.LogInfo("Backpack: item " + id + " card: \"" + t.Name + "\" | energy " + t.Energy + " (" + t.EnergyText + "), stars " + t.Stars
-					+ ", sells for " + t.Price + " (" + t.PriceText + ") | \"" + t.Description + "\"");
-			}
+			Plugin.L.LogInfo("Backpack: item " + id + " card: \"" + t.Name + "\" | energy " + t.Energy + ", stars " + t.Stars + ", sells for " + t.Price
+				+ " | \"" + t.Description + "\"");
 		}
 		return t;
 	}
 
-	// the game's own item info (BackpackContent's, hidden with its menu) filled for the item: its energy and sell rows
-	// give the amounts as the inventory shows them and the inventory's icons
+	// the game's own item info (BackpackContent's, hidden with its menu) filled for an item with energy and a price,
+	// so its eat and sell rows load the inventory's icons (they come in a moment later: IconsTick)
 	private static void GameInfo(ContainerInventory.Types.Slot s, ItemText t)
 	{
+		if ((energyIcon != null || t.Energy <= 0) && (coinIcon != null || t.Price <= 0))
+		{
+			return;
+		}
+		Content()?._itemInfo?.Refresh(s.Item, s.State, s.Amount, true, t.Stars, false);
+	}
+
+	// while the card shows: the icons once loaded; the card is built again when one comes in
+	private static void IconsTick()
+	{
+		if (energyIcon != null && coinIcon != null)
+		{
+			return;
+		}
 		BackpackItemInfo info = Content()?._itemInfo;
 		if (info == null)
 		{
 			return;
 		}
-		info.Refresh(s.Item, s.State, s.Amount, true, t.Stars, false);
-		if (info._eatInfoItem != null && info._eatInfoItem.activeSelf)
+		bool had = energyIcon != null, hadCoin = coinIcon != null;
+		Icon(info._eatCurrencyItem, ref energyIcon, ref energyUv);
+		Icon(info._sellCurrencyItem, ref coinIcon, ref coinUv);
+		if (energyIcon != null && !had || coinIcon != null && !hadCoin)
 		{
-			t.EnergyText = Amount(info._eatCurrencyItem);
-			Icon(info._eatCurrencyItem, ref energyIcon, ref energyUv);
+			infoShown = 0;
+			Plugin.L.LogInfo("Backpack: the inventory's icons: energy " + (energyIcon != null ? energyIcon.name : "not yet") + ", coins "
+				+ (coinIcon != null ? coinIcon.name : "not yet"));
 		}
-		if (info._sellInfoItem != null && info._sellInfoItem.activeSelf)
-		{
-			t.PriceText = Amount(info._sellCurrencyItem);
-			Icon(info._sellCurrencyItem, ref coinIcon, ref coinUv);
-		}
-		if (!iconsLogged && energyIcon != null && coinIcon != null)
-		{
-			iconsLogged = true;
-			Plugin.L.LogInfo("Backpack: the inventory's icons: energy " + energyIcon.name + ", coins " + coinIcon.name);
-		}
-	}
-
-	private static string Amount(CurrencyItemView v)
-	{
-		TMP_Text tx = v?._tfAmount?.GetComponentInChildren<TMP_Text>(true);
-		return tx != null && !string.IsNullOrEmpty(tx.text) ? tx.text : null;
 	}
 
 	private static void Icon(CurrencyItemView v, ref Texture tex, ref Rect uv)
@@ -332,8 +333,9 @@ internal static partial class Backpack
 		{
 			return;
 		}
-		RawImage r = v.CurrencyAsset?.RawImage;
-		if (r != null && r.texture != null)
+		Gameloft.UI.AsyncRawImage a = v.CurrencyAsset;
+		RawImage r = a?.RawImage;
+		if (r != null && r.texture != null && a.IsReady)
 		{
 			tex = r.texture;
 			uv = r.uvRect;
@@ -384,6 +386,7 @@ internal static partial class Backpack
 			BuildCard(TextsOf(over.Slot.Index, over.Slot.Id), over.Slot.Quest ? "QUEST ITEM" : over.Slot.Gift ? "LIKED GIFT" : "ITEM");
 		}
 		ArtTick();
+		IconsTick();
 		infoCard.gameObject.SetActive(true);
 		float sc = VRRig.S;
 		Vector3 head = VRRig.I.Head.position;
@@ -441,7 +444,7 @@ internal static partial class Backpack
 		}
 		y = faceTop - CardPad;
 		// the name
-		y = Block(t.Name, 0.1f, Color.white, true, inner, y);
+		y = Block(t.Name, 0.085f, Color.white, true, inner, y);
 		// a thin line
 		y -= 0.004f;
 		Quad(infoBody, new Vector2(0.05f, 0.0007f), new Vector3(0f, y, 0f), CardFrameColor, 4403);
@@ -450,8 +453,7 @@ internal static partial class Backpack
 		List<(Texture tex, Rect uv, string text, Color color)> vals = new List<(Texture, Rect, string, Color)>();
 		if (t.Energy > 0)
 		{
-			string a = t.EnergyText ?? ("+" + t.Energy);
-			vals.Add((energyIcon, energyUv, energyIcon != null ? a : a + " energy", new Color(0.62f, 0.92f, 0.5f)));
+			vals.Add((energyIcon, energyUv, energyIcon != null ? t.Energy.ToString() : t.Energy + " energy", new Color(0.62f, 0.92f, 0.5f)));
 		}
 		if (t.Stars > 0)
 		{
@@ -459,8 +461,7 @@ internal static partial class Backpack
 		}
 		if (t.Price > 0)
 		{
-			string a = t.PriceText ?? t.Price.ToString();
-			vals.Add((coinIcon, coinUv, coinIcon != null ? a : a + " coins", new Color(1f, 0.88f, 0.55f)));
+			vals.Add((coinIcon, coinUv, coinIcon != null ? t.Price.ToString() : t.Price + " coins", new Color(1f, 0.88f, 0.55f)));
 		}
 		if (vals.Count > 0)
 		{
@@ -470,9 +471,11 @@ internal static partial class Backpack
 		if (!string.IsNullOrEmpty(t.Description))
 		{
 			y -= 0.003f;
-			y = Block(t.Description, 0.06f, CardDescInk, false, inner, y);
+			y = Block(t.Description, 0.055f, CardDescInk, false, inner, y);
 		}
 		y -= CardPad;
+		// at least a card's height: the face grows at the bottom, the content stays at the top
+		y = Mathf.Min(y, -CardWidth * CardAspect);
 		float height = -y;
 		// the face, the frame around all of it (the band is frame)
 		CardPart(infoBody, "Face", new Vector2(CardWidth, faceTop - y), new Vector3(0f, (faceTop + y) * 0.5f, 0.001f), CardFaceColor, 4401);
@@ -543,7 +546,7 @@ internal static partial class Backpack
 	// ---- the art window's picture: the item's inventory icon, loaded as the inventory loads it (an AsyncRawImage on
 	// a RawImage of our own, outside any canvas so it draws nothing itself) ----
 
-	private const float CardArt = 0.05f;
+	private const float CardArt = 0.055f;
 	private static readonly Color CardArtColor = new Color(0.24f, 0.33f, 0.6f, 1f);
 	private static Material artMat;
 	private static Gameloft.UI.AsyncRawImage artLoader;

@@ -565,8 +565,8 @@ internal static partial class Backpack
 		}
 		float s = VRRig.S;
 		noLabel.localScale = new Vector3(s, s, s);
-		// following your view lazily
-		noLabel.position = Vector3.Lerp(noLabel.position, NoSpot(), 1f - Mathf.Exp(-4f * Time.unscaledDeltaTime));
+		// with the bag
+		noLabel.position = NoSpot();
 		Vector3 look = noLabel.position - VRRig.I.Head.position;
 		if (look.sqrMagnitude > 1e-6f)
 		{
@@ -580,11 +580,24 @@ internal static partial class Backpack
 	}
 
 	// 0.6 m in front of your eyes, a little below the middle of your view
+	// where the note comes out of the bag, where the items aren't: in front of the bag body's middle when the items are
+	// above it, above the bag's opening when they are in front of it
 	private static Vector3 NoSpot()
 	{
-		Transform head = VRRig.I.Head;
-		Vector3 dir = (head.forward - head.up * 0.25f).normalized;
-		return head.position + dir * (0.6f * VRRig.S);
+		float s = VRRig.S;
+		Vector3 head = VRRig.I.Head.position;
+		if (root == null || root.WasCollected)
+		{
+			return head + VRRig.I.Head.forward * (0.6f * s);
+		}
+		Vector3 c = BagCentre();
+		if (Plugin.BackpackItemsPlace.Value == "Above")
+		{
+			Vector3 towards = Vector3.ProjectOnPlane(head - c, Vector3.up);
+			towards = towards.sqrMagnitude > 1e-6f ? towards.normalized : -VRRig.I.Head.forward;
+			return c + towards * ((BagBounds.extents.z + 0.04f) * s);
+		}
+		return c + Vector3.up * ((BagBounds.extents.y + 0.08f) * s);
 	}
 
 	// a quick side-to-side shake (real metres, along the view's right)
