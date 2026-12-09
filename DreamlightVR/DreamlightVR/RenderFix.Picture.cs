@@ -134,6 +134,41 @@ internal static partial class RenderFix
 		}
 	}
 
+	// TEMPORARY: each post-processing profile's effects, once (what changes the look of things drawn with the world,
+	// the VR UI included when drawn with it)
+	private static readonly HashSet<IntPtr> profilesListed = new HashSet<IntPtr>();
+
+	private static void ListProfile(VolumeProfile profile)
+	{
+		if (!profilesListed.Add(profile.Pointer))
+		{
+			return;
+		}
+		try
+		{
+			System.Text.StringBuilder s = new System.Text.StringBuilder("Picture profile '" + profile.name + "':");
+			foreach (VolumeComponent c in profile.components)
+			{
+				if (c == null)
+				{
+					continue;
+				}
+				s.Append(' ').Append(c.GetIl2CppType().Name).Append(c.active ? "" : " (off)");
+				UnityEngine.Rendering.Universal.Tonemapping tm = c.TryCast<UnityEngine.Rendering.Universal.Tonemapping>();
+				if (tm != null)
+				{
+					s.Append(" [").Append(tm.mode.value).Append(']');
+				}
+				s.Append(',');
+			}
+			Plugin.L.LogInfo(s.ToString());
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogInfo("Picture profile '" + profile.name + "': " + ex.Message);
+		}
+	}
+
 	private static void FindBlurs()
 	{
 		foreach (VolumeProfile profile in Resources.FindObjectsOfTypeAll<VolumeProfile>())
@@ -143,6 +178,7 @@ internal static partial class RenderFix
 			{
 				continue;
 			}
+			ListProfile(profile);
 			foreach (VolumeComponent c in components)
 			{
 				if (c == null || blurGameOn.ContainsKey(c.Pointer))
