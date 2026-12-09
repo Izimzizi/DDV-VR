@@ -56,6 +56,9 @@ internal static class FullBody
 		public Quaternion EndLocalRot;
 		// the forearm's twist bone (bn_foreArm_twist_L/R_01)
 		public List<Transform> Twist = new List<Transform>();
+		// each finger's joints on the game's hand (Biped: Finger0 thumb, Finger1 index, Finger2 the other three;
+		// [f, 0..2] = Fingerf, Fingerf1, Fingerf2), for the fingertip
+		public Transform[,] GameFinger = new Transform[3, 3];
 		// the other side's game fingers and this side's clone fingers (a converted hand takes their grip)
 		public List<(Transform src, Transform dst)> OtherFingers = new List<(Transform, Transform)>();
 
@@ -198,6 +201,94 @@ internal static class FullBody
 	public static bool HandsOn => On && built && (HeldItem.Active || Game.InMenu);
 
 	public static bool IsOurs(Transform t) => t != null && t.name.StartsWith(ObjName);
+
+	/// <summary>The tip of the drawn index finger on the hand nearest that controller (world). The index is the
+	/// finger Fingers bends with the trigger (Finger1, Finger11; its last joint Finger12 follows Finger11). The rig
+	/// has no tip bone: the tip is past Finger12 by Finger12's own offset from Finger11 again. Read on our drawn copy
+	/// (the game's own bones are animated over until the copy takes them); a joint the copy doesn't have is placed
+	/// from the game's rig. False when no hands are drawn; why says why.</summary>
+	public static bool IndexTip(Vector3 controller, out Vector3 tip, out string why)
+	{
+		tip = default;
+		if (!HandsOn || armL == null || armR == null || armL.Hand == null || armR.Hand == null)
+		{
+			why = !On ? "not first person" : !built ? "the drawn body isn't built" : (armL == null || armR == null) ? "no arms" : "the hands aren't on the controllers (cutscene?)";
+			return false;
+		}
+		Arm a = Nearest(controller);
+		Vector3[] ends = FingerEnds(a);
+		if (ends == null)
+		{
+			why = "the " + (a.Left ? "left" : "right") + " hand has no index joints";
+			return false;
+		}
+		tip = ends[1];
+		why = null;
+		return true;
+	}
+
+	private static Arm Nearest(Vector3 controller) =>
+		(armL.Hand.position - controller).sqrMagnitude <= (armR.Hand.position - controller).sqrMagnitude ? armL : armR;
+
+	// each finger's tip on the drawn hand (thumb, index, the others), world; null without the index joints
+	private static Vector3[] FingerEnds(Arm a)
+	{
+		Vector3[] ends = new Vector3[3];
+		for (int f = 0; f < 3; f++)
+		{
+			Transform g1 = a.GameFinger[f, 1], g2 = a.GameFinger[f, 2];
+			Transform mid = g1 != null && cloneOf.TryGetValue(g1.Pointer, out Transform c1) ? c1 : null;
+			if (mid == null || g2 == null)
+			{
+				if (f == 1)
+				{
+					return null;
+				}
+				continue;
+			}
+			Vector3 end = cloneOf.TryGetValue(g2.Pointer, out Transform c2) ? c2.position : mid.TransformPoint(g2.localPosition);
+			ends[f] = end + (end - mid.position);
+		}
+		// the index: measured on the skin when it could be
+		int side = a.Left ? 0 : 1;
+		if (tipBone[side] != null && !tipBone[side].WasCollected)
+		{
+			ends[1] = tipBone[side].TransformPoint(tipLocal[side]);
+		}
+		return ends;
+	}
+
+	private static bool TipFromMesh(Arm a) => tipBone[a.Left ? 0 : 1] != null && !tipBone[a.Left ? 0 : 1].WasCollected;
+
+	/// <summary>For the log: which hand and joints the fingertip of that controller uses, and each finger's tip in
+	/// the controller's axes (real metres).</summary>
+	public static string DescribeFingers(Vector3 controller, Transform aim)
+	{
+		if (armL == null || armR == null || armL.Hand == null || armR.Hand == null)
+		{
+			return "no arms";
+		}
+		Arm a = Nearest(controller);
+		Vector3[] ends = FingerEnds(a);
+		Transform g1 = a.GameFinger[1, 1], g2 = a.GameFinger[1, 2];
+		string s = "the drawn " + (a.Left ? "left" : "right") + " hand (" + a.Hand.name + "), index joints " + (g1 != null ? g1.name : "?")
+			+ " > " + (g2 != null ? g2.name : "?") + (g2 != null && cloneOf.ContainsKey(g2.Pointer) ? "" : " (last joint placed from the game's rig)")
+			+ (TipFromMesh(a) ? ", index tip from the mesh (on " + tipBone[a.Left ? 0 : 1].name + ")" : ", index tip estimated past the last joint");
+		if (TipFromMesh(a) && g1 != null && g2 != null && cloneOf.TryGetValue(g1.Pointer, out Transform m1))
+		{
+			Vector3 e = cloneOf.TryGetValue(g2.Pointer, out Transform m2) ? m2.position : m1.TransformPoint(g2.localPosition);
+			s += " (the estimate would be " + aim.InverseTransformPoint(e + (e - m1.position)).ToString("F3") + ")";
+		}
+		if (ends != null)
+		{
+			string[] names = { "thumb", "index", "others" };
+			for (int f = 0; f < 3; f++)
+			{
+				s += "; " + names[f] + " tip " + aim.InverseTransformPoint(ends[f]).ToString("F3");
+			}
+		}
+		return s;
+	}
 
 	public static void Tick()
 	{
@@ -635,6 +726,96 @@ internal static class FullBody
 	/// <summary>The drawn body's fingers move apart freely (its meshes were split, SplitFingers).</summary>
 	public static bool FingersSplit => On && built && ownMeshes.Count > 0;
 
+	// The index fingertip of each drawn hand (0 left, 1 right), from its skin: the vertices that move mostly with the
+	// index's last skinned joint (Finger12 if the mesh is skinned to it, else Finger11), in that joint's space; the
+	// tip is the middle of the furthest of them along the finger (within 4 mm of the furthest one).
+	private static readonly Transform[] tipBone = new Transform[2];
+	private static readonly Vector3[] tipLocal = new Vector3[2];
+	private static readonly int[] tipVerts = new int[2];
+
+	private static void MeasureIndexTips(string piece, BoneWeight[] bw, Vector3[] vpos, int[,,] slot, Il2CppStructArray<Matrix4x4> bpose, Transform rt,
+		Il2CppReferenceArray<Transform> cb)
+	{
+		try
+		{
+			for (int side = 0; side < 2; side++)
+			{
+				for (int c = 2; c >= 1; c--)
+				{
+					int k = slot[side, 0, c];
+					if (k < 0 || cb[k] == null)
+					{
+						continue;
+					}
+					List<Vector3> pts = new List<Vector3>();
+					for (int v = 0; v < bw.Length && v < vpos.Length; v++)
+					{
+						if (Strongest(bw[v]) == k)
+						{
+							pts.Add(bpose != null ? bpose[k].MultiplyPoint3x4(vpos[v]) : cb[k].InverseTransformPoint(rt.TransformPoint(vpos[v])));
+						}
+					}
+					if (pts.Count < 10)
+					{
+						continue;
+					}
+					if (pts.Count > tipVerts[side])
+					{
+						Vector3 sum = Vector3.zero;
+						foreach (Vector3 q in pts)
+						{
+							sum += q;
+						}
+						// along the finger: from the joint to the middle of its skin
+						Vector3 along = (sum / pts.Count).normalized;
+						float far = float.MinValue;
+						foreach (Vector3 q in pts)
+						{
+							far = Mathf.Max(far, Vector3.Dot(q, along));
+						}
+						Vector3 end = Vector3.zero;
+						int n = 0;
+						foreach (Vector3 q in pts)
+						{
+							if (Vector3.Dot(q, along) > far - 0.004f)
+							{
+								end += q;
+								n++;
+							}
+						}
+						tipBone[side] = cb[k];
+						tipLocal[side] = end / n;
+						tipVerts[side] = pts.Count;
+						Plugin.L.LogInfo("Fingertip from the mesh (" + piece + "): " + (side == 0 ? "left" : "right") + " index tip " + tipLocal[side].ToString("F3")
+							+ " in " + cb[k].name + "'s space (" + pts.Count + " vertices on it, " + n + " at the far end, " + (bpose != null ? "bind pose" : "measured") + ")");
+					}
+					break;
+				}
+			}
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("Fingertip from the mesh: " + ex.Message);
+		}
+	}
+
+	private static int Strongest(BoneWeight w)
+	{
+		int b = w.boneIndex0;
+		float m = w.weight0;
+		if (w.weight1 > m)
+		{
+			b = w.boneIndex1;
+			m = w.weight1;
+		}
+		if (w.weight2 > m)
+		{
+			b = w.boneIndex2;
+			m = w.weight2;
+		}
+		return w.weight3 > m ? w.boneIndex3 : b;
+	}
+
 	private static void SplitFingers()
 	{
 		foreach (Mesh m in ownMeshes)
@@ -645,6 +826,8 @@ internal static class FullBody
 			}
 		}
 		ownMeshes.Clear();
+		tipBone[0] = tipBone[1] = null;
+		tipVerts[0] = tipVerts[1] = 0;
 		string[] idx = { "Finger1", "Finger11", "Finger12" }, mid = { "Finger2", "Finger21", "Finger22" };
 		List<string> notes = new List<string>();
 		foreach (Piece p in pieces)
@@ -747,6 +930,7 @@ internal static class FullBody
 				{
 					before[v] = bw[v];
 				}
+				MeasureIndexTips(p.Src.name, before, vpos, slot, bpose, rt, cb);
 				for (int v = 0; v < bw.Length; v++)
 				{
 					BoneWeight w = bw[v];
@@ -1729,6 +1913,19 @@ internal static class FullBody
 			if (ch != null && ch.name.ToLowerInvariant().StartsWith("bn_forearm_twist"))
 			{
 				arm.Twist.Add(ch);
+			}
+		}
+		foreach (Transform t in gameHand.GetComponentsInChildren<Transform>(true))
+		{
+			for (int f = 0; f < 3; f++)
+			{
+				for (int j = 0; j < 3; j++)
+				{
+					if (t.name.EndsWith(" Finger" + f + (j == 0 ? "" : j.ToString())))
+					{
+						arm.GameFinger[f, j] = t;
+					}
+				}
 			}
 		}
 		// the thumb side: the thumb's base off the line of the finger bases (Biped: Finger0 = thumb)

@@ -17,9 +17,8 @@ Free and open source under the [MIT licence](LICENSE).
   its arms reach your controllers with natural elbows, its fingers follow yours on the controller, and a T-pose
   calibration gives it your arm length.
 - Physical tool use (swing, pour, cast, two-handed reeling) and gestures.
-- **Menus within reach**: game menus open on a panel at arm's length that you press with a finger; the inventory,
-  map and journal are held in your off hand, a watch on your wrist shows the time, energy and currencies, and
-  your tools sit in a ring around your hand.
+- **Menus within reach**: game menus open on a panel at arm's length that you press with a finger, and your tools sit
+  in a ring around your hand. A native VR UI (a real backpack, a watch) is being built.
 - **Controls made for VR controllers**, inside the game's own input system. Steam Frame controllers get a full
   gamepad layout with the grips kept for grabbing; Quest and Index controllers get a layout of their own. Both
   are detected automatically. See [`FRAME_LAYOUT.md`](FRAME_LAYOUT.md).

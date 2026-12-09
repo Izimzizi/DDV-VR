@@ -11,6 +11,11 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Added
 
+- **One setting for the VR UI's anti-aliasing** ([Camera] `UiAntiAliasing2`, Off by default): Off draws the UI (the
+  backpack, the tool wheel, the UI screen) after the world in every anti-aliasing mode, sharp and in its own colours
+  (the game's tonemapping and colour grading no longer darken it), against the world's depth, so your hands and the
+  world in front still cover it; On draws it with the world. Replaces `UiAntiAliasing` and `[UI] BackpackPass`.
+
 - **Full body in first person** (test): see your whole body except the head. Its arms reach your controllers
   (the elbows bend down and out, the shoulders follow long reaches, the forearms stretch a little if your arms are
   longer than the character's), and it leans, bends and crouches with your head while the feet stay planted. Tools
@@ -42,22 +47,58 @@ becomes that version's section, and the release notes on GitHub are taken from i
   settings menu.
 - **Menus at arm's length, pressed with a finger**: a game menu (inventory, map, quest log...) opens on a panel
   within reach in front of you, a little low and tilted towards your eyes; touch it with a fingertip (either
-  hand) to press (it acts on touch, like a real button; menu tabs too), slide a held finger to scroll. The panel
-  stays where it opened while you go between tabs, pages and details, until the menus are closed. A dot shows where your finger is over. Stick and buttons still work. Menus opened at
-  something in the world (crafting, cooking, chests, stalls, the mailbox) open towards that thing. `[UI]
+  hand: the tip of the drawn index finger, so it follows your finger; `FingerTip` without a drawn hand) to press (it acts on touch, like a real button; menu tabs too), slide a held finger to scroll. The panel
+  stays where it opened while you go between tabs, pages and details, until the menus are closed. A dot shows where your finger is over. Stick and buttons still work. `[UI]
   TouchMenus`, `PanelDistance`, `PanelWidth`, `PanelHeight`, `FingerTip`.
 - **Conversations in VR**: they stay in first person (or the diorama) instead of switching to the game's camera
   (your view turns to face the speaker when they are off to the side); every other menu stays in your view too,
   except those that show something with the game's camera (wardrobe, photo mode, house expansion, mounts);
   what the villager says floats in a bubble over their head, and your answers are on the panel in front of you
   (a long quest answer makes the panel bigger instead of being cut off). `[UI] BubbleHeight`, `BubbleScale`.
-- **Inventory, map and journal in your hand**: the inventory rises out of a backpack hanging from your off hand,
-  the map is a paper map and the quest log (and collection, Dreamlight duties) an open book, all held in your off
-  hand and facing you; press them with the other hand's finger. `[UI] HandMenus`, `HandMenuWidth`.
-- **A watch on your wrist**: the back of your off-hand wrist carries a watch with the time (the valley runs on your
-  real clock), your energy and your currencies; bring the wrist up and look to read it. The quest tracker shows
-  over it while you look, and the game's pop-ups (item gained, notifications, coins) rise out of it. `[UI] Watch`,
-  `WatchOffset`, `WatchSize`; `[Gestures] WristHud` (on: the watch shows its contents only on a wrist look).
+- **A backpack you can look into** (instead of the flat inventory): reach over a shoulder and grip, and a copy of
+  the bag your character wears comes into that hand, held by the small handle on top of the bag body (found from the
+  model's bones, so the shoulder straps don't count) and hanging, front turned towards you (it swings as you move
+  your hand); the plain backpack if none is worn, and it changes when your outfit does. Let go and it stays in the
+  world, hanging from where its handle was and still swinging until it settles (your hands pass through it, giving
+  it a slight nudge on the way in); grip near it to take it back; bring it over your shoulder and let go (or walk 2
+  m away) to put it away. Your items rise out of the middle of its top when it comes out or the page changes and
+  float above the bag, its companion row moved just clear of the handle (or 15 cm in front of its front face), a
+  page of 14 slots at a time (two of the game's sets of 7: rows of 5, or each set a block of 4 over 3) in the game's
+  slot order, as real 3D models with their counts (kept up to date as items come and go) (an icon card for items
+  without a model), empty slots as faint rings; after them the next set of slots you can buy (padlocked, with a buy
+  button and its price over it: it opens the game's own purchase popup) and the set after that (crossed out). Touch
+  a round page number at the panel's right edge with a fingertip to turn the page. The companion's slots are a row
+  below (up to 7; the ones it can't hold yet dimmed), its picture at the left. Slots carry the game's quest and
+  favourite-gift markers. Your hand near an item makes it grow with a light buzz and shows a small playing card over
+  it: its kind (quest item, liked gift), its name, the energy it gives and what it sells for with the inventory's
+  own icons and amounts, a meal's stars (the inventory's star, a row of their own), and its description (`[UI]
+  BackpackItemCard`), see-through to taste (`[UI] BackpackCardOpacity`), in one of two looks (`[UI]
+  BackpackCardStyle`: Collectible, with the item's kind on a band; Art, with the item's inventory picture in a
+  window); grip there and you hold one (keep the hand on it for half a second and you hold the whole stack, a buzz
+  says so; the slot shows what is left). It stays in your hand while you hold the grip: let go over another slot
+  (yours or the companion's) and it moves there, let go with a throw (faster than 1.5 m/s, away from the bag) and it
+  drops on the ground (the game drops only whole slots, so part of a stack first goes to an empty slot, yours or the
+  companion's; with the bag full only a whole stack can be thrown), let go anywhere else and it flies back to its
+  slot. Keep it at your mouth for 0.4 s to eat it or drink an elixir, one per touch; hold that hand's trigger to use
+  a consumable or open a present (0.8 s; both holds rumble rising from very mild with a ring filling around the
+  item, and nothing is used if you stop sooner) (the trigger doesn't reach the game while you hold an item);
+  anything refused (part of a stack with no free slot, not food, can't be used) gets one clear "no": two short sharp
+  pulses, the game's own can't-drop sound, the item shaking before it flies back, and a few words on what to do
+  instead on the game's tool wheel cloud (its real particle effect, without its flashes), coming out of the bag
+  where the items aren't (in front of it, or above it when the items are in front), drawn over everything. The
+  game's own inventory is opened once out of sight the first time the bag comes out, for eating, dropping and
+  buying. `[UI] Backpack`, `BackpackItemSize`, `BackpackItemsPlace2`, `BackpackLayout2`, `BackpackPanelGap`,
+  `BackpackSlotsPerPage4`, `BackpackSlotsPerRow3`, `BackpackFloatDistance`, `BackpackTakeAllHold`,
+  `BackpackThrowSpeed`, `BackpackUseHold`, `BackpackEatHold`, `BackpackHold`, `BackpackHoldTurn`. The companion's
+  slots go lower under the items, leaving a gap to grab the handle, or at the handle or beside the items (`[UI]
+  BackpackCompanionPlace`), facing you, moved and turned to taste (`[UI] BackpackCompanionX` / `Y` / `Z` / `Turn` /
+  `Tilt`). The items and slots are drawn as the VR UI is (`[Camera] UiAntiAliasing2`). A bag left behind goes back
+  to your back when you walk away from it, shrinking to a ball that flies over your shoulder or flying back whole
+  (`[UI] BackpackFlyBack`), and stays out while the VR settings are open. Each item's amount is on a badge at its
+  top right, as in the inventory. Split a stack by gripping it with your other hand and pulling apart: the further
+  you pull, the more you take (`[UI] BackpackSplitPull`); let go and the part goes to an empty slot, like the game's
+  Split. The item your hand is at sways gently or turns slowly (`[UI] BackpackHoverMotion`). Each slot is marked by
+  a ring of the tool wheel's cloud (`[UI] BackpackSlotLook2`, `BackpackCloud*`; or a plain disc).
 - **Tool ring**: holding the tool button shows your real tools in a ring around your hand instead of the flat
   wheel; reach into one to pick it (it grows and turns), let go of the button to take it. The stick still works.
   `[UI] ToolRing`, `ToolRingRadius`, `ToolRingModelSize`. The emote wheel stays the game's wheel, on the HUD screen.
@@ -84,13 +125,13 @@ becomes that version's section, and the release notes on GitHub are taken from i
   `LICENSES README.txt`). Changes apply live. The flat game camera stays without MSAA.
   DLSS Quality / Balanced / Performance draw the eyes at 67 / 58 / 50 % size per side and let DLSS bring them up to
   the headset's resolution (faster; the same `DlssPreset`; textures get a matching mip bias).
-  `[Camera] UiAntiAliasing` keeps the VR UI (UI screen, world prompts, watch) out of the world's anti-aliasing:
+  `[Camera] UiAntiAliasing2` keeps the VR UI (UI screen, world prompts) out of the world's anti-aliasing:
   it is drawn on its own and laid over each eye afterwards, so TAA / DLAA don't smear it and FXAA / SMAA don't blur
-  its text (Auto: with those modes; the UI is then always on top, so world prompts show through walls). (#18, #19)
+  its text, against the world's depth (see "One setting for the VR UI's anti-aliasing"). (#18, #19)
 - **Diorama view** (replaces the Normal view): the valley as a model on a table in front of you, your character in
   the middle. One grip drags it, both grips zoom and turn it, the right stick turns it in steps and zooms
   (`[Diorama] Scale`, `TableTop` above your real floor, `TableDistance`). Cutscenes still show the
-  game's own camera, life size. Menus, the watch and the tool ring keep their real size at any scale. (#20)
+  game's own camera, life size. Menus and the tool ring keep their real size at any scale. (#20)
 - Comfort: the view's edges darken while you turn with the stick in first person (`[Comfort] Vignette`: Off, Light,
   Medium, High). (#20, #21)
 - **Your real floor is the game's floor:** the mod tracks from the room's floor (OpenXR STAGE space; the old start
@@ -107,7 +148,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
   these controllers have, per context (see `FRAME_LAYOUT.md`); hold Y = Menu (or the Quest's own Menu button),
   hold X = View. (#20)
 - **Gestures** (`[Gestures] Enabled`): reach over a shoulder and grip = inventory; wave a raised hand at a villager =
-  start talking to them (like A); look at your off-hand wrist = the watch shows its contents (`[Gestures] WristHud`). (#20)
+  start talking to them (like A). (#20)
 - Haptic cues: a tap when an interaction of your character goes through (pick up, harvest, open, talk), three
   pulses when a fish bites. (#20)
 - **Own OpenXR bridge:** the mod talks to the headset through its own managed code and the official Khronos
@@ -182,6 +223,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Changed
 
+- Start of the native VR UI: the watch, the backpack / paper map / book held in the off hand and menus turning
+  towards crafting stations are taken out (never released), so the HUD and all menus show on the VR screen as in
+  the flat game while their VR versions are built. Conversations, the title screen room, the tool ring, VR button
+  pictures and world prompts stay.
 - **Grabbed tools are held by their handles:** a hand holds a tool while its grip is held; let go (with no other
   hand on it) and it floats back to its spot in front of you. Taking it doesn't move or turn the tool: your drawn
   hand closes on the nearest point of its handle (the shovel's shaft and the top of its D-grip, the watering can's
@@ -279,8 +324,7 @@ becomes that version's section, and the release notes on GitHub are taken from i
 - The VR settings menu's Hands section shows only what applies to the chosen hands. (#10)
 - `[Camera] MatchEyeShadows` now makes the shadows the same in both eyes; before, it only made them sharper and
   steadier. (#14)
-- **The VR settings menu has sections:** a sidebar (General, View, First person, Controls, Hands, Tools, Watch
-  & wheel, Screen, Picture, Eye matching) and one page per section, with values in their own column and a help line
+- **The VR settings menu has sections:** a sidebar (General, View, First person, Controls, Hands, Tools, Tool wheel, Screen, Picture, Eye matching) and one page per section, with values in their own column and a help line
   for the chosen setting. Sidebar: up/down picks a section, right or A opens it; on a page, B goes back to the
   sidebar (B on the sidebar closes). The bumpers (Steam Frame) or the grips (other controllers) switch sections
   from anywhere. (#14)
@@ -301,8 +345,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   `HandWidth`, `HandOffset`, `ResolutionX`, `ResolutionY`, `MatchGameResolution`, `UIPlainRender`): menus are
   pressed with a finger now; the screen always matches the game window and never takes the game's picture effects.
 - The hand HUD and hand wheels (`[UI] HandHud`, `HandHudScale`, `HandHudLeftOffset`, `HandHudRightOffset`,
-  `HandHudRightScale`, `HandWheels`, `HandWheelSize`, `HandWheelScale`, `HandWheelOffset`): replaced by the watch
-  and the tool ring.
+  `HandHudRightScale`, `HandWheels`, `HandWheelSize`, `HandWheelScale`, `HandWheelOffset`): replaced by the tool ring; the HUD is on the
+  VR screen as in the flat game, until the native VR UI replaces it.
 - `[UI] XboxButtonIcons` (replaced by `VRButtonPictures`), `PickerDistance`, `PickerHeight`, `PickerSize` and
   `WorldPromptItemHeight` (pickers are on the reachable screen; prompts sit on top of what they belong to).
 - `[View] BuildModeTilt` (build mode is on the diorama table now) and `[Camera] MoveAudioListenerToHead` (it moved

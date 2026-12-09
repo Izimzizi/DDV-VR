@@ -495,7 +495,7 @@ internal static partial class HeldItem
 				}
 				return;
 			}
-			if (!TwoHanded && Controls.Pressed(ho, Btn.Grip))
+			if (!TwoHanded && Controls.Pressed(ho, Btn.Grip) && !Backpack.OwnsHand(ho))
 			{
 				if (HeldName == "FishingRod")
 				{
@@ -532,7 +532,8 @@ internal static partial class HeldItem
 		foreach (bool left in new[] { true, false })
 		{
 			Transform c = left ? rig.LeftHand : rig.RightHand;
-			if (c == null || !Controls.Pressed(HandOf(rig, c), Btn.Grip))
+			// the backpack's hand (holding it, or reaching for the floating one) doesn't take tools
+			if (c == null || !Controls.Pressed(HandOf(rig, c), Btn.Grip) || Backpack.OwnsHand(HandOf(rig, c)))
 			{
 				continue;
 			}

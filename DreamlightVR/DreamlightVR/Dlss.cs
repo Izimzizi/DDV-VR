@@ -154,6 +154,8 @@ internal static class Dlss
 	private static readonly RenderTexture[] caughtMotion = new RenderTexture[2];
 	private static readonly int[] caughtFrame = { -1, -1 };
 
+
+
 	// the eye URP is drawing now (between begin- and endCameraRendering), -1 = none
 	private static int drawingEye = -1;
 
@@ -166,7 +168,11 @@ internal static class Dlss
 			depthId = Shader.PropertyToID("_CameraDepthTexture");
 			motionId = Shader.PropertyToID("_TaaMotionVectorTex");
 			harmony.Patch(AccessTools.Method(typeof(Material), "SetTextureImpl", new Type[] { typeof(int), typeof(Texture) }), prefix: new HarmonyMethod(typeof(Dlss), nameof(SetTexturePre)));
-			camStartHook = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<ScriptableRenderContext, Camera>>((Action<ScriptableRenderContext, Camera>)((ScriptableRenderContext ctx, Camera cam) => drawingEye = Wanted ? EyeOf(cam) : -1));
+			camStartHook = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<ScriptableRenderContext, Camera>>((Action<ScriptableRenderContext, Camera>)((ScriptableRenderContext ctx, Camera cam) =>
+			{
+				drawingEye = EyeOf(cam);
+				UiPass.BeforeCamera(cam);
+			}));
 			Il2CppSystem.Action<ScriptableRenderContext, Camera> b = RenderPipelineManager.beginCameraRendering;
 			RenderPipelineManager.beginCameraRendering = (b == null) ? camStartHook : Il2CppSystem.Delegate.Combine(b, camStartHook).Cast<Il2CppSystem.Action<ScriptableRenderContext, Camera>>();
 			camEndHook = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<ScriptableRenderContext, Camera>>((Action<ScriptableRenderContext, Camera>)((ScriptableRenderContext ctx, Camera cam) => AfterCamera(cam)));
@@ -360,6 +366,29 @@ internal static class Dlss
 
 	private static void AfterCamera(Camera cam)
 	{
+		try
+		{
+			// the eye's world depth (its depth buffer) kept for its UI picture
+			int e = UiPass.WantsDepth ? EyeOf(cam) : -1;
+			if (e >= 0)
+			{
+				// URP's own handle of the camera's depth buffer (render graph), still the eye's as it finishes; there in
+				// every anti-aliasing mode and whatever passes ran (multisampled with MSAA)
+				RenderTexture own = null;
+				try
+				{
+					own = UniversalRenderer.m_RenderGraphCameraDepthHandle?.rt;
+				}
+				catch
+				{
+				}
+				UiPass.KeepDepth(e, own, own != null ? "URP's depth buffer handle '" + own.name + "'" : "none");
+			}
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("VR UI depth: " + ex.Message);
+		}
 		try
 		{
 			VRRig rig = VRRig.I;

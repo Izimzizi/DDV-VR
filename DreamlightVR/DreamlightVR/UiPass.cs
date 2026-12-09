@@ -6,16 +6,16 @@ using UnityEngine.Rendering.Universal;
 
 namespace DreamlightVR;
 
-// [Camera] UiAntiAliasing: the VR UI drawn apart from the world, so the world's anti-aliasing doesn't touch it.
-// FXAA / SMAA blur text, and TAA / DLAA smear the UI screen (it moves with the head and has no motion vectors, so
-// the temporal history drags it).
+// [Camera] UiAntiAliasing Off: the VR UI drawn apart from the world, so the world's anti-aliasing doesn't touch it
+// (TAA / DLAA / DLSS smear the UI as it has no motion vectors, DLSS draws it at its lower resolution, FXAA / SMAA
+// soften its text), nor does the game's post-processing (its tonemapping and colour grading darken it).
 //
 // When apart, each eye gets a second camera (child of the eye, same view and projection) that draws only the UI
 // (layer 5 = Unity's UI layer: world icons, hand HUD, the game's world-space canvases; and Layer: the VR screen
 // quads) into a transparent texture of its own; the eye cameras leave those layers out. At the end of the frame,
 // after the eye pictures are copied to the textures handed to OpenXR, the native helper (ddv_dlss.dll, event 4)
-// lays each UI picture over its eye (premultiplied alpha). The UI is then drawn on top of the world, without the
-// world's depth, so world icons are no longer hidden behind walls.
+// lays each UI picture over its eye (premultiplied alpha). Each UI picture starts from its eye's world depth (see
+// WantsDepth), so the world in front of the UI (your hands, walls) covers it as when it is drawn with the world.
 //
 // The UI needs no anti-aliasing of its own: the screen is a texture (filtered) and the game's text is
 // signed-distance-field text, smooth at any size.
@@ -50,31 +50,287 @@ internal static class UiPass
 
 	public static bool Active { get; private set; }
 
+	// Each UI picture gets its eye's world depth before the UI draws, so the world in front (your hands) covers the UI
+	// as when it is drawn with the world.
+	//
+	// URP clears a base camera's depth when it starts (even with clearFlags Nothing), so the depth can't be laid in
+	// beforehand: the UI camera draws it itself, first (queue 1000), with a quad on the UI layer using URP's own
+	// CopyDepth shader (its _OUTPUT_DEPTH variant: a fullscreen triangle from the vertex ids that writes only
+	// SV_Depth, ZTest Always; its _DEPTH_MSAA_n variant with MSAA). Its texture is a copy of the eye's depth buffer,
+	// made when the eye finishes (URP's handle of it, which the other eye uses next). It samples by UV, so the
+	// lower-resolution depth of DLSS fits the full-size UI picture. A second quad (queue 1001) then writes 0 to the
+	// colour channels, as the depth pass declares no colour output and its colour mask (R) would leave that channel
+	// undefined.
+	public static bool WantsDepth => Active;
+
+	private static readonly RenderTexture[] keptDepth = new RenderTexture[2];
+	private static readonly int[] keptFrame = { -1, -1 };
+	private static readonly MeshRenderer[] fill = new MeshRenderer[2];
+	private static MeshRenderer wipe;
+	private static CommandBuffer depthCmd;
+	private static bool depthFailed;
+	private static string depthState;
+
+	/// <summary>Our UI pieces drawn with a plain depth test (UI/Default and TMP otherwise take the canvases' global
+	/// one, which can be Always).</summary>
+	public static void DepthTested(Material m)
+	{
+		m?.SetFloat("unity_GUIZTestMode", (float)CompareFunction.LessEqual);
+	}
+
+	// Dlss end-camera hook, when an eye has finished: keep a copy of its depth buffer (null: none caught this frame).
+	// With MSAA the copy is multisampled too (bound as such), and the depth quad reads it with CopyDepth's MSAA
+	// variant (_DEPTH_MSAA_2/4/8), as URP's own copy does.
+	private static readonly string[] keptFrom = new string[2];
+
+	public static void KeepDepth(int eye, RenderTexture depth, string from)
+	{
+		if (!WantsDepth || depthFailed)
+		{
+			return;
+		}
+		if (from != keptFrom[eye])
+		{
+			keptFrom[eye] = from;
+			Plugin.L.LogInfo("VR UI depth: eye " + eye + "'s world depth from " + from + " (" + (Plugin.AntiAliasing?.Value ?? "?") + ")");
+		}
+		if (depth == null)
+		{
+			return;
+		}
+		int samples = Mathf.Max(1, depth.antiAliasing);
+		RenderTexture k = keptDepth[eye];
+		if (k == null || k.width != depth.width || k.height != depth.height || k.graphicsFormat != depth.graphicsFormat || k.depthStencilFormat != depth.depthStencilFormat || k.antiAliasing != samples)
+		{
+			if (k != null)
+			{
+				k.Release();
+				UnityEngine.Object.Destroy(k);
+			}
+			if (samples != 1 && samples != 2 && samples != 4 && samples != 8)
+			{
+				keptDepth[eye] = null;
+				Plugin.L.LogWarning("VR UI depth: MSAA " + samples + "x can't be read - the UI is on top");
+				return;
+			}
+			RenderTextureDescriptor desc = depth.descriptor;
+			desc.useMipMap = false;
+			desc.autoGenerateMips = false;
+			desc.msaaSamples = samples;
+			desc.bindMS = samples > 1;
+			desc.enableRandomWrite = false;
+			k = new RenderTexture(desc) { name = eye == 0 ? "VR_LeftWorldDepth" : "VR_RightWorldDepth", hideFlags = HideFlags.DontSave, filterMode = FilterMode.Point };
+			k.Create();
+			keptDepth[eye] = k;
+			if (fill[eye] != null)
+			{
+				FillLook(fill[eye].sharedMaterial, eye);
+			}
+			Plugin.L.LogInfo("VR UI depth: keeping eye " + eye + "'s world depth (" + depth.width + "x" + depth.height + ", " + depth.graphicsFormat + " / " + depth.depthStencilFormat
+				+ (samples > 1 ? ", MSAA " + samples + "x, the eye's bound as multisampled " + depth.bindTextureMS : "") + ")");
+		}
+		depthCmd ??= new CommandBuffer { name = "DreamlightVR UI depth" };
+		depthCmd.Clear();
+		depthCmd.CopyTexture(new RenderTargetIdentifier(depth), new RenderTargetIdentifier(k));
+		Graphics.ExecuteCommandBuffer(depthCmd);
+		keptFrame[eye] = Time.frameCount;
+	}
+
+	// the depth quad's material reads its eye's kept depth, with the MSAA variant matching its samples
+	private static void FillLook(Material m, int eye)
+	{
+		RenderTexture k = keptDepth[eye];
+		int samples = k != null ? Mathf.Max(1, k.antiAliasing) : 1;
+		foreach (int n in new[] { 2, 4, 8 })
+		{
+			if (n == samples)
+			{
+				m.EnableKeyword("_DEPTH_MSAA_" + n);
+			}
+			else
+			{
+				m.DisableKeyword("_DEPTH_MSAA_" + n);
+			}
+		}
+		if (k != null)
+		{
+			m.SetTexture("_CameraDepthAttachment", k);
+		}
+	}
+
+	// Dlss begin-camera hook: a UI camera draws its eye's world depth first when it was kept this frame (only that
+	// eye's quad on: culling happens inside the camera's own rendering, after this).
+	public static void BeforeCamera(Camera cam)
+	{
+		if (cam == null || !Active)
+		{
+			return;
+		}
+		int eye = leftCam != null && cam.Pointer == leftCam.Pointer ? 0 : rightCam != null && cam.Pointer == rightCam.Pointer ? 1 : -1;
+		if (eye < 0)
+		{
+			return;
+		}
+		bool on = WantsDepth && keptFrame[eye] == Time.frameCount && MakeFill();
+		for (int e = 0; e < 2; e++)
+		{
+			if (fill[e] != null && fill[e].enabled != (on && e == eye))
+			{
+				fill[e].enabled = on && e == eye;
+			}
+		}
+		if (wipe != null && wipe.enabled != on)
+		{
+			wipe.enabled = on;
+		}
+		string state = on ? "with the world's depth (your hands cover it)" : depthFailed ? "on top (the depth quads could not be made)" : "on top (no world depth this frame)";
+		if (state != depthState)
+		{
+			depthState = state;
+			Plugin.L.LogInfo("VR UI: drawn " + state);
+		}
+	}
+
+	// The game's renderer has depth priming (Auto, which is on for a desktop GPU): a camera first draws its opaque
+	// things' depth, then draws them again with ZTest Equal and no depth writes, which stops the depth quad writing
+	// anything. So the UI cameras use a copy of the current URP asset's renderer with depth priming off, added to
+	// its renderer list. URP makes all its renderers again when the list grows: done here, from EyeMask
+	// (Application.onBeforeRender, before any camera draws), and the renderers made at once (GetRenderer). Doing it
+	// between two cameras broke URP's frame data for good. Per asset, as the graphics preset can change the asset.
+	private static readonly System.Collections.Generic.Dictionary<IntPtr, int> ownRenderer = new System.Collections.Generic.Dictionary<IntPtr, int>();
+
+	private static bool ownFailed;
+
+	private static void UseOwnRenderer(Camera cam)
+	{
+		if (ownFailed || cam == null)
+		{
+			return;
+		}
+		try
+		{
+			UniversalRenderPipelineAsset urp = GraphicsSettings.currentRenderPipeline?.TryCast<UniversalRenderPipelineAsset>();
+			if (urp == null)
+			{
+				return;
+			}
+			if (!ownRenderer.TryGetValue(urp.Pointer, out int index))
+			{
+				index = -1;
+				var list = urp.m_RendererDataList;
+				int from = Util.UData(cam).m_RendererIndex;
+				from = from >= 0 && list != null && from < list.Length ? from : urp.m_DefaultRendererIndex;
+				UniversalRendererData data = list != null && from >= 0 && from < list.Length ? list[from]?.TryCast<UniversalRendererData>() : null;
+				if (data != null && data.depthPrimingMode == DepthPrimingMode.Disabled)
+				{
+					index = from;
+				}
+				else if (data != null)
+				{
+					UniversalRendererData copy = UnityEngine.Object.Instantiate(data).TryCast<UniversalRendererData>();
+					copy.name = "VR UI renderer (no depth priming)";
+					copy.hideFlags = HideFlags.DontSave;
+					copy.depthPrimingMode = DepthPrimingMode.Disabled;
+					var grown = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<ScriptableRendererData>(list.Length + 1);
+					for (int i = 0; i < list.Length; i++)
+					{
+						grown[i] = list[i];
+					}
+					grown[list.Length] = copy;
+					urp.m_RendererDataList = grown;
+					index = list.Length;
+					urp.GetRenderer(index);
+				}
+				ownRenderer[urp.Pointer] = index;
+				Plugin.L.LogInfo("VR UI: its cameras use " + (index < 0 ? "the game's renderer (no renderer to copy)" : "renderer " + index + " of '" + urp.name + "' (depth priming off)"));
+			}
+			if (index >= 0)
+			{
+				UniversalAdditionalCameraData d = Util.UData(cam);
+				if (d.m_RendererIndex != index)
+				{
+					d.SetRenderer(index);
+				}
+			}
+		}
+		catch (Exception ex)
+		{
+			ownFailed = true;
+			Plugin.L.LogWarning("VR UI: own renderer: " + ex.Message + " - the UI may stay in front of the world");
+		}
+	}
+
+	// the depth quads, children of the left UI camera (the right one sees them too)
+	private static bool MakeFill()
+	{
+		if (fill[0] != null && fill[1] != null && wipe != null)
+		{
+			return true;
+		}
+		if (depthFailed || leftCam == null)
+		{
+			return false;
+		}
+		try
+		{
+			Shader copy = Shader.Find("Hidden/Universal Render Pipeline/CopyDepth");
+			if (copy == null)
+			{
+				depthFailed = true;
+				Plugin.L.LogWarning("VR UI depth: URP's CopyDepth shader not found - the UI stays on top");
+				return false;
+			}
+			for (int e = 0; e < 2; e++)
+			{
+				Material m = new Material(copy) { name = "VR_UIDepthFill", renderQueue = 1000 };
+				m.EnableKeyword("_OUTPUT_DEPTH");
+				m.SetFloat("_ZWrite", 1f);
+				m.SetVector("_BlitScaleBias", new Vector4(1f, 1f, 0f, 0f));
+				m.SetFloat("_GlobalMipBias", 0f);
+				FillLook(m, e);
+				fill[e] = Quad(e == 0 ? "VR_UIDepthLeft" : "VR_UIDepthRight", m, 0.1f);
+			}
+			Material w = new Material(Canvas.GetDefaultCanvasMaterial()) { name = "VR_UIDepthWipe", renderQueue = 1001, color = new Color(0f, 0f, 0f, 1f) };
+			w.SetFloat("_ColorMask", (float)(ColorWriteMask.Red | ColorWriteMask.Green | ColorWriteMask.Blue));
+			w.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
+			wipe = Quad("VR_UIDepthWipe", w, 6f);
+			Plugin.L.LogInfo("VR UI depth: depth quads made (URP's CopyDepth)");
+			return true;
+		}
+		catch (Exception ex)
+		{
+			depthFailed = true;
+			Plugin.L.LogWarning("VR UI depth: " + ex.Message + " - the UI stays on top");
+			return false;
+		}
+	}
+
+	private static MeshRenderer Quad(string name, Material m, float size)
+	{
+		GameObject q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+		UnityEngine.Object.Destroy(q.GetComponent<Collider>());
+		q.name = name;
+		q.layer = Layer;
+		q.transform.SetParent(leftCam.transform, false);
+		q.transform.localPosition = new Vector3(0f, 0f, 0.5f);
+		q.transform.localScale = new Vector3(size, size, 1f);
+		MeshRenderer r = q.GetComponent<MeshRenderer>();
+		r.sharedMaterial = m;
+		r.shadowCastingMode = ShadowCastingMode.Off;
+		r.receiveShadows = false;
+		r.enabled = false;
+		return r;
+	}
+
 	private static Camera leftCam, rightCam;
 	private static RenderTexture leftTex, rightTex;
 	private static string lastState;
 
-	// Is the UI to be drawn apart right now? Auto: when the eyes run a post-processing AA (FXAA, SMAA, TAA, DLAA).
+	// Is the UI to be drawn apart right now? With UiAntiAliasing Off, in every anti-aliasing mode (the world's depth
+	// comes from URP's CopyDepth pass, which runs in all of them).
 	private static bool Wanted(Camera eye)
 	{
-		string mode = Plugin.UiAntiAliasing?.Value ?? "Auto";
-		if (mode == "SameAsWorld" || Layer == 0 || eye == null)
-		{
-			return false;
-		}
-		if (mode == "Separate")
-		{
-			return true;
-		}
-		try
-		{
-			UniversalAdditionalCameraData d = Util.UData(eye);
-			return d.renderPostProcessing && d.antialiasing != AntialiasingMode.None;
-		}
-		catch
-		{
-			return false;
-		}
+		return Plugin.UiAntiAliasing?.Value != "On" && Layer != 0 && eye != null;
 	}
 
 	// Game.Tick, every frame: the eyes' culling mask with the UI taken out (or the screen layer put in), and the UI
@@ -107,6 +363,8 @@ internal static class UiPass
 			return mask | screen;
 		}
 		int ui = (mask & (1 << UiLayer)) | screen;
+		UseOwnRenderer(leftCam);
+		UseOwnRenderer(rightCam);
 		if (leftCam != null && leftCam.cullingMask != ui)
 		{
 			leftCam.cullingMask = ui;
@@ -152,6 +410,18 @@ internal static class UiPass
 			}
 		}
 		leftCam = rightCam = null;
+		fill[0] = fill[1] = wipe = null;
+		for (int e = 0; e < 2; e++)
+		{
+			if (keptDepth[e] != null)
+			{
+				keptDepth[e].Release();
+				UnityEngine.Object.Destroy(keptDepth[e]);
+				keptDepth[e] = null;
+			}
+			keptFrame[e] = -1;
+		}
+		depthState = null;
 		foreach (RenderTexture t in new[] { leftTex, rightTex })
 		{
 			if (t != null)

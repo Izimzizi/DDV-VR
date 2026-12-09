@@ -318,6 +318,7 @@ internal static class ToolRing
 		MeshRenderer r = q.GetComponent<MeshRenderer>();
 		r.material = new Material(discMat);
 		r.material.color = new Color(1f, 1f, 1f, 0.15f);
+		UiPass.DepthTested(r.material);
 		r.shadowCastingMode = ShadowCastingMode.Off;
 		r.receiveShadows = false;
 		return r;
@@ -337,6 +338,7 @@ internal static class ToolRing
 		q.transform.localScale = new Vector3(size, size, 1f);
 		MeshRenderer r = q.GetComponent<MeshRenderer>();
 		r.material = new Material(Canvas.GetDefaultCanvasMaterial()) { mainTexture = tex };
+		UiPass.DepthTested(r.material);
 		r.shadowCastingMode = ShadowCastingMode.Off;
 		return q.transform;
 	}

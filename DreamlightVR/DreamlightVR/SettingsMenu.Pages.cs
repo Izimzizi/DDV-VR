@@ -96,8 +96,7 @@ internal static partial class SettingsMenu
 			"Head = where you look, OffHand = where the left controller points, Aim = where the right controller points.");
 		Heading("Buttons");
 		Toggle("Gestures", Plugin.GesturesOn,
-			"Reach over your shoulder + grip = inventory, wave a raised hand at a villager = talk to them, look at your wrist = watch.");
-		Toggle("Watch shows only on a wrist look", Plugin.WristHud);
+			"Reach over your shoulder + grip = inventory, wave a raised hand at a villager = talk to them.");
 
 		NewPage("Hands");
 		Toggle("  grab tools by their handles", Plugin.GrabTools,
@@ -140,15 +139,42 @@ internal static partial class SettingsMenu
 		Toggle("Grip the reel with your other hand, crank", Plugin.TwoHandedReel, "Needs 'tools float in front' (Hands).");
 		Slider("  crank needed (degrees)", Plugin.ReelCrankDegrees, 30f, 30f, 720f, "0");
 
-		NewPage("Watch & wheel");
-		Toggle("Watch on your wrist", Plugin.Watch, "Time, energy and currencies on the back of your off-hand wrist; quest and pop-ups over it.");
-		Slider("  watch size (m)", Plugin.WatchSize, 0.005f, 0.03f, 0.15f, "0.000");
-		Axis("  out of the wrist", Plugin.WatchOffset, 0, 0.005f);
-		Axis("  along the arm", Plugin.WatchOffset, 2, 0.01f);
-		Heading("In your hand");
-		Toggle("Inventory, map, journal in your hand", Plugin.HandMenus, "Held in your off hand: a backpack, a paper map, a book.");
-		Slider("  their width (m)", Plugin.HandMenuWidth, 0.05f, 0.2f, 1f, "0.00");
-		Heading("Tool wheel");
+		NewPage("Backpack");
+		Toggle("Backpack over your shoulder", Plugin.Backpack, "Reach over a shoulder + grip: the backpack comes into your hand, your items float above it.");
+		Slider("  item size (m)", Plugin.BackpackItemSize, 0.01f, 0.02f, 0.2f, "0.00");
+		Options("  item card", Plugin.BackpackItemCard, "AboveItem: name, values and description over the item your hand is at in the bag.");
+		Slider("  card opacity", Plugin.BackpackCardOpacity, 0.05f, 0.2f, 1f, "0.00");
+		Options("  card look", Plugin.BackpackCardStyle, "Collectible: the item's kind on a band. Art: the item's picture in a window.");
+		Options("  companion", Plugin.BackpackCompanionPlace, "Lower: under the items, a gap to grab the handle. Handle: at the handle. Left / Right: beside the items.");
+		Slider("    companion right (cm)", Plugin.BackpackCompanionX, 1f, -40f, 40f, "0");
+		Slider("    companion up (cm)", Plugin.BackpackCompanionY, 1f, -40f, 40f, "0");
+		Slider("    companion towards you (cm)", Plugin.BackpackCompanionZ, 1f, -30f, 30f, "0");
+		Slider("    companion turn (degrees)", Plugin.BackpackCompanionTurn, 5f, -90f, 90f, "0");
+		Slider("    companion tilt (degrees)", Plugin.BackpackCompanionTilt, 5f, -60f, 60f, "0");
+		Options("  fly back", Plugin.BackpackFlyBack, "Ball: shrinks to a ball and flies over your shoulder. Bag: the whole bag flies back.");
+		Slider("  split: pull for all but one (m)", Plugin.BackpackSplitPull, 0.05f, 0.15f, 0.8f, "0.00");
+		Options("  hovered item", Plugin.BackpackHoverMotion, "Sway: rocks and bobs gently. Spin: turns slowly. Off: still.");
+		Options("  markers", Plugin.BackpackMarkerPlace, "Front: a little in front of each item's middle. Clear: further, clear of the item. Beside: at its middle.");
+		Options("  slots", Plugin.BackpackSlotLook, "Ring: a faint disc. Cloud: a ring of the tool wheel's cloud circling it.");
+		Slider("    cloud ring size", Plugin.BackpackCloudRadius, 0.02f, 0.2f, 0.8f, "0.00");
+		Slider("    cloud band width", Plugin.BackpackCloudBand, 0.01f, 0f, 0.4f, "0.00");
+		Slider("    cloud puff size", Plugin.BackpackCloudPuff, 0.01f, 0.05f, 1.2f, "0.00");
+		Slider("    cloud puffs", Plugin.BackpackCloudCount, 1f, 4f, 60f, "0");
+		Slider("    cloud speed", Plugin.BackpackCloudSpeed, 0.1f, 0f, 5f, "0.0");
+		Slider("    cloud puff life pace", Plugin.BackpackCloudLife, 0.05f, 0.05f, 1.5f, "0.00");
+		Slider("    cloud update every (frames)", Plugin.BackpackCloudEvery, 1f, 1f, 4f, "0");
+		Options("  items", Plugin.BackpackItemsPlace, "Front: in front of the bag. Above: over its opening.");
+		Slider("  items in front of the bag (m)", Plugin.BackpackPanelGap, 0.01f, 0.02f, 0.5f, "0.00");
+		Options("  layout", Plugin.BackpackLayout, "Blocks: the game's sets of 7 as blocks of 4 over 3. Rows: rows of slots.");
+		Slider("  rows: slots per page", Plugin.BackpackSlotsPerPage, 1f, 4f, 40f, "0");
+		Slider("  rows: slots per row", Plugin.BackpackSlotsPerRow, 1f, 2f, 10f, "0");
+		Slider("  let go: away at (m)", Plugin.BackpackFloatDistance, 0.5f, 0.5f, 10f, "0.0");
+		Slider("  hand on item: whole stack after (s)", Plugin.BackpackTakeAllHold, 0.1f, 0.2f, 2f, "0.0");
+		Slider("  at the mouth to eat (s)", Plugin.BackpackEatHold, 0.1f, 0.2f, 1f, "0.0");
+		Slider("  hold trigger to use (s)", Plugin.BackpackUseHold, 0.1f, 0.5f, 1.5f, "0.0");
+		Slider("  throw to drop: speed (m/s)", Plugin.BackpackThrowSpeed, 0.1f, 0.5f, 5f, "0.0");
+
+		NewPage("Tool wheel");
 		Toggle("Real tools in a ring", Plugin.ToolRing, "Hold the tool button: your tools float around your hand; reach into one to pick it.");
 		Slider("  ring size (m)", Plugin.ToolRingRadius, 0.01f, 0.06f, 0.3f, "0.00");
 		Slider("  tool size (m)", Plugin.ToolRingModelSize, 0.005f, 0.03f, 0.15f, "0.000");
@@ -185,8 +211,8 @@ internal static partial class SettingsMenu
 			"DLAA and DLSS modes: which DLSS model. Default = DLSS's choice (K). J = like K, a little less ghosting, a little more flicker. "
 			+ "L / M = lighter models. F = the older CNN model (deprecated). Applies at once.");
 		Options("UI anti-aliasing", Plugin.UiAntiAliasing,
-			"Separate = the UI is laid over the world after its anti-aliasing, so TAA / DLAA don't smear it and FXAA / SMAA don't blur its text "
-			+ "(world icons then show through walls). SameAsWorld = as before. Auto = Separate with FXAA, SMAA, TAA or DLAA.");
+			"Off = the UI (backpack, tool wheel, screen) is drawn after the world: sharp, and in its own colours. On = smoothed and colour-graded with the world. "
+			+ "Either way your hands and the world in front cover it.");
 		Toggle("No depth-of-field blur", Plugin.NoDepthOfField);
 		Toggle("No fog / haze", Plugin.NoFog);
 		Options("Smart cull (small far objects)", Plugin.SmartCull,

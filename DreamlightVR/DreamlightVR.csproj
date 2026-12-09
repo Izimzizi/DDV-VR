@@ -33,6 +33,24 @@
     <Reference Include="Il2CppInterop.Runtime">
       <HintPath>$(GameDir)\BepInEx\core\Il2CppInterop.Runtime.dll</HintPath>
     </Reference>
+    <Reference Include="UI.Framework">
+      <HintPath>$(GameDir)\BepInEx\interop\UI.Framework.dll</HintPath>
+    </Reference>
+    <Reference Include="Localization">
+      <HintPath>$(GameDir)\BepInEx\interop\Localization.dll</HintPath>
+    </Reference>
+    <Reference Include="Rpc.Core">
+      <HintPath>$(GameDir)\BepInEx\interop\Rpc.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="Google.Protobuf">
+      <HintPath>$(GameDir)\BepInEx\interop\Google.Protobuf.dll</HintPath>
+    </Reference>
+    <Reference Include="Unity.Addressables">
+      <HintPath>$(GameDir)\BepInEx\interop\Unity.Addressables.dll</HintPath>
+    </Reference>
+    <Reference Include="Unity.ResourceManager">
+      <HintPath>$(GameDir)\BepInEx\interop\Unity.ResourceManager.dll</HintPath>
+    </Reference>
     <Reference Include="UI">
       <HintPath>$(GameDir)\BepInEx\interop\UI.dll</HintPath>
     </Reference>
@@ -77,6 +95,9 @@
     </Reference>
     <Reference Include="AK.Wwise.Unity.MonoBehaviour">
       <HintPath>$(GameDir)\BepInEx\interop\AK.Wwise.Unity.MonoBehaviour.dll</HintPath>
+    </Reference>
+    <Reference Include="AK.Wwise.Unity.API.WwiseTypes">
+      <HintPath>$(GameDir)\BepInEx\interop\AK.Wwise.Unity.API.WwiseTypes.dll</HintPath>
     </Reference>
     <Reference Include="AK.Wwise.Unity.API">
       <HintPath>$(GameDir)\BepInEx\interop\AK.Wwise.Unity.API.dll</HintPath>

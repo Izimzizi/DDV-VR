@@ -21,7 +21,7 @@ public partial class Plugin
 	internal static ConfigEntry<string> MoveDirection;
 
 	// [Camera]: what the eyes draw and how
-	internal static ConfigEntry<string> SmartCull, DisabledRenderFeatures, AntiAliasing, UiAntiAliasing, DlssPreset, DlssSigns;
+	internal static ConfigEntry<string> SmartCull, DisabledRenderFeatures, AntiAliasing, UiAntiAliasing /* UiAntiAliasing2 */, DlssPreset, DlssSigns;
 	internal static ConfigEntry<bool> OcclusionCulling, ExtraLights, UnityFrameLimiter;
 	internal static ConfigEntry<bool> MatchEyeShadows, MatchEyeEffects, SkyNoise, NoDepthOfField, NoFog;
 	internal static ConfigEntry<float> SmartCullSize, CullDistance, MaxShadowCascades, AnchorSmoothing;
@@ -31,7 +31,7 @@ public partial class Plugin
 	internal static ConfigEntry<bool> PerfLog, ToolDiag, ToolGripDiag;
 
 	// [Gestures]
-	internal static ConfigEntry<bool> GesturesOn /* Enabled */, WristHud;
+	internal static ConfigEntry<bool> GesturesOn /* Enabled */;
 
 	// [View], [Diorama], [Comfort]
 	internal static ConfigEntry<string> ViewMode, BodyShown, BodyCalibration, TurnVignette /* [Comfort] Vignette */;
@@ -55,15 +55,20 @@ public partial class Plugin
 	internal static ConfigEntry<string> AimStickWhen, AimRotationOffset;
 	internal static ConfigEntry<float> MenuRepeatDelay, MenuRepeatRate, StickDeadzone;
 
-	// [UI]: screens, panels, prompts, the watch and the tool wheel
-	internal static ConfigEntry<bool> Watch, HandMenus, ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater;
+	// [UI]: screens, panels, prompts, the tool ring and the backpack
+	internal static ConfigEntry<bool> Backpack;
+	internal static ConfigEntry<float> BackpackItemSize, BackpackFloatDistance, BackpackTakeAllHold, BackpackThrowSpeed, BackpackUseHold, BackpackEatHold;
+	internal static ConfigEntry<float> BackpackCompanionX, BackpackCompanionY, BackpackCompanionZ, BackpackCompanionTurn, BackpackCompanionTilt, BackpackCardOpacity, BackpackSplitPull, BackpackCloudRadius /* BackpackCloudRadius2 */, BackpackCloudBand /* BackpackCloudBand2 */, BackpackCloudPuff /* BackpackCloudPuff2 */, BackpackCloudCount /* BackpackCloudCount2 */, BackpackCloudSpeed /* BackpackCloudSpeed2 */, BackpackCloudLife, BackpackCloudEvery;
+	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackMarkerPlace, BackpackSlotLook /* BackpackSlotLook2 */, BackpackLayout /* BackpackLayout2 */;
+	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
+	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater;
 	internal static ConfigEntry<bool> MenusInFirstPerson, HudOnScreen;
-	internal static ConfigEntry<float> ToolCloudScale /* ToolCloudScale2 */, WatchSize, HandMenuWidth, ToolRingRadius, ToolRingModelSize;
+	internal static ConfigEntry<float> ToolCloudScale /* ToolCloudScale2 */, ToolRingRadius, ToolRingModelSize;
 	internal static ConfigEntry<float> WorldPromptSize, WorldPromptHeight, PromptNear, PromptLookAngle;
 	internal static ConfigEntry<float> UIDistance /* Distance */, UIWidth /* Width */, UIHeightOffset /* HeightOffset */, UIFollowAngle /* FollowAngle */;
 	internal static ConfigEntry<float> PanelDistance, PanelHeight, PanelWidth, BubbleHeight, BubbleScale;
 	internal static ConfigEntry<float> TheaterScreenDistance, TheaterScreenWidth;
-	internal static ConfigEntry<string> WatchOffset, ScreenOnlyPrompts, FingerTip;
+	internal static ConfigEntry<string> ScreenOnlyPrompts, FingerTip;
 
 	/// <summary>Binds the entries of one section of the config file.</summary>
 	private readonly struct Section
@@ -167,11 +172,12 @@ public partial class Plugin
 			+ "Auto: what the game's graphics preset picks (its TAA turns into SMAA). None: no smoothing.",
 			"Auto", "None", "FXAA", "SMAA", "MSAA2", "MSAA4", "MSAA8", "TAA", "DLAA", "DLSS Quality", "DLSS Balanced", "DLSS Performance");
 		AntiAliasing.SettingChanged += AntiAliasingChanged;
-		UiAntiAliasing = camera.Choice("UiAntiAliasing", "Auto",
-			"Whether the VR UI (the UI screen, icons in the world, the hand HUD) goes through the world's anti-aliasing. "
-			+ "Separate: the UI is drawn by itself and put over the finished world, so it stays crisp (TAA / DLAA smear it when the head moves, FXAA / SMAA soften its text). It needs no smoothing of its own, but it then always sits on top, so icons in the world show through walls; a little extra GPU and memory. "
-			+ "SameAsWorld: the UI is smoothed with the world, the older behaviour. Auto: Separate with FXAA, SMAA, TAA or DLAA in the world, else SameAsWorld.",
-			"Auto", "Separate", "SameAsWorld");
+		UiAntiAliasing = camera.Choice("UiAntiAliasing2", "Off",
+			"Whether the VR UI (the backpack, the tool wheel, the UI screen, icons in the world, the hand HUD) goes through the world's anti-aliasing. "
+			+ "Either way it sits at the same depth: what is in front of it in the world (your hands) covers it. "
+			+ "Off: the UI is drawn by itself after the world, so the anti-aliasing doesn't smear or soften it and the game's colour grading (tonemapping, colour curves) doesn't darken it; a little extra GPU and memory. "
+			+ "On: the UI is drawn with the world, smoothed and graded with it.",
+			"Off", "On");
 		DlssPreset = camera.Choice("DlssPreset", "Default",
 			"The DLSS model used by DLAA and the DLSS modes. Default: DLSS decides (K, the transformer model). J: like K, slightly less ghosting, slightly more flicker. L / M: the lighter models DLSS picks for its faster modes. "
 			+ "F: the old CNN model, sharper but with more shimmer and ghosting; deprecated by NVIDIA, so a newer nvngx_dlss.dll may ignore it.",
@@ -201,8 +207,7 @@ public partial class Plugin
 
 		Section gestures = new Section(Config, "Gestures");
 		GesturesOn = gestures.Flag("Enabled", true,
-			"Body gestures: grip with a hand reached over your shoulder = inventory; wave a raised hand at a villager = talk to them (like A); look at your left wrist = the watch.");
-		WristHud = gestures.Flag("WristHud", true, "The watch's contents (time, energy, quest) show only while you look at your wrist.");
+			"Body gestures: grip with a hand reached over your shoulder = inventory; wave a raised hand at a villager = talk to them (like A).");
 
 		Section view = new Section(Config, "View");
 		ViewMode = view.Choice("ViewMode", "Diorama",
@@ -328,14 +333,45 @@ public partial class Plugin
 		StickDeadzone = input.Number("StickDeadzone", 0.15f, "Dead zone of the thumbsticks.");
 
 		Section ui = new Section(Config, "UI");
+		Backpack = ui.Flag("Backpack", true,
+			"Reach over a shoulder and grip: your backpack comes into that hand, with your items floating above it (instead of the flat inventory).");
+		BackpackItemSize = ui.Number("BackpackItemSize", 0.06f, "Size of each item floating above the backpack (metres).");
+		BackpackFloatDistance = ui.Number("BackpackFloatDistance", 2f, "A backpack you let go of stays where it is; it goes away when you are this far from it (metres).");
+		// the watch will be a second place for the card
+		BackpackItemCard = ui.Choice("BackpackItemCard", "AboveItem", "The card with the name, values and description of the item your hand is at in the bag: AboveItem = over the item, Off = none.", "AboveItem", "Off");
+		BackpackCardStyle = ui.Choice("BackpackCardStyle", "Collectible", "The item card's look: Collectible = a band with the item's kind over a deep blue face, Art = a window with the item's inventory picture over it.", "Collectible", "Art");
+		BackpackCompanionPlace = ui.Choice("BackpackCompanionPlace", "Lower", "Where the companion's slots are: Lower = under the items with a gap around the bag's handle (to grab it), Handle = at the handle's height, Left / Right = a column beside the items.", "Lower", "Handle", "Left", "Right");
+		BackpackCompanionX = ui.Number("BackpackCompanionX", 0f, "The companion's slots moved to your right (cm; - to your left), from where BackpackCompanionPlace puts them.");
+		BackpackCompanionY = ui.Number("BackpackCompanionY", 0f, "The companion's slots moved up (cm; - down).");
+		BackpackCompanionZ = ui.Number("BackpackCompanionZ", 0f, "The companion's slots moved towards you (cm; - away).");
+		BackpackCompanionTurn = ui.Number("BackpackCompanionTurn", 0f, "The companion's slots face you, then turned this much more (degrees; + to your right).");
+		BackpackCompanionTilt = ui.Number("BackpackCompanionTilt", 0f, "The companion's slots tipped (degrees; + their top away from you).");
+		BackpackFlyBack = ui.Choice("BackpackFlyBack", "Ball", "A bag left behind when you walk away goes back to your back: Ball = it shrinks to a small ball and flies over your shoulder, Bag = the whole bag flies back in an arc.", "Ball", "Bag");
+		BackpackCardOpacity = ui.Number("BackpackCardOpacity", 0.7f, "How solid the item card is (0 = see-through, 1 = solid); its texts and pictures stay solid.");
+		BackpackSplitPull = ui.Number("BackpackSplitPull", 0.4f, "Splitting a stack (grip at a held stack with your other hand and pull apart): this far apart (metres, from where you gripped) takes all but one.");
+		BackpackHoverMotion = ui.Choice("BackpackHoverMotion", "Sway", "The item your hand is at: Sway = it rocks and bobs gently, Spin = it turns slowly, Off = still.", "Sway", "Spin", "Off");
+		BackpackMarkerPlace = ui.Choice("BackpackMarkerPlace", "Front", "The quest, gift and amount markers on the items: Front = a little in front of its middle; Clear = further in front, clear of the item; Beside = at its middle.", "Front", "Clear", "Beside");
+		BackpackCloudRadius = ui.Number("BackpackCloudRadius2", 0.2f, "Cloud slots: the ring's radius, times the item size.");
+		BackpackCloudBand = ui.Number("BackpackCloudBand2", 0f, "Cloud slots: how far each puff may sit off the ring line, as a part of its radius (0.06 = 6%).");
+		BackpackCloudPuff = ui.Number("BackpackCloudPuff2", 1.2f, "Cloud slots: each puff's size, times the item size.");
+		BackpackCloudCount = ui.Number("BackpackCloudCount2", 60f, "Cloud slots: the most puffs on a ring at once (new ones come at 0.7 of this a second).");
+		BackpackCloudSpeed = ui.Number("BackpackCloudSpeed2", 0f, "Cloud slots: how fast the puffs go round (turns of a radian a second, on average; each its own).");
+		BackpackCloudLife = ui.Number("BackpackCloudLife", 0.4f, "Cloud slots: how fast the puffs come and go (1 = the effect's own pace; lower = each lasts longer, fewer changing at once). Their circling is set by BackpackCloudSpeed2.");
+		BackpackCloudEvery = ui.Number("BackpackCloudEvery", 1f, "Cloud slots: the puffs are placed on their rings every this many frames (1 to 4; more = cheaper, the circling less smooth). Compare in the log's \"Backpack: perf\" lines.");
+		// TEMPORARY, until the card's place is chosen: then these go and the chosen values are written in
+		BackpackSlotLook = ui.Choice("BackpackSlotLook2", "Cloud", "What marks each slot in the bag: Ring = a faint disc, Cloud = a ring of the tool wheel's cloud circling it (BackpackCloud*).", "Ring", "Cloud");
+		BackpackItemsPlace = ui.Choice("BackpackItemsPlace2", "Above", "Where your items float: Front = in front of the bag, Above = over its opening.", "Front", "Above");
+		BackpackLayout = ui.Choice("BackpackLayout2", "Rows", "How a page of slots is laid out: Blocks = two of the game's sets of 7, each a block of 4 over 3; Rows = rows of BackpackSlotsPerRow3, BackpackSlotsPerPage4 a page.", "Blocks", "Rows");
+		BackpackSlotsPerPage = ui.Number("BackpackSlotsPerPage4", 14f, "Rows layout: how many slots show at a time; more slots go on further pages (14: two of the game's sets of 7).");
+		BackpackSlotsPerRow = ui.Number("BackpackSlotsPerRow3", 5f, "Rows layout: how many slots side by side in a row.");
+		BackpackPanelGap = ui.Number("BackpackPanelGap", 0.15f, "How far the items float in front of the bag's front face (metres).");
+		BackpackTakeAllHold = ui.Number("BackpackTakeAllHold", 0.5f, "Keep your hand on an item this long after gripping it and you hold the whole stack (seconds); pull away sooner and you hold one.");
+		BackpackEatHold = ui.Number("BackpackEatHold", 0.4f, "Keep food or an elixir at your mouth this long to eat or drink it (seconds); move it away sooner and nothing is used.");
+		BackpackUseHold = ui.Number("BackpackUseHold", 0.8f, "Hold the trigger this long to use or open the item in your hand (seconds); let go sooner and nothing is used.");
+		BackpackThrowSpeed = ui.Number("BackpackThrowSpeed", 1.5f, "Letting go of an item from the bag with the hand moving faster than this, away from the bag, drops it on the ground (metres per second).");
+		BackpackHold = ui.Text("BackpackHold", "0,-0.02,0.02", "The backpack's handle relative to the hand holding it (metres; x right, y up, z forward).");
+		BackpackHoldTurn = ui.Text("BackpackHoldTurn", "0,0,0", "The backpack's turn in the hand holding it (degrees: pitch, yaw, roll).");
 		ToolCloudScale = ui.Number("ToolCloudScale2", 0.6f, "Size of the purple tool cloud at the centre of the tool ring.");
-		Watch = ui.Flag("Watch", true,
-			"A watch on the back of your off-hand wrist with the time, energy and currencies; the quest tracker and the game's pop-ups appear above it.");
-		WatchOffset = ui.Text("WatchOffset", "0.035,0,-0.07", "The watch's place relative to the off-hand controller (metres; x out of the back of the wrist, y up, z forward).");
-		WatchSize = ui.Number("WatchSize", 0.055f, "Width of the watch face (metres).");
-		HandMenus = ui.Flag("HandMenus", true,
-			"The inventory, map and journal are held in your off hand: the inventory comes up out of a backpack, the map is paper, the journal an open book.");
-		HandMenuWidth = ui.Number("HandMenuWidth", 0.45f, "Width of a menu held in the hand (metres).");
 		ToolRing = ui.Flag("ToolRing", true, "The tool wheel puts your actual tools in a ring around your hand; reach into one to choose it.");
 		ToolRingRadius = ui.Number("ToolRingRadius", 0.12f, "Radius of the tool ring (metres).");
 		ToolRingModelSize = ui.Number("ToolRingModelSize", 0.07f, "Size of each tool in the ring (metres).");
@@ -360,7 +396,7 @@ public partial class Plugin
 		BubbleHeight = ui.Number("BubbleHeight", 0.1f, "Conversations: space between the speaker's head and the bottom of their text bubble (metres).");
 		BubbleScale = ui.Number("BubbleScale", 1f, "Conversations: size of the speaker's text bubble (1 = the text size of the menu panel).");
 		TouchMenus = ui.Flag("TouchMenus", true, "Press the menu panel with a fingertip of either hand; the stick and buttons still work too.");
-		FingerTip = ui.Text("FingerTip", "0,-0.01,0.06", "Your fingertip's place relative to the controller (metres; x right, y up, z forward).");
+		FingerTip = ui.Text("FingerTip", "0,-0.01,0.06", "Your fingertip's place relative to the controller when no hand is drawn (metres; x right, y up, z forward); a drawn hand's index fingertip is used otherwise.");
 		MenuTheater = ui.Flag("MenuTheater", true,
 			"The title screen, intros and loading before the world appear on a big fixed screen in a quiet room.");
 		TheaterScreenDistance = ui.Number("TheaterScreenDistance", 3f, "Title screen room: distance to the big screen (metres).");
