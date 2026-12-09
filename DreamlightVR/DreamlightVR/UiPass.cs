@@ -78,6 +78,23 @@ internal static class UiPass
 		m?.SetFloat("unity_GUIZTestMode", (float)CompareFunction.LessEqual);
 	}
 
+	// TEMPORARY: once per [Camera] AntiAliasing, whether URP's depth texture can be had after an eye draws without its
+	// TAA pass (the global _CameraDepthTexture), so the UI could be drawn apart with any anti-aliasing
+	private static string probed;
+
+	public static void ProbeDepth()
+	{
+		string aa = Plugin.AntiAliasing?.Value ?? "?";
+		if (aa == probed)
+		{
+			return;
+		}
+		probed = aa;
+		Texture t = Shader.GetGlobalTexture("_CameraDepthTexture");
+		RenderTexture rt = t != null ? t.TryCast<RenderTexture>() : null;
+		Plugin.L.LogInfo("VR UI depth probe (" + aa + "): global _CameraDepthTexture " + (t == null ? "none" : "'" + t.name + "' " + t.width + "x" + t.height + (rt != null ? ", " + rt.graphicsFormat + " / " + rt.depthStencilFormat + ", created " + rt.IsCreated() : ", not a render texture")));
+	}
+
 	// Dlss end-camera hook, when an eye has finished: keep a copy of its world depth (null: none caught this frame).
 	public static void KeepDepth(int eye, RenderTexture depth)
 	{

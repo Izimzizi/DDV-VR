@@ -1145,8 +1145,9 @@ internal static partial class Backpack
 
 	// In the UI's pass the picture is laid over the world by its alpha; the game's shaders don't write a solid alpha
 	// (it holds their own data), so the items came out see-through (grey). An alpha-only copy of each model sets it
-	// solid where the model is: drawn after the opaque things, writing alpha only, no depth test (where something
-	// of the panel is in front, that is drawn over it anyway).
+	// solid where the model is: drawn after the opaque things, writing alpha only, depth-tested (LessEqual: it
+	// passes on the model itself, which has the same depth, and not where the world in front, your hand, hides it;
+	// without the test the hidden part of the item showed as a black shade over the hand).
 	private static Material alphaFillMat;
 
 	private static void AlphaFill(Transform model, Transform body)
@@ -1160,7 +1161,7 @@ internal static partial class Backpack
 			}
 			alphaFillMat = new Material(ui) { color = Color.white, renderQueue = 2460 };
 			alphaFillMat.SetFloat("_ColorMask", (float)ColorWriteMask.Alpha);
-			alphaFillMat.SetFloat("unity_GUIZTestMode", (float)CompareFunction.Always);
+			alphaFillMat.SetFloat("unity_GUIZTestMode", (float)CompareFunction.LessEqual);
 		}
 		GameObject fill = new GameObject("AlphaFill");
 		fill.transform.SetParent(model, false);

@@ -367,7 +367,12 @@ internal static class Dlss
 		try
 		{
 			// the eye's world depth (caught from URP's TAA pass this frame) kept for its UI picture
-			int e = UiPass.WantsDepth ? EyeOf(cam) : -1;
+			int e = EyeOf(cam);
+			if (e == 0)
+			{
+				UiPass.ProbeDepth();
+			}
+			e = UiPass.WantsDepth ? e : -1;
 			if (e >= 0)
 			{
 				UiPass.KeepDepth(e, caughtFrame[e] == Time.frameCount ? caughtDepth[e] : null);
