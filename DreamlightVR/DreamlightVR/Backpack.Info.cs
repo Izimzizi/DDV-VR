@@ -13,6 +13,9 @@ using UnityEngine.UI;
 namespace DreamlightVR;
 
 // What the game's inventory shows about an item, by the bag's items:
+//  - the amount, as the inventory's slot shows it: a number on a small badge at the top right (its counter's own
+//    picture, BackpackInventoryItem._mcInventoryCounterContent, and its text's colour; a rounded dark badge until that
+//    slot has been loaded), shown for more than one;
 //  - the markers on a slot, as the game's slot sets them (BackpackContent.InitInventoryItem): a quest marker when
 //    the item is a mission item or a mission needs it (ItemDataExtensions.IsMissionItem, ProfileWorld.FilterGenerator
 //    .GetMissionsByItem), a gift marker when a villager would like it as a gift (ItemUtils.GetGiftRequestersFor). The
@@ -167,13 +170,14 @@ internal static partial class Backpack
 	}
 
 	// the markers on a spot, beside the item's model at its depth (so they belong to the item, not to the slot's
-	// ring in front of it): quest at its top right, gift at its top left
+	// ring in front of it): gift at its top left, quest at its bottom left
 	private static void SpotMarks(Spot spot, float size)
 	{
 		ReadMarkerSprites();
 		if (spot.Slot.Quest)
 		{
-			Marker(spot.T, questParts, "!", new Color(1f, 0.85f, 0.25f), new Vector3(size * 0.45f, size * 0.35f, 0f), size * 0.35f);
+			// bottom left: the top right has the amount
+			Marker(spot.T, questParts, "!", new Color(1f, 0.85f, 0.25f), new Vector3(-size * 0.45f, -size * 0.35f, 0f), size * 0.35f);
 		}
 		if (spot.Slot.Gift)
 		{
@@ -211,6 +215,106 @@ internal static partial class Backpack
 			{
 				r.sharedMaterial = m;
 			}
+		}
+	}
+
+	// ---- the amount badge ----
+
+	private static Sprite counterSprite;
+	private static Color counterColor = new Color(0.2f, 0.15f, 0.35f, 0.9f), counterInk = Color.white;
+	private static bool counterRead;
+
+	// the inventory slot's counter look, once its slot has been loaded
+	private static void ReadCounter()
+	{
+		if (counterRead)
+		{
+			return;
+		}
+		foreach (BackpackSlotInventoryItem slot in Resources.FindObjectsOfTypeAll<BackpackSlotInventoryItem>())
+		{
+			RectTransform box = slot != null ? slot._mcInventoryCounterContent : null;
+			if (box == null)
+			{
+				continue;
+			}
+			counterRead = true;
+			foreach (Image im in box.GetComponentsInChildren<Image>(true))
+			{
+				if (im != null && im.sprite != null)
+				{
+					counterSprite = im.sprite;
+					counterColor = im.color;
+					break;
+				}
+			}
+			TMP_Text tx = slot.tf_inventoryCount?.GetComponentInChildren<TMP_Text>(true);
+			if (tx != null)
+			{
+				counterInk = tx.color;
+			}
+			Plugin.L.LogInfo("Backpack: the inventory's amount badge: " + (counterSprite != null ? counterSprite.name : "no picture") + ", colour " + counterColor
+				+ ", text " + counterInk);
+			return;
+		}
+	}
+
+	// a slot's amount: the number at the item's top right, on a badge behind it (sized to it by SetCount)
+	private static TextMeshPro CountBadge(Transform parent, float size)
+	{
+		ReadCounter();
+		float h = size * 0.32f;
+		TextMeshPro t = Text(parent, "", 0.09f, new Vector2(size, h), new Vector3(size * 0.45f, size * 0.4f, -size * 0.05f));
+		t.color = counterInk;
+		t.fontStyle = FontStyles.Bold;
+		GameObject b = new GameObject("Badge");
+		b.layer = t.gameObject.layer;
+		b.transform.SetParent(t.transform, false);
+		b.transform.localPosition = new Vector3(0f, 0f, 0.0005f);
+		SpriteRenderer r = b.AddComponent<SpriteRenderer>();
+		Sprite sp = counterSprite != null ? counterSprite : Shapes.RoundRect;
+		r.sprite = sp;
+		bool sliced = sp.border.sqrMagnitude > 0f;
+		r.drawMode = sliced ? SpriteDrawMode.Sliced : SpriteDrawMode.Simple;
+		r.color = counterColor;
+		Material m = Util.MakeUnlitMaterial(Color.white, 3050);
+		if (m != null)
+		{
+			r.sharedMaterial = m;
+		}
+		return t;
+	}
+
+	// the number (none for one or less) and its badge's width
+	private static void SetCount(TextMeshPro t, int n)
+	{
+		if (t == null || t.WasCollected)
+		{
+			return;
+		}
+		string s = n > 1 ? n.ToString() : "";
+		t.text = s;
+		Transform b = t.transform.Find("Badge");
+		if (b == null)
+		{
+			return;
+		}
+		b.gameObject.SetActive(s.Length > 0);
+		if (s.Length == 0)
+		{
+			return;
+		}
+		float h = t.rectTransform.sizeDelta.y;
+		float w = Mathf.Max(h * 1.2f, t.GetPreferredValues(s).x + h * 0.6f);
+		SpriteRenderer r = b.GetComponent<SpriteRenderer>();
+		if (r.drawMode == SpriteDrawMode.Sliced)
+		{
+			r.size = new Vector2(w, h);
+		}
+		else
+		{
+			Vector3 sz = r.sprite.bounds.size;
+			b.localScale = new Vector3(w / Mathf.Max(1e-5f, sz.x), h / Mathf.Max(1e-5f, sz.y), 1f);
 		}
 	}
 
@@ -605,10 +709,11 @@ internal static partial class Backpack
 			infoCard = g.transform;
 			infoShown = 0;
 		}
-		if (over.Slot.Id != infoShown || Plugin.BackpackCardStyle.Value != infoStyle)
+		if (over.Slot.Id != infoShown || Plugin.BackpackCardStyle.Value != infoStyle || Plugin.BackpackCardOpacity.Value != infoOpacity)
 		{
 			infoShown = over.Slot.Id;
 			infoStyle = Plugin.BackpackCardStyle.Value;
+			infoOpacity = Plugin.BackpackCardOpacity.Value;
 			BuildCard(TextsOf(over.Slot.Index, over.Slot.Id), over.Slot.Quest ? "QUEST ITEM" : over.Slot.Gift ? "LIKED GIFT" : "ITEM");
 		}
 		ArtTick();
@@ -624,9 +729,11 @@ internal static partial class Backpack
 		Vector3 p = over.T.position + Vector3.up * (Plugin.BackpackItemSize.Value * 0.8f * sc);
 		p += (head - p).normalized * (0.03f * sc);
 		infoCard.position = p;
-		// turned to you, tipped towards your eyes by at most CardTiltMax (down when the bag is high, up when low)
+		// turned as its slot's row is (the panel, or the companion's row), tipped towards your eyes by at most
+		// CardTiltMax (down when the bag is high, up when low)
 		Vector3 flat = Vector3.ProjectOnPlane(p - head, Vector3.up);
-		Quaternion yaw = Quaternion.LookRotation(flat.sqrMagnitude > 1e-6f ? flat : VRRig.I.Head.forward, Vector3.up);
+		Vector3 rowFwd = over.T.parent != null ? Vector3.ProjectOnPlane(over.T.parent.forward, Vector3.up) : flat;
+		Quaternion yaw = Quaternion.LookRotation(rowFwd.sqrMagnitude > 1e-6f ? rowFwd : VRRig.I.Head.forward, Vector3.up);
 		float pitch = Mathf.Clamp(Mathf.Atan2(head.y - p.y, Mathf.Max(1e-4f, flat.magnitude)) * Mathf.Rad2Deg, -CardTiltMax, CardTiltMax);
 		infoCard.rotation = yaw * Quaternion.Euler(pitch, 0f, 0f);
 		infoCard.localScale = new Vector3(sc, sc, sc);
@@ -649,7 +756,7 @@ internal static partial class Backpack
 		if (infoStyle == "Art")
 		{
 			// a window on top with the item's inventory picture
-			CardPart(infoBody, "Window", new Vector2(CardWidth, CardArt), new Vector3(0f, -CardArt * 0.5f, 0.001f), CardArtColor, 4401);
+			CardPart(infoBody, "Window", new Vector2(CardWidth, CardArt), new Vector3(0f, -CardArt * 0.5f, 0.001f), Faded(CardArtColor, Mathf.Clamp01(Plugin.BackpackCardOpacity.Value)), 4401);
 			artMat = null;
 			GameObject q = GameObject.CreatePrimitive(PrimitiveType.Quad);
 			UnityEngine.Object.Destroy(q.GetComponent<Collider>());
@@ -727,10 +834,14 @@ internal static partial class Backpack
 		y = Mathf.Min(y, -CardWidth * CardAspect);
 		float height = -y;
 		// the face, the frame around all of it (the band is frame)
-		CardPart(infoBody, "Face", new Vector2(CardWidth, faceTop - y), new Vector3(0f, (faceTop + y) * 0.5f, 0.001f), CardFaceColor, 4401);
-		CardPart(infoBody, "Frame", new Vector2(CardWidth + 2f * CardFrame, height + 2f * CardFrame), new Vector3(0f, -height * 0.5f, 0.002f), CardFrameColor, 4400);
+		// [UI] BackpackCardOpacity on the card itself; the texts and pictures stay solid
+		float op = Mathf.Clamp01(Plugin.BackpackCardOpacity.Value);
+		CardPart(infoBody, "Face", new Vector2(CardWidth, faceTop - y), new Vector3(0f, (faceTop + y) * 0.5f, 0.001f), Faded(CardFaceColor, op), 4401);
+		CardPart(infoBody, "Frame", new Vector2(CardWidth + 2f * CardFrame, height + 2f * CardFrame), new Vector3(0f, -height * 0.5f, 0.002f), Faded(CardFrameColor, op), 4400);
 		infoBody.localPosition = new Vector3(0f, height + CardFrame, 0f);
 	}
+
+	private static Color Faded(Color c, float a) => new Color(c.r, c.g, c.b, c.a * a);
 
 	// a wrapped text block of the card's inner width, its top at y; the new y under it
 	private static float Block(string s, float size, Color color, bool bold, float width, float y)
@@ -821,13 +932,14 @@ internal static partial class Backpack
 
 	private const float CardArt = 0.055f;
 	// the most the card tips up or down towards your eyes (degrees)
-	private const float CardTiltMax = 20f;
+	private const float CardTiltMax = 10f;
 	private static readonly Color CardArtColor = new Color(0.24f, 0.33f, 0.6f, 1f);
 	private static Material artMat;
 	private static Gameloft.UI.AsyncRawImage artLoader;
 	private static string artWanted;
 	private static bool artLogged;
 	private static string infoStyle;
+	private static float infoOpacity;
 
 	private static void LoadArt(string address)
 	{

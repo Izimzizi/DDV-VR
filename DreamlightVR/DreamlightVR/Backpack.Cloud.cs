@@ -635,7 +635,8 @@ internal static partial class Backpack
 		Quad(spot.T, "Ring", new Vector2(size * 1.2f, size * 1.2f), new Color(1f, 1f, 1f, s.Id != 0 ? 0.08f : 0.18f), Vector3.forward * size * 0.4f);
 		if (s.Id != 0)
 		{
-			spot.Count = Text(spot.T, s.Amount > 1 ? s.Amount.ToString() : "", 0.12f, new Vector2(size * 1.2f, size * 0.4f), new Vector3(0f, -size * 0.75f, 0f));
+			spot.Count = CountBadge(spot.T, size);
+			SetCount(spot.Count, s.Amount);
 			spot.Shown = s.Amount;
 			SpotMarks(spot, size);
 			Request(s);

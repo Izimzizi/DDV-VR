@@ -131,6 +131,7 @@ internal static partial class SettingsMenu
 		Toggle("Backpack over your shoulder", Plugin.Backpack, "Reach over a shoulder + grip: the backpack comes into your hand, your items float above it.");
 		Slider("  item size (m)", Plugin.BackpackItemSize, 0.01f, 0.02f, 0.2f, "0.00");
 		Options("  item card", Plugin.BackpackItemCard, "AboveItem: name, values and description over the item your hand is at in the bag.");
+		Slider("  card opacity", Plugin.BackpackCardOpacity, 0.05f, 0.2f, 1f, "0.00");
 		Options("  card look", Plugin.BackpackCardStyle, "Collectible: the item's kind on a band. Art: the item's picture in a window.");
 		Options("  companion", Plugin.BackpackCompanionPlace, "Lower: under the items, a gap to grab the handle. Handle: at the handle. Left / Right: beside the items.");
 		Slider("    companion right (cm)", Plugin.BackpackCompanionX, 1f, -40f, 40f, "0");

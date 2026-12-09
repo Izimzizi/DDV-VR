@@ -665,7 +665,7 @@ internal static partial class Backpack
 			copy.localScale = sp.Inner.localScale;
 		}
 		float size = Plugin.BackpackItemSize.Value;
-		hd.Count = Text(hd.T, "", 0.12f, new Vector2(size * 1.2f, size * 0.4f), new Vector3(0f, -size * 0.75f, 0f));
+		hd.Count = CountBadge(hd.T, size);
 		hd.Shown = -1;
 	}
 
@@ -713,7 +713,7 @@ internal static partial class Backpack
 			if (hd.Shown != hd.Amount)
 			{
 				hd.Shown = hd.Amount;
-				hd.Count.text = hd.Amount > 1 ? hd.Amount.ToString() : "";
+				SetCount(hd.Count, hd.Amount);
 			}
 		}
 		for (int i = flying.Count - 1; i >= 0; i--)
@@ -767,7 +767,7 @@ internal static partial class Backpack
 			}
 			if (sp.Count != null)
 			{
-				sp.Count.text = left > 1 ? left.ToString() : "";
+				SetCount(sp.Count, left);
 			}
 		}
 	}
