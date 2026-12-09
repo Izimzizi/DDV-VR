@@ -128,7 +128,6 @@ internal static class UiPass
 		{
 			return;
 		}
-		UseOwnRenderer(cam);
 		bool on = WantsDepth && keptFrame[eye] == Time.frameCount && MakeFill();
 		for (int e = 0; e < 2; e++)
 		{
@@ -152,15 +151,16 @@ internal static class UiPass
 	// The game's renderer has depth priming (Auto, which is on for a desktop GPU): a camera first draws its opaque
 	// things' depth, then draws them again with ZTest Equal and no depth writes, which stops the depth quad writing
 	// anything. So the UI cameras use a copy of the current URP asset's renderer with depth priming off, added to
-	// its renderer list (URP makes its renderers again when the list grows). Per asset, as the graphics preset can
-	// change the asset.
+	// its renderer list. URP makes all its renderers again when the list grows: done here, from EyeMask
+	// (Application.onBeforeRender, before any camera draws), and the renderers made at once (GetRenderer). Doing it
+	// between two cameras broke URP's frame data for good. Per asset, as the graphics preset can change the asset.
 	private static readonly System.Collections.Generic.Dictionary<IntPtr, int> ownRenderer = new System.Collections.Generic.Dictionary<IntPtr, int>();
 
 	private static bool ownFailed;
 
 	private static void UseOwnRenderer(Camera cam)
 	{
-		if (ownFailed)
+		if (ownFailed || cam == null)
 		{
 			return;
 		}
@@ -196,6 +196,7 @@ internal static class UiPass
 					grown[list.Length] = copy;
 					urp.m_RendererDataList = grown;
 					index = list.Length;
+					urp.GetRenderer(index);
 				}
 				ownRenderer[urp.Pointer] = index;
 				Plugin.L.LogInfo("VR UI: its cameras use " + (index < 0 ? "the game's renderer (no renderer to copy)" : "renderer " + index + " of '" + urp.name + "' (depth priming off)"));
@@ -452,6 +453,8 @@ internal static class UiPass
 			return mask | screen;
 		}
 		int ui = (mask & (1 << UiLayer)) | screen;
+		UseOwnRenderer(leftCam);
+		UseOwnRenderer(rightCam);
 		if (leftCam != null && leftCam.cullingMask != ui)
 		{
 			leftCam.cullingMask = ui;
