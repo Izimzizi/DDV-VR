@@ -6,10 +6,9 @@ using UnityEngine.Rendering.Universal;
 
 namespace DreamlightVR;
 
-// [Camera] UiAntiAliasing Off: the VR UI drawn apart from the world, so the world's TAA / DLAA / DLSS don't touch it
-// (they smear the UI as it has no motion vectors, and DLSS draws it at its lower resolution). Only with those: the
-// world's depth, which the UI is drawn against, is caught from URP's TAA pass; with the other anti-aliasing the UI
-// is drawn with the world.
+// [Camera] UiAntiAliasing Off: the VR UI drawn apart from the world, so the world's anti-aliasing doesn't touch it
+// (TAA / DLAA / DLSS smear the UI as it has no motion vectors, DLSS draws it at its lower resolution, FXAA / SMAA
+// soften its text), nor does the game's post-processing (its tonemapping and colour grading darken it).
 //
 // When apart, each eye gets a second camera (child of the eye, same view and projection) that draws only the UI
 // (layer 5 = Unity's UI layer: world icons, hand HUD, the game's world-space canvases; and Layer: the VR screen
@@ -57,8 +56,8 @@ internal static class UiPass
 	// URP clears a base camera's depth when it starts (even with clearFlags Nothing), so the depth can't be laid in
 	// beforehand: the UI camera draws it itself, first (queue 1000), with a quad on the UI layer using URP's own
 	// CopyDepth shader (its _OUTPUT_DEPTH variant: a fullscreen triangle from the vertex ids that writes only
-	// SV_Depth, ZTest Always). Its texture is a copy of the eye's depth, made when the eye finishes (URP's depth
-	// texture, caught from its TAA pass, is reused by the other eye). It samples by UV, so the lower-resolution depth
+	// SV_Depth, ZTest Always). Its texture is a copy of the eye's depth buffer, made when the eye finishes (caught
+	// as URP's CopyDepth pass is handed it, in every anti-aliasing mode; the buffer is the other eye's next). It samples by UV, so the lower-resolution depth
 	// of DLSS fits the full-size UI picture. A second quad (queue 1001) then writes 0 to the colour channels, as the
 	// depth pass declares no colour output and its colour mask (R) would leave that channel undefined.
 	public static bool WantsDepth => Active;
@@ -78,46 +77,16 @@ internal static class UiPass
 		m?.SetFloat("unity_GUIZTestMode", (float)CompareFunction.LessEqual);
 	}
 
-	// TEMPORARY: once per [Camera] AntiAliasing, whether URP's depth texture can be had after an eye draws without its
-	// TAA pass (the global _CameraDepthTexture), so the UI could be drawn apart with any anti-aliasing
-	private static string probed;
-
-	public static void ProbeDepth()
-	{
-		string aa = Plugin.AntiAliasing?.Value ?? "?";
-		if (aa == probed)
-		{
-			return;
-		}
-		probed = aa;
-		Texture t = Shader.GetGlobalTexture("_CameraDepthTexture");
-		RenderTexture rt = t != null ? t.TryCast<RenderTexture>() : null;
-		Plugin.L.LogInfo("VR UI depth probe (" + aa + "): global _CameraDepthTexture " + (t == null ? "none" : "'" + t.name + "' " + t.width + "x" + t.height + (rt != null ? ", " + rt.graphicsFormat + " / " + rt.depthStencilFormat + ", created " + rt.IsCreated() : ", not a render texture")));
-	}
-
-	// TEMPORARY: which of the eyes' passes get URP's depth through Material.SetTexture (once per anti-aliasing,
-	// shader and name), to find a depth to draw the UI against without TAA
-	private static readonly System.Collections.Generic.HashSet<string> depthUsers = new System.Collections.Generic.HashSet<string>();
-
-	public static void ProbeDepthUser(string shader, string name, Texture value)
-	{
-		string key = (Plugin.AntiAliasing?.Value ?? "?") + "|" + shader + "|" + name;
-		if (depthUsers.Count > 60 || !depthUsers.Add(key))
-		{
-			return;
-		}
-		RenderTexture rt = value.TryCast<RenderTexture>();
-		Plugin.L.LogInfo("VR UI depth probe (" + (Plugin.AntiAliasing?.Value ?? "?") + "): '" + shader + "' gets " + name + " '" + value.name + "' " + value.width + "x" + value.height
-			+ (rt != null ? ", " + rt.graphicsFormat + " / " + rt.depthStencilFormat : ""));
-	}
-
-	// Dlss end-camera hook, when an eye has finished: keep a copy of its world depth (null: none caught this frame).
+	// Dlss end-camera hook, when an eye has finished: keep a copy of its depth buffer (null: none caught this frame).
+	// Copied as it is; with MSAA resolved instead (URP's CopyDepth, its MSAA variant), as a multisampled texture
+	// can't be copied to a single-sample one.
 	public static void KeepDepth(int eye, RenderTexture depth)
 	{
 		if (!WantsDepth || depthFailed || depth == null)
 		{
 			return;
 		}
+		int samples = Mathf.Max(1, depth.antiAliasing);
 		RenderTexture k = keptDepth[eye];
 		if (k == null || k.width != depth.width || k.height != depth.height || k.graphicsFormat != depth.graphicsFormat || k.depthStencilFormat != depth.depthStencilFormat)
 		{
@@ -139,13 +108,65 @@ internal static class UiPass
 			{
 				fill[eye].sharedMaterial.SetTexture("_CameraDepthAttachment", k);
 			}
-			Plugin.L.LogInfo("VR UI depth: keeping eye " + eye + "'s world depth (" + depth.width + "x" + depth.height + ", " + depth.graphicsFormat + " / " + depth.depthStencilFormat + ")");
+			Plugin.L.LogInfo("VR UI depth: keeping eye " + eye + "'s world depth (" + depth.width + "x" + depth.height + ", " + depth.graphicsFormat + " / " + depth.depthStencilFormat + (samples > 1 ? ", MSAA " + samples + "x, resolved" : "") + ")");
 		}
 		depthCmd ??= new CommandBuffer { name = "DreamlightVR UI depth" };
 		depthCmd.Clear();
-		depthCmd.CopyTexture(new RenderTargetIdentifier(depth), new RenderTargetIdentifier(k));
+		if (samples == 1)
+		{
+			depthCmd.CopyTexture(new RenderTargetIdentifier(depth), new RenderTargetIdentifier(k));
+		}
+		else
+		{
+			Material m = ResolveMaterial(eye, samples);
+			if (m == null)
+			{
+				return;
+			}
+			m.SetTexture("_CameraDepthAttachment", depth);
+			depthCmd.SetRenderTarget(new RenderTargetIdentifier(k));
+			depthCmd.DrawProcedural(Matrix4x4.identity, m, 0, MeshTopology.Triangles, 3);
+		}
 		Graphics.ExecuteCommandBuffer(depthCmd);
 		keptFrame[eye] = Time.frameCount;
+	}
+
+	private static readonly Material[] resolveMat = new Material[2];
+	private static readonly int[] resolveSamples = new int[2];
+
+	// URP's CopyDepth writing depth (_OUTPUT_DEPTH) from a multisampled depth (_DEPTH_MSAA_2/4/8)
+	private static Material ResolveMaterial(int eye, int samples)
+	{
+		if (resolveMat[eye] != null && resolveSamples[eye] == samples)
+		{
+			return resolveMat[eye];
+		}
+		Shader copy = Shader.Find("Hidden/Universal Render Pipeline/CopyDepth");
+		if (copy == null || (samples != 2 && samples != 4 && samples != 8))
+		{
+			depthFailed = true;
+			Plugin.L.LogWarning("VR UI depth: can't resolve the world's depth (MSAA " + samples + "x" + (copy == null ? ", no CopyDepth shader" : "") + ") - the UI stays on top");
+			return null;
+		}
+		Material m = resolveMat[eye] ?? new Material(copy) { name = "VR_UIDepthResolve" };
+		foreach (int n in new[] { 2, 4, 8 })
+		{
+			if (n == samples)
+			{
+				m.EnableKeyword("_DEPTH_MSAA_" + n);
+			}
+			else
+			{
+				m.DisableKeyword("_DEPTH_MSAA_" + n);
+			}
+		}
+		m.EnableKeyword("_OUTPUT_DEPTH");
+		m.SetFloat("_ZWrite", 1f);
+		m.SetVector("_BlitScaleBias", new Vector4(1f, 1f, 0f, 0f));
+		m.SetFloat("_GlobalMipBias", 0f);
+		resolveMat[eye] = m;
+		resolveSamples[eye] = samples;
+		return m;
 	}
 
 	// Dlss begin-camera hook: a UI camera draws its eye's world depth first when it was kept this frame (only that
@@ -173,7 +194,7 @@ internal static class UiPass
 		{
 			wipe.enabled = on;
 		}
-		string state = on ? "with the world's depth (your hands cover it)" : depthFailed ? "on top (the depth quads could not be made)" : "on top (no world depth this frame: it comes from TAA, DLAA or DLSS)";
+		string state = on ? "with the world's depth (your hands cover it)" : depthFailed ? "on top (the depth quads could not be made)" : "on top (no world depth this frame)";
 		if (state != depthState)
 		{
 			depthState = state;
@@ -435,24 +456,11 @@ internal static class UiPass
 	private static RenderTexture leftTex, rightTex;
 	private static string lastState;
 
-	// Is the UI to be drawn apart right now? With UiAntiAliasing Off, when the eyes run URP's TAA pass (TAA, DLAA,
-	// DLSS): the world's depth comes from it. Without it the UI is drawn with the world, so it always has the world's
-	// depth.
+	// Is the UI to be drawn apart right now? With UiAntiAliasing Off, in every anti-aliasing mode (the world's depth
+	// comes from URP's CopyDepth pass, which runs in all of them).
 	private static bool Wanted(Camera eye)
 	{
-		if (Plugin.UiAntiAliasing?.Value == "On" || Layer == 0 || eye == null)
-		{
-			return false;
-		}
-		try
-		{
-			UniversalAdditionalCameraData d = Util.UData(eye);
-			return d.renderPostProcessing && d.antialiasing == AntialiasingMode.TemporalAntiAliasing;
-		}
-		catch
-		{
-			return false;
-		}
+		return Plugin.UiAntiAliasing?.Value != "On" && Layer != 0 && eye != null;
 	}
 
 	// Game.Tick, every frame: the eyes' culling mask with the UI taken out (or the screen layer put in), and the UI

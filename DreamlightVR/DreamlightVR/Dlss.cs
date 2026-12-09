@@ -154,6 +154,11 @@ internal static class Dlss
 	private static readonly RenderTexture[] caughtMotion = new RenderTexture[2];
 	private static readonly int[] caughtFrame = { -1, -1 };
 
+	// The eye's depth buffer, handed to URP's CopyDepth pass in every anti-aliasing mode (multisampled with MSAA): the
+	// depth the VR UI is drawn against (UiPass.KeepDepth)
+	private static readonly RenderTexture[] caughtAttachment = new RenderTexture[2];
+	private static readonly int[] attachmentFrame = { -1, -1 };
+
 	// the eye URP is drawing now (between begin- and endCameraRendering), -1 = none
 	private static int drawingEye = -1;
 
@@ -205,12 +210,21 @@ internal static class Dlss
 		try
 		{
 			Shader sh = __instance.shader;
-			if (sh == null || name == attachmentId || !sh.name.Contains("TemporalAA"))
+			if (sh == null)
 			{
-				if (sh != null && name != motionId)
+				return;
+			}
+			if (name == attachmentId)
+			{
+				if (sh.name == "Hidden/Universal Render Pipeline/CopyDepth")
 				{
-					UiPass.ProbeDepthUser(sh.name, name == attachmentId ? "_CameraDepthAttachment" : "_CameraDepthTexture", value);
+					caughtAttachment[eye] = value.TryCast<RenderTexture>();
+					attachmentFrame[eye] = Time.frameCount;
 				}
+				return;
+			}
+			if (!sh.name.Contains("TemporalAA"))
+			{
 				return;
 			}
 			RenderTexture rt = value.TryCast<RenderTexture>();
@@ -371,16 +385,11 @@ internal static class Dlss
 	{
 		try
 		{
-			// the eye's world depth (caught from URP's TAA pass this frame) kept for its UI picture
-			int e = EyeOf(cam);
-			if (e == 0)
-			{
-				UiPass.ProbeDepth();
-			}
-			e = UiPass.WantsDepth ? e : -1;
+			// the eye's world depth (its depth buffer, caught from URP's CopyDepth pass this frame) kept for its UI picture
+			int e = UiPass.WantsDepth ? EyeOf(cam) : -1;
 			if (e >= 0)
 			{
-				UiPass.KeepDepth(e, caughtFrame[e] == Time.frameCount ? caughtDepth[e] : null);
+				UiPass.KeepDepth(e, attachmentFrame[e] == Time.frameCount ? caughtAttachment[e] : null);
 			}
 		}
 		catch (Exception ex)

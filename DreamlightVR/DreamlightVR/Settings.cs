@@ -173,8 +173,8 @@ public partial class Plugin
 		UiAntiAliasing = camera.Choice("UiAntiAliasing2", "Off",
 			"Whether the VR UI (the backpack, the tool wheel, the UI screen, icons in the world, the hand HUD) goes through the world's anti-aliasing. "
 			+ "Either way it sits at the same depth: what is in front of it in the world (your hands) covers it. "
-			+ "Off: with TAA, DLAA or DLSS the UI is drawn by itself after them, so they don't smear or soften it (a little extra GPU and memory); with the other anti-aliasing (which gives no depth to draw it against) it is drawn with the world. "
-			+ "On: the UI is drawn with the world and smoothed with it.",
+			+ "Off: the UI is drawn by itself after the world, so the anti-aliasing doesn't smear or soften it and the game's colour grading (tonemapping, colour curves) doesn't darken it; a little extra GPU and memory. "
+			+ "On: the UI is drawn with the world, smoothed and graded with it.",
 			"Off", "On");
 		UiDepthCheck = camera.Flag("UiDepthCheck", false,
 			"(Temporary) A see-through magenta sheet half a metre in front of you, drawn as the UI is: where the world (your hand, a wall) is nearer it should have a hole.");

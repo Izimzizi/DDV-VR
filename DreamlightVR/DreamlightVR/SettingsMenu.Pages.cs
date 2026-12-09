@@ -199,7 +199,7 @@ internal static partial class SettingsMenu
 			"DLAA and DLSS modes: which DLSS model. Default = DLSS's choice (K). J = like K, a little less ghosting, a little more flicker. "
 			+ "L / M = lighter models. F = the older CNN model (deprecated). Applies at once.");
 		Options("UI anti-aliasing", Plugin.UiAntiAliasing,
-			"Off = the UI (backpack, tool wheel, screen) stays sharp: with TAA / DLAA / DLSS it is drawn after them. On = smoothed with the world. "
+			"Off = the UI (backpack, tool wheel, screen) is drawn after the world: sharp, and in its own colours. On = smoothed and colour-graded with the world. "
 			+ "Either way your hands and the world in front cover it.");
 		Toggle("  UI depth check (temp)", Plugin.UiDepthCheck, "A see-through magenta sheet half a metre ahead, drawn as the UI: your hand should cut a hole in it.");
 		Toggle("No depth-of-field blur", Plugin.NoDepthOfField);
