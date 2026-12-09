@@ -201,7 +201,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   Floating, the pickaxe points forward, the shovel stands blade down and the watering can sits on its bottom, and
   each bobs and sways gently in the air. A picked tool appears in place instead of jumping there: once it has
   settled in the character's hand (still, its handle in the fist) its place there is kept for every later pick,
-  and it is hidden until then (past the game's summon flash) and grows in once settled. A tool you let go of in
+  and it is hidden until then (past the game's summon flash) and pops up once settled (0.4 s, with a
+  small bounce; it can be taken while it grows). A tool you let go of in
   the middle of an action doesn't play that action on in the air, and while a tool's action plays the full body
   keeps standing as you are (it doesn't bend down to dig). Held in one hand a tool has weight (`[Hands] ToolWeight`): the watering
   can dangles from its handle and swings as you move, the other tools lag your hand a little and droop a few

@@ -40,7 +40,10 @@ internal static partial class HeldItem
 	private const int StillFrames = 8;
 	private const float MinSettle = 0.2f;
 	private const float MaxHide = 2f;
-	private const float AppearTime = 0.15f;
+	// the grow-in: long enough to see it pop up in front of you (0.15 s was too quick), with a small overshoot; it
+	// can be taken while it grows
+	private const float AppearTime = 0.4f;
+	private const float AppearOvershoot = 1.2f;
 	// a handle this near the fist: in the hand
 	private const float FistReach = 0.04f;
 
@@ -199,8 +202,9 @@ internal static partial class HeldItem
 		}
 		else if (appearFrom >= 0f && Time.unscaledTime - appearFrom < AppearTime)
 		{
-			float u = (Time.unscaledTime - appearFrom) / AppearTime;
-			f = Mathf.Max(0.001f, 1f - (1f - u) * (1f - u));
+			// ease-out with a slight overshoot (about 5 % bigger, then settling)
+			float u = (Time.unscaledTime - appearFrom) / AppearTime - 1f;
+			f = Mathf.Max(0.001f, 1f + (AppearOvershoot + 1f) * u * u * u + AppearOvershoot * u * u);
 		}
 		else
 		{
