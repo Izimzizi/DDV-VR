@@ -120,6 +120,10 @@ internal static partial class HeldItem
 		return false;
 	}
 
+	// the game was equipping a tool last frame
+	private static bool wasEquipping;
+	private static float equipEndedAt = -9f;
+
 	private static void GrabTick(VRRig rig)
 	{
 		int loose = looseT.Count;
@@ -150,6 +154,27 @@ internal static partial class HeldItem
 				Plugin.L.LogInfo("Held item: " + item + " (new in the hand)");
 			}
 		}
+		// The game starts equipping another tool while one is out (switched straight from it): a new pick at once,
+		// hidden until the equip is over, and the name read again then. Build 26: the new tool was in the hand under
+		// the one before's name (its part still switched on) for up to 0.85 s, drawn as it, at your hand or floating,
+		// then picked again by name - it popped, then grew.
+		bool eq = Equipping();
+		if (eq && !wasEquipping && grabState != GrabState.None)
+		{
+			grabState = GrabState.None;
+			Plugin.L.LogInfo("Grab: the game is switching tools - hidden until it is done");
+		}
+		if (!eq && wasEquipping)
+		{
+			equipEndedAt = now;
+			string item = ItemName(itemHand);
+			if (item.Length > 0 && item != HeldName)
+			{
+				HeldName = item;
+				Plugin.L.LogInfo("Held item: " + item + " (equipped)");
+			}
+		}
+		wasEquipping = eq;
 		if (HeldName.Length == 0)
 		{
 			// not known yet: hidden (scales put back after the frame)

@@ -162,7 +162,8 @@ internal static partial class HeldItem
 		// be over: build 22 showed the can and shovel once still and in the fist (0.42 s), the game's equip then
 		// still showed them, flashing; only the pickaxe's equip was over by then
 		bool equipping = Equipping();
-		all &= !equipping;
+		// and a moment after it (the tool before's part is switched off and the new name read just after)
+		all &= !equipping && Time.unscaledTime - equipEndedAt > 0.3f;
 		// the rod (carried beside the hand): not before the game's take-out has left it still in the hand this pick
 		// (LockTool, "settled in the hand - kept there"); build 24 showed the rod's second summon at 0.12 s with its
 		// kept grip, during the take-out, and it didn't grow visibly
