@@ -242,7 +242,9 @@ internal static partial class Backpack
 	// the inventory's energy and coin icons (from its item info, once it has shown them)
 	private static Texture energyIcon, coinIcon;
 	private static Rect energyUv, coinUv;
-	private static bool iconsLogged;
+	private static Gameloft.UI.AsyncRawImage coinLoader;
+	private static bool iconsWhyLogged;
+	private static float iconsWhyAt = float.MaxValue;
 
 	// the name, values and description of the item in that slot (kept by item id)
 	private static ItemText TextsOf(int slot, int id)
@@ -304,21 +306,51 @@ internal static partial class Backpack
 		Content()?._itemInfo?.Refresh(s.Item, s.State, s.Amount, true, t.Stars, false);
 	}
 
-	// while the card shows: the icons once loaded; the card is built again when one comes in
+	// while the card shows: the icons once loaded; the card is built again when one comes in. Energy: the picture the
+	// inventory's eat row has of its own (the game gives that row no currency, so its picture is the prefab's). Coins:
+	// the soft currency's icon (CurrencyItem.SoftCurrencyItem's IconAddress), loaded as the sell row loads it.
 	private static void IconsTick()
 	{
 		if (energyIcon != null && coinIcon != null)
 		{
 			return;
 		}
-		BackpackItemInfo info = Content()?._itemInfo;
-		if (info == null)
-		{
-			return;
-		}
 		bool had = energyIcon != null, hadCoin = coinIcon != null;
-		Icon(info._eatCurrencyItem, ref energyIcon, ref energyUv);
-		Icon(info._sellCurrencyItem, ref coinIcon, ref coinUv);
+		BackpackItemInfo info = Content()?._itemInfo;
+		if (info != null && energyIcon == null)
+		{
+			Icon(info._eatCurrencyItem, ref energyIcon, ref energyUv);
+		}
+		if (coinIcon == null)
+		{
+			if (coinLoader == null)
+			{
+				try
+				{
+					string addr = ItemDatabase.Instance.GetItemData(CurrencyItem.SoftCurrencyItem)?.IconAddress;
+					if (!string.IsNullOrEmpty(addr))
+					{
+						LoadIcon(ref coinLoader, "VR_CoinIconLoader", addr);
+					}
+				}
+				catch (Exception ex)
+				{
+					Warn("coin icon", ex);
+				}
+			}
+			RawImage cr = coinLoader != null && !coinLoader.WasCollected && coinLoader.IsReady ? coinLoader._rawImage : null;
+			if (cr != null && cr.texture != null)
+			{
+				coinIcon = cr.texture;
+				coinUv = cr.uvRect;
+			}
+		}
+		if (!iconsWhyLogged && Time.unscaledTime > iconsWhyAt)
+		{
+			iconsWhyLogged = true;
+			Plugin.L.LogInfo("Backpack: icons after 5 s: energy " + (energyIcon != null ? energyIcon.name : "none (item info " + (info != null) + ", eat row "
+				+ (info?._eatCurrencyItem != null) + ")") + ", coins " + (coinIcon != null ? coinIcon.name : "none (loader " + (coinLoader != null) + ")"));
+		}
 		if (energyIcon != null && !had || coinIcon != null && !hadCoin)
 		{
 			infoShown = 0;
@@ -335,10 +367,11 @@ internal static partial class Backpack
 		}
 		Gameloft.UI.AsyncRawImage a = v.CurrencyAsset;
 		RawImage r = a?.RawImage;
-		if (r != null && r.texture != null && a.IsReady)
+		Texture t = r != null && r.texture != null ? r.texture : a?.FallbackTexture;
+		if (t != null)
 		{
-			tex = r.texture;
-			uv = r.uvRect;
+			tex = t;
+			uv = r != null ? r.uvRect : new Rect(0f, 0f, 1f, 1f);
 		}
 	}
 
@@ -386,6 +419,10 @@ internal static partial class Backpack
 			BuildCard(TextsOf(over.Slot.Index, over.Slot.Id), over.Slot.Quest ? "QUEST ITEM" : over.Slot.Gift ? "LIKED GIFT" : "ITEM");
 		}
 		ArtTick();
+		if (iconsWhyAt == float.MaxValue)
+		{
+			iconsWhyAt = Time.unscaledTime + 5f;
+		}
 		IconsTick();
 		infoCard.gameObject.SetActive(true);
 		float sc = VRRig.S;
@@ -394,7 +431,8 @@ internal static partial class Backpack
 		Vector3 p = over.T.position + Vector3.up * (Plugin.BackpackItemSize.Value * 0.8f * sc);
 		p += (head - p).normalized * (0.03f * sc);
 		infoCard.position = p;
-		infoCard.rotation = Quaternion.LookRotation(p - head, Vector3.up);
+		// tilted as the panel and its slots are (upright, turned to you)
+		infoCard.rotation = cloud != null ? cloud.rotation : Quaternion.LookRotation(Vector3.ProjectOnPlane(p - head, Vector3.up), Vector3.up);
 		infoCard.localScale = new Vector3(sc, sc, sc);
 	}
 
@@ -557,26 +595,31 @@ internal static partial class Backpack
 	private static void LoadArt(string address)
 	{
 		artWanted = address;
-		if (string.IsNullOrEmpty(address))
+		if (!string.IsNullOrEmpty(address))
 		{
-			return;
+			LoadIcon(ref artLoader, "VR_CardArtLoader", address);
 		}
+	}
+
+	// a picture by its address, as the game's UI loads one (into the loader's RawImage, read when IsReady)
+	private static void LoadIcon(ref Gameloft.UI.AsyncRawImage loader, string name, string address)
+	{
 		try
 		{
-			if (artLoader == null || artLoader.WasCollected)
+			if (loader == null || loader.WasCollected)
 			{
-				GameObject g = new GameObject("VR_CardArtLoader");
+				GameObject g = new GameObject(name);
 				UnityEngine.Object.DontDestroyOnLoad(g);
 				RawImage raw = g.AddComponent<RawImage>();
-				artLoader = g.AddComponent<Gameloft.UI.AsyncRawImage>();
-				artLoader._rawImage = raw;
-				artLoader._canSetWhileInactive = true;
+				loader = g.AddComponent<Gameloft.UI.AsyncRawImage>();
+				loader._rawImage = raw;
+				loader._canSetWhileInactive = true;
 			}
-			artLoader.SetIcon(address);
+			loader.SetIcon(address);
 		}
 		catch (Exception ex)
 		{
-			Warn("card picture " + address, ex);
+			Warn("picture " + address, ex);
 		}
 	}
 

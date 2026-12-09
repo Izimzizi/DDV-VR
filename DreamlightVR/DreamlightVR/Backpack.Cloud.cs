@@ -430,16 +430,42 @@ internal static partial class Backpack
 			// smaller slots: a row of up to 7 fits under a panel 4 or 5 wide
 			int pc = 7;
 			int rows = (petSlots.Count + pc - 1) / pc;
-			// above the bag the row is at the handle's height: moved towards you past the handle (only this row)
-			float clear = Plugin.BackpackItemsPlace.Value == "Above" ? HandleFront + HandleClear + small * 0.7f : 0f;
-			petCloud.localPosition = new Vector3(0f, -(panelHeight * 0.5f + size * 0.4f + rows * small * Spacing * 0.5f), -clear);
+			// [UI] BackpackCompanionPlace: Lower / Handle under the panel, Left / Right beside it (a column of 2)
+			string where = Plugin.BackpackCompanionPlace.Value;
+			bool side = where == "Left" || where == "Right";
+			if (side)
+			{
+				pc = 2;
+				rows = (petSlots.Count + pc - 1) / pc;
+				// past the panel's edge (on the right past the page buttons too)
+				float half = (blocks ? 4 : cols) * size * Spacing * 0.5f + small * Spacing + (where == "Right" ? TabD + 0.02f : 0.01f);
+				float x = where == "Right" ? half : -half;
+				petCloud.localPosition = new Vector3(x, panelHeight * 0.5f - rows * small * Spacing * 0.5f - small * 0.6f, -x * x * 1.5f);
+			}
+			else
+			{
+				// above the bag the row is at the handle's height: moved towards you past the handle (only this row);
+				// Lower takes it further down, leaving a gap around the handle to grab it
+				bool above = Plugin.BackpackItemsPlace.Value == "Above";
+				float clear = above ? HandleFront + HandleClear + small * 0.7f : 0f;
+				float drop = above && where == "Lower" ? CompanionGap : 0f;
+				petCloud.localPosition = new Vector3(0f, -(panelHeight * 0.5f + size * 0.4f + rows * small * Spacing * 0.5f + drop), -clear);
+			}
 			for (int i = 0; i < petSlots.Count; i++)
 			{
 				spots.Add(MakeSpot(petSlots[i], petCloud, Layout(i, petSlots.Count, pc, rows, small), small, true));
 			}
-			float px = Mathf.Min(pc, petSlots.Count) * small * Spacing * 0.5f + small;
 			Transform pic = Card(petCloud, "Pet", small * 1.2f);
-			pic.localPosition = new Vector3(-px, (rows - 1) * 0.5f * small * Spacing, -px * px * 1.5f);
+			if (side)
+			{
+				// over the column
+				pic.localPosition = new Vector3(0f, (rows * 0.5f + 0.2f) * small * Spacing + small * 0.6f, 0f);
+			}
+			else
+			{
+				float px = Mathf.Min(pc, petSlots.Count) * small * Spacing * 0.5f + small;
+				pic.localPosition = new Vector3(-px, (rows - 1) * 0.5f * small * Spacing, -px * px * 1.5f);
+			}
 			SetIcon(pic, petIcon);
 			pouch = Card(cloud, "Pouch", 0.05f);
 			SetIcon(pouch, petIcon);
@@ -465,6 +491,10 @@ internal static partial class Backpack
 		{
 			spots[i].Order = i;
 		}
+		// the panel is drawn with the world (layer 0), with the item models in it: in the UI's own pass ([Camera]
+		// UiAntiAliasing) it would be laid over the world, its slot discs over the models. The notes and the item card
+		// stay in the UI's pass, over everything.
+		SetLayer(cloud, 0);
 		// the items come up out of the bag when it comes out and when the page changes (not when an item changes)
 		riseStart = riseArmed ? Time.unscaledTime : -100f;
 		riseArmed = false;
@@ -509,6 +539,8 @@ internal static partial class Backpack
 	// above the bag: the companion row (under the panel, at the handle's height) is moved towards you until its
 	// slots' backs are this far in front of the handle's front (real metres)
 	private const float HandleClear = 0.02f;
+	// [UI] BackpackCompanionPlace Lower: how much further down the companion row goes, for a gap around the handle
+	private const float CompanionGap = 0.09f;
 
 	// how far the companion row's middle slot's back is in front of the handle's front (real metres)
 	private static float PetClearance() => -petCloud.localPosition.z - Plugin.BackpackItemSize.Value * 0.8f * 0.7f - HandleFront;

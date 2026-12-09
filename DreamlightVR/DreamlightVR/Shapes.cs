@@ -31,7 +31,7 @@ internal static class Shapes
 		-0.6f, -0.14f, 0.3f, 0f, -0.14f, 0.33f, 0.6f, -0.14f, 0.3f
 	};
 
-	/// <summary>A rounded rectangle, 0.064 m square with 0.01 m corners, with a border for sliced drawing
+	/// <summary>A rounded rectangle, 0.064 m square with 0.01 m corners (smooth edges), with a border for sliced drawing
 	/// (SpriteDrawMode.Sliced): any size keeps those corners.</summary>
 	public static Sprite RoundRect
 	{
@@ -39,13 +39,26 @@ internal static class Shapes
 		{
 			if (roundRect == null)
 			{
-				// 64 px at 1000 per unit; corners of 10 px
-				Sprite s = Make(64, (u, v) =>
+				// 256 px at 4000 per unit; corners of 40 px with an edge 2 px soft, mipmapped so it stays smooth from afar
+				const int res = 256;
+				Texture2D tex = new Texture2D(res, res, TextureFormat.RGBA32, true);
+				tex.wrapMode = TextureWrapMode.Clamp;
+				tex.filterMode = FilterMode.Trilinear;
+				tex.anisoLevel = 4;
+				Color[] px = new Color[res * res];
+				for (int y = 0; y < res; y++)
 				{
-					float x = Mathf.Max(Mathf.Abs(u - 0.5f) * 64f - 22f, 0f), y = Mathf.Max(Mathf.Abs(v - 0.5f) * 64f - 22f, 0f);
-					return 10f - new Vector2(x, y).magnitude;
-				});
-				roundRect = Sprite.Create(s.texture, new Rect(0, 0, 64, 64), new Vector2(0.5f, 0.5f), 1000f, 0, SpriteMeshType.FullRect, new Vector4(12, 12, 12, 12));
+					for (int x = 0; x < res; x++)
+					{
+						float dx = Mathf.Max(Mathf.Abs(x + 0.5f - res * 0.5f) - (res * 0.5f - 40f), 0f);
+						float dy = Mathf.Max(Mathf.Abs(y + 0.5f - res * 0.5f) - (res * 0.5f - 40f), 0f);
+						px[y * res + x] = new Color(1f, 1f, 1f, Mathf.Clamp01((40f - new Vector2(dx, dy).magnitude) / 2f + 0.5f));
+					}
+				}
+				tex.SetPixels(px);
+				tex.Apply(true, true);
+				tex.hideFlags = HideFlags.HideAndDontSave;
+				roundRect = Sprite.Create(tex, new Rect(0, 0, res, res), new Vector2(0.5f, 0.5f), 4000f, 0, SpriteMeshType.FullRect, new Vector4(44, 44, 44, 44));
 			}
 			return roundRect;
 		}

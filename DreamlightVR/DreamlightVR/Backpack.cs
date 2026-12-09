@@ -253,8 +253,9 @@ internal static partial class Backpack
 	private static readonly bool[] bopIn = new bool[2];
 	private static readonly bool[] bopBlocked = new bool[2];
 
-	// a free hand (not gripping) moving into the bag body: a push on the swinging bottom, with its velocity (the
-	// displacement this frame; the rod keeps only the part across it), and a light tap when it comes in
+	// a free hand (not gripping) moving into the bag body passes through it, giving it a slight nudge on the way in
+	// (with its velocity, a third of a frame's travel, at most 1.5 cm; the rod keeps only the part across it) and a
+	// light tap
 	private static Vector3 Bop(float dt)
 	{
 		VRRig rig = VRRig.I;
@@ -283,9 +284,9 @@ internal static partial class Backpack
 				Vector3 v = HandVelocity(h) * s;
 				if (!bopIn[i] && v.magnitude > 0.2f * s)
 				{
-					Controls.Haptic(h, 0.25f, 0.02f);
+					Controls.Haptic(h, 0.2f, 0.02f);
+					push += Vector3.ClampMagnitude(v * (dt * 0.3f), 0.015f * s);
 				}
-				push += v * (dt * 0.8f);
 			}
 			bopIn[i] = inside;
 		}
