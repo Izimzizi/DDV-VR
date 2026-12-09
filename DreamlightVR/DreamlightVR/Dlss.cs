@@ -159,6 +159,12 @@ internal static class Dlss
 	private static readonly RenderTexture[] caughtAttachment = new RenderTexture[2];
 	private static readonly int[] attachmentFrame = { -1, -1 };
 
+	// Else URP's depth texture handed to any other pass: with MSAA and a depth prepass (SSAO on) URP makes the depth
+	// texture in that prepass and skips CopyDepth
+	private static readonly RenderTexture[] caughtAnyDepth = new RenderTexture[2];
+	private static readonly int[] anyDepthFrame = { -1, -1 };
+	private static readonly string[] depthSource = new string[2];
+
 	// the eye URP is drawing now (between begin- and endCameraRendering), -1 = none
 	private static int drawingEye = -1;
 
@@ -225,6 +231,12 @@ internal static class Dlss
 			}
 			if (!sh.name.Contains("TemporalAA"))
 			{
+				if (name == depthId)
+				{
+					caughtAnyDepth[eye] = value.TryCast<RenderTexture>();
+					anyDepthFrame[eye] = Time.frameCount;
+					depthSource[eye] = sh.name;
+				}
 				return;
 			}
 			RenderTexture rt = value.TryCast<RenderTexture>();
@@ -389,7 +401,9 @@ internal static class Dlss
 			int e = UiPass.WantsDepth ? EyeOf(cam) : -1;
 			if (e >= 0)
 			{
-				UiPass.KeepDepth(e, attachmentFrame[e] == Time.frameCount ? caughtAttachment[e] : null);
+				int f = Time.frameCount;
+				UiPass.KeepDepth(e, attachmentFrame[e] == f ? caughtAttachment[e] : anyDepthFrame[e] == f ? caughtAnyDepth[e] : caughtFrame[e] == f ? caughtDepth[e] : null,
+					attachmentFrame[e] == f ? "URP's CopyDepth" : anyDepthFrame[e] == f ? "'" + depthSource[e] + "'" : caughtFrame[e] == f ? "URP's TAA" : "none");
 			}
 		}
 		catch (Exception ex)

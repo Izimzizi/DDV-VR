@@ -80,9 +80,20 @@ internal static class UiPass
 	// Dlss end-camera hook, when an eye has finished: keep a copy of its depth buffer (null: none caught this frame).
 	// With MSAA the copy is multisampled too (bound as such), and the depth quad reads it with CopyDepth's MSAA
 	// variant (_DEPTH_MSAA_2/4/8), as URP's own copy does.
-	public static void KeepDepth(int eye, RenderTexture depth)
+	private static readonly string[] keptFrom = new string[2];
+
+	public static void KeepDepth(int eye, RenderTexture depth, string from)
 	{
-		if (!WantsDepth || depthFailed || depth == null)
+		if (!WantsDepth || depthFailed)
+		{
+			return;
+		}
+		if (from != keptFrom[eye])
+		{
+			keptFrom[eye] = from;
+			Plugin.L.LogInfo("VR UI depth: eye " + eye + "'s world depth from " + from + " (" + (Plugin.AntiAliasing?.Value ?? "?") + ")");
+		}
+		if (depth == null)
 		{
 			return;
 		}
