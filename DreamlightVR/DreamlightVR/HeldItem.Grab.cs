@@ -135,6 +135,29 @@ internal static partial class HeldItem
 			return;
 		}
 		grabLastSeen = now;
+		// Something new in the hand: its name now, not at the next look (Pick, every 0.2 s). Until then a new tool
+		// was placed as the one before (its kept places, shown at once) or, the session's first, with no name: drawn
+		// where the game holds it, in your hand, for a moment - the flash at the hand before it appeared (build 21
+		// log: "Grab:  floats" with no name, then the pickaxe picked again).
+		if (NewInHand())
+		{
+			string item = ItemName(itemHand);
+			if (item.Length > 0 && item != HeldName)
+			{
+				HeldName = item;
+				Plugin.L.LogInfo("Held item: " + item + " (new in the hand)");
+			}
+		}
+		if (HeldName.Length == 0)
+		{
+			// not known yet: hidden (scales put back after the frame)
+			foreach (Transform t in grabObjs)
+			{
+				Remember(t);
+				t.localScale *= 0.001f;
+			}
+			return;
+		}
 		for (int k = loose; k < grabObjs.Count; k++)
 		{
 			Remember(grabObjs[k]);

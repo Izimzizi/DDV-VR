@@ -113,7 +113,11 @@ internal static partial class HeldItem
 	private static void FloatSideTick(VRRig rig)
 	{
 		bool want = floatSideLeft;
-		if (FloatEditing)
+		if (!pickSettled)
+		{
+			// where the tool is isn't known yet (toolX is still last pick's): it keeps its side
+		}
+		else if (FloatEditing)
 		{
 			want = false;
 		}

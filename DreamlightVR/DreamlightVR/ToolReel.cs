@@ -264,7 +264,12 @@ internal static class ToolReel
 	// reel's own plane round a middle that could drift 8 cm: the log showed it pinned at 8 cm and the hand's circle
 	// shrunk to 1-3 cm in that plane (circles made tilted or drifting further), and it hardly turned.
 	private const float FollowTau = 0.35f;
-	private const float FollowDrift = 0.15f;
+	private const float FollowDrift = 0.25f;
+	// the way the hand goes round, averaged over AlongTau: a circle tilted far from the reel's plane still counts
+	private const float AlongTau = 0.25f;
+	private static float alongAvg;
+	// per log: frames counted, and those not counted (circle too small, sense unclear, jump)
+	private static int fCounted, fSmall, fUnclear, fJump;
 	private static Vector3 fc;
 	private static Vector3 fPrev;
 	private static bool fPrevOk;
@@ -291,6 +296,7 @@ internal static class ToolReel
 			// the middle starts on the axle, level with the hand
 			fc = Vector3.Dot(d, axle) * axle;
 			fPrevOk = false;
+			alongAvg = 0f;
 			return;
 		}
 		float dt = Time.unscaledDeltaTime;
@@ -307,6 +313,7 @@ internal static class ToolReel
 		if (lastRadius < 0.008f)
 		{
 			fPrevOk = false;
+			fSmall++;
 			return;
 		}
 		if (fPrevOk)
@@ -314,9 +321,20 @@ internal static class ToolReel
 			Vector3 n = Vector3.Cross(fPrev, r);
 			float turn = Mathf.Atan2(n.magnitude, Vector3.Dot(fPrev, r)) * Mathf.Rad2Deg;
 			float along = n.sqrMagnitude > 1e-12f ? Vector3.Dot(n.normalized, axle) : 0f;
-			if (turn < 120f && Mathf.Abs(along) > 0.3f)
+			// the sense from the last moments, not this frame alone (a tilted or wobbly circle)
+			alongAvg += (along - alongAvg) * (dt > 0f ? 1f - Mathf.Exp(-dt / AlongTau) : 0f);
+			if (turn >= 120f)
 			{
-				Turn(Mathf.Sign(along) * turn, main);
+				fJump++;
+			}
+			else if (Mathf.Abs(alongAvg) < 0.1f)
+			{
+				fUnclear++;
+			}
+			else
+			{
+				fCounted++;
+				Turn(Mathf.Sign(alongAvg) * turn, main);
 			}
 		}
 		fPrev = r;
@@ -329,8 +347,9 @@ internal static class ToolReel
 			logTurned = turned;
 			if (rate > 0.1f)
 			{
-				Log("cranking " + rate.ToString("0.0") + " turns/s, hand circle " + (lastRadius * 100f).ToString("0") + " cm, its middle " + (Vector3.ProjectOnPlane(fc, axle).magnitude * 100f).ToString("0") + " cm off the spool's axis");
+				Log("cranking " + rate.ToString("0.0") + " turns/s, hand circle " + (lastRadius * 100f).ToString("0") + " cm, its middle " + (Vector3.ProjectOnPlane(fc, axle).magnitude * 100f).ToString("0") + " cm off the spool's axis, " + (Mathf.Abs(Vector3.Dot(fc, axle)) * 100f).ToString("0") + " cm out along it; frames counted " + fCounted + ", circle too small " + fSmall + ", sense unclear " + fUnclear + " (round the axle " + alongAvg.ToString("0.00") + "), jumps " + fJump);
 			}
+			fCounted = fSmall = fUnclear = fJump = 0;
 		}
 	}
 

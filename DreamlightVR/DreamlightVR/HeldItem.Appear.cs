@@ -64,6 +64,25 @@ internal static partial class HeldItem
 
 	private static string RelKey(Transform t) => HeldName + "/" + t.name;
 
+	// the objects in the hand last frame
+	private static readonly HashSet<System.IntPtr> inHand = new HashSet<System.IntPtr>();
+	private static readonly HashSet<System.IntPtr> inHandNow = new HashSet<System.IntPtr>();
+
+	/// <summary>GrabTick: is anything in the hand that wasn't last frame?</summary>
+	private static bool NewInHand()
+	{
+		inHandNow.Clear();
+		bool fresh = false;
+		foreach (Transform t in grabObjs)
+		{
+			inHandNow.Add(t.Pointer);
+			fresh |= !inHand.Contains(t.Pointer);
+		}
+		inHand.Clear();
+		inHand.UnionWith(inHandNow);
+		return fresh;
+	}
+
 	/// <summary>
 	/// GrabTick, floating, for each carried object's place in the game's hand read this frame (p, r): counts how long
 	/// it has been still, and until the pick settles gives the place kept for it (if any).
