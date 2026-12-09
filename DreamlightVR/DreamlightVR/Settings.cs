@@ -57,7 +57,7 @@ public partial class Plugin
 	internal static ConfigEntry<bool> Backpack;
 	internal static ConfigEntry<float> BackpackItemSize, BackpackFloatDistance, BackpackTakeAllHold, BackpackThrowSpeed, BackpackUseHold, BackpackEatHold;
 	internal static ConfigEntry<float> BackpackCompanionX, BackpackCompanionY, BackpackCompanionZ, BackpackCompanionTurn, BackpackCompanionTilt, BackpackCardOpacity, BackpackSplitPull;
-	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackLayout /* BackpackLayout2 */;
+	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackLayout /* BackpackLayout2 */;
 	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
 	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater;
 	internal static ConfigEntry<bool> MenusInFirstPerson, HudOnScreen;
@@ -331,6 +331,7 @@ public partial class Plugin
 		BackpackFlyBack = ui.Choice("BackpackFlyBack", "Ball", "A bag left behind when you walk away goes back to your back: Ball = it shrinks to a small ball and flies over your shoulder, Bag = the whole bag flies back in an arc.", "Ball", "Bag");
 		BackpackCardOpacity = ui.Number("BackpackCardOpacity", 0.7f, "How solid the item card is (0 = see-through, 1 = solid); its texts and pictures stay solid.");
 		BackpackSplitPull = ui.Number("BackpackSplitPull", 0.4f, "Splitting a stack (grip at a held stack with your other hand and pull apart): this far apart (metres, from where you gripped) takes all but one.");
+		BackpackHoverMotion = ui.Choice("BackpackHoverMotion", "Sway", "The item your hand is at: Sway = it rocks and bobs gently, Spin = it turns slowly, Off = still.", "Sway", "Spin", "Off");
 		BackpackItemsPlace = ui.Choice("BackpackItemsPlace2", "Above", "Where your items float: Front = in front of the bag, Above = over its opening.", "Front", "Above");
 		BackpackLayout = ui.Choice("BackpackLayout2", "Rows", "How a page of slots is laid out: Blocks = two of the game's sets of 7, each a block of 4 over 3; Rows = rows of BackpackSlotsPerRow3, BackpackSlotsPerPage4 a page.", "Blocks", "Rows");
 		BackpackSlotsPerPage = ui.Number("BackpackSlotsPerPage4", 14f, "Rows layout: how many slots show at a time; more slots go on further pages (14: two of the game's sets of 7).");

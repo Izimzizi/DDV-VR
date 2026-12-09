@@ -51,6 +51,10 @@ internal static partial class Backpack
 		public Transform Inner;
 		public bool HasModel;
 		public float Grow;
+		// the model's place in the spot, and its turn while hovered ([UI] BackpackHoverMotion Spin)
+		public Vector3 InnerPos;
+		public Quaternion InnerRot = Quaternion.identity;
+		public float Spin;
 		public bool Companion;
 		public Vector3 Home;
 		public int Order;
@@ -707,6 +711,8 @@ internal static partial class Backpack
 			SetIcon(card, s.Slot.Icon);
 			s.Inner = card;
 		}
+		s.InnerPos = s.Inner.localPosition;
+		s.InnerRot = s.Inner.localRotation;
 		s.HasModel = true;
 	}
 
@@ -929,7 +935,40 @@ internal static partial class Backpack
 			sp.Grow = Mathf.MoveTowards(sp.Grow, sp == hovered ? 1f : 0f, dt * 6f);
 			float k = (1f + 0.3f * sp.Grow) * RiseScale(sp);
 			sp.T.localScale = new Vector3(k, k, k);
+			HoverMotion(sp, dt);
 		}
+	}
+
+	// [UI] BackpackHoverMotion: the hovered item sways gently (rocking and bobbing) or turns slowly, easing in and out
+	// with the hover; Off keeps it still
+	private static void HoverMotion(Spot sp, float dt)
+	{
+		if (sp.Inner == null || sp.Inner.WasCollected || !sp.HasModel)
+		{
+			return;
+		}
+		string mode = Plugin.BackpackHoverMotion.Value;
+		float w = mode == "Off" ? 0f : sp.Grow;
+		float t = Time.unscaledTime + sp.Order * 0.37f;
+		if (mode == "Spin" && w > 0f)
+		{
+			sp.Spin = (sp.Spin + dt * 70f * w) % 360f;
+		}
+		else
+		{
+			// back to facing you, the short way round
+			sp.Spin = Mathf.MoveTowardsAngle(sp.Spin, 0f, dt * 200f);
+		}
+		Quaternion turn = Quaternion.Euler(0f, sp.Spin, 0f);
+		Vector3 pos = sp.InnerPos;
+		if (mode == "Sway" && w > 0f)
+		{
+			float size = Plugin.BackpackItemSize.Value;
+			turn = Quaternion.Euler(Mathf.Sin(t * 1.7f) * 7f * w, Mathf.Sin(t * 1.1f) * 10f * w, Mathf.Sin(t * 1.3f) * 6f * w) * turn;
+			pos += Vector3.up * (Mathf.Sin(t * 2.2f) * 0.05f * size * w);
+		}
+		sp.Inner.localRotation = turn * sp.InnerRot;
+		sp.Inner.localPosition = pos;
 	}
 
 	// a fingertip pressing a page button shows that page (once per touch)

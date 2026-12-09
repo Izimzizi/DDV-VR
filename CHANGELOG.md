@@ -91,7 +91,8 @@ becomes that version's section, and the release notes on GitHub are taken from i
   UiAntiAliasing`). A bag left behind goes back to your back when you walk away from it, shrinking to a ball that
   flies over your shoulder or flying back whole (`[UI] BackpackFlyBack`), and stays out while the VR settings are
   open. Each item's amount is on a badge at its top right, as in the inventory. Split a stack by gripping it with
-  your other hand and pulling apart: the further you pull, the more you take (`[UI] BackpackSplitPull`).
+  your other hand and pulling apart: the further you pull, the more you take (`[UI] BackpackSplitPull`). The item
+  your hand is at sways gently or turns slowly (`[UI] BackpackHoverMotion`).
 - **Tool ring**: holding the tool button shows your real tools in a ring around your hand instead of the flat
   wheel; reach into one to pick it (it grows and turns), let go of the button to take it. The stick still works.
   `[UI] ToolRing`, `ToolRingRadius`, `ToolRingModelSize`. The emote wheel stays the game's wheel, on the HUD screen.
