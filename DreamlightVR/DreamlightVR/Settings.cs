@@ -19,8 +19,8 @@ public partial class Plugin
 	internal static ConfigEntry<string> MoveDirection;
 
 	// [Camera]: what the eyes draw and how
-	internal static ConfigEntry<string> SmartCull, DisabledRenderFeatures, AntiAliasing, UiAntiAliasing, UiDepth, DlssPreset, DlssSigns;
-	internal static ConfigEntry<bool> OcclusionCulling, ExtraLights, UnityFrameLimiter;
+	internal static ConfigEntry<string> SmartCull, DisabledRenderFeatures, AntiAliasing, UiAntiAliasing /* UiAntiAliasing2 */, DlssPreset, DlssSigns;
+	internal static ConfigEntry<bool> OcclusionCulling, ExtraLights, UnityFrameLimiter, UiDepthCheck;
 	internal static ConfigEntry<bool> MatchEyeShadows, MatchEyeEffects, SkyNoise, NoDepthOfField, NoFog;
 	internal static ConfigEntry<float> SmartCullSize, CullDistance, MaxShadowCascades, AnchorSmoothing;
 	internal static ConfigEntry<float> GrassDistance, DetailDistance;
@@ -57,7 +57,7 @@ public partial class Plugin
 	internal static ConfigEntry<bool> Backpack;
 	internal static ConfigEntry<float> BackpackItemSize, BackpackFloatDistance, BackpackTakeAllHold, BackpackThrowSpeed, BackpackUseHold, BackpackEatHold;
 	internal static ConfigEntry<float> BackpackCompanionX, BackpackCompanionY, BackpackCompanionZ, BackpackCompanionTurn, BackpackCompanionTilt, BackpackCardOpacity, BackpackSplitPull, BackpackCloudRadius /* BackpackCloudRadius2 */, BackpackCloudBand /* BackpackCloudBand2 */, BackpackCloudPuff /* BackpackCloudPuff2 */, BackpackCloudCount /* BackpackCloudCount2 */, BackpackCloudSpeed /* BackpackCloudSpeed2 */, BackpackCloudLife, BackpackCloudEvery;
-	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackMarkerPlace, BackpackSlotLook /* BackpackSlotLook2 */, BackpackPass, BackpackLayout /* BackpackLayout2 */;
+	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackMarkerPlace, BackpackSlotLook /* BackpackSlotLook2 */, BackpackLayout /* BackpackLayout2 */;
 	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
 	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater;
 	internal static ConfigEntry<bool> MenusInFirstPerson, HudOnScreen;
@@ -170,15 +170,14 @@ public partial class Plugin
 			+ "Auto: what the game's graphics preset picks (its TAA turns into SMAA). None: no smoothing.",
 			"Auto", "None", "FXAA", "SMAA", "MSAA2", "MSAA4", "MSAA8", "TAA", "DLAA", "DLSS Quality", "DLSS Balanced", "DLSS Performance");
 		AntiAliasing.SettingChanged += AntiAliasingChanged;
-		UiAntiAliasing = camera.Choice("UiAntiAliasing", "Auto",
-			"Whether the VR UI (the UI screen, icons in the world, the hand HUD) goes through the world's anti-aliasing. "
-			+ "Separate: the UI is drawn by itself and put over the finished world, so it stays crisp (TAA / DLAA smear it when the head moves, FXAA / SMAA soften its text). It needs no smoothing of its own, but it then always sits on top, so icons in the world show through walls; a little extra GPU and memory. "
-			+ "SameAsWorld: the UI is smoothed with the world, the older behaviour. Auto: Separate with FXAA, SMAA, TAA or DLAA in the world, else SameAsWorld.",
-			"Auto", "Separate", "SameAsWorld");
-		UiDepth = camera.Choice("UiDepth", "WithWorld",
-			"When the VR UI is drawn apart (UiAntiAliasing): WithWorld = it starts from the world's depth, so what is in front of it in the world (your hands) still covers it, as when drawn with the world; needs the world's depth, which TAA, DLAA and DLSS give (with FXAA / SMAA it is on top). "
-			+ "OnTop = always over the world (icons in the world show through walls).",
-			"WithWorld", "OnTop");
+		UiAntiAliasing = camera.Choice("UiAntiAliasing2", "Off",
+			"Whether the VR UI (the backpack, the tool wheel, the UI screen, icons in the world, the hand HUD) goes through the world's anti-aliasing. "
+			+ "Either way it sits at the same depth: what is in front of it in the world (your hands) covers it. "
+			+ "Off: with TAA, DLAA or DLSS the UI is drawn by itself after them, so they don't smear or soften it (a little extra GPU and memory); with the other anti-aliasing (which gives no depth to draw it against) it is drawn with the world. "
+			+ "On: the UI is drawn with the world and smoothed with it.",
+			"Off", "On");
+		UiDepthCheck = camera.Flag("UiDepthCheck", false,
+			"(Temporary) A see-through magenta sheet half a metre in front of you, drawn as the UI is: where the world (your hand, a wall) is nearer it should have a hole.");
 		DlssPreset = camera.Choice("DlssPreset", "Default",
 			"The DLSS model used by DLAA and the DLSS modes. Default: DLSS decides (K, the transformer model). J: like K, slightly less ghosting, slightly more flicker. L / M: the lighter models DLSS picks for its faster modes. "
 			+ "F: the old CNN model, sharper but with more shimmer and ghosting; deprecated by NVIDIA, so a newer nvngx_dlss.dll may ignore it.",
@@ -345,7 +344,6 @@ public partial class Plugin
 		BackpackCloudLife = ui.Number("BackpackCloudLife", 0.4f, "Cloud slots: how fast the puffs come and go (1 = the effect's own pace; lower = each lasts longer, fewer changing at once). Their circling is set by BackpackCloudSpeed2.");
 		BackpackCloudEvery = ui.Number("BackpackCloudEvery", 1f, "Cloud slots: the puffs are placed on their rings every this many frames (1 to 4; more = cheaper, the circling less smooth). Compare in the log's \"Backpack: perf\" lines.");
 		// TEMPORARY, until the card's place is chosen: then these go and the chosen values are written in
-		BackpackPass = ui.Choice("BackpackPass", "AsUI", "How the backpack is drawn: AsUI = as the VR UI is ([Camera] UiAntiAliasing: apart from the world's anti-aliasing and upscaling when the UI is, sharp; then over the world, your hands included), World = always with the world.", "AsUI", "World");
 		BackpackSlotLook = ui.Choice("BackpackSlotLook2", "Cloud", "What marks each slot in the bag: Ring = a faint disc, Cloud = a ring of the tool wheel's cloud circling it (BackpackCloud*).", "Ring", "Cloud");
 		BackpackItemsPlace = ui.Choice("BackpackItemsPlace2", "Above", "Where your items float: Front = in front of the bag, Above = over its opening.", "Front", "Above");
 		BackpackLayout = ui.Choice("BackpackLayout2", "Rows", "How a page of slots is laid out: Blocks = two of the game's sets of 7, each a block of 4 over 3; Rows = rows of BackpackSlotsPerRow3, BackpackSlotsPerPage4 a page.", "Blocks", "Rows");

@@ -143,7 +143,6 @@ internal static partial class SettingsMenu
 		Slider("  split: pull for all but one (m)", Plugin.BackpackSplitPull, 0.05f, 0.15f, 0.8f, "0.00");
 		Options("  hovered item", Plugin.BackpackHoverMotion, "Sway: rocks and bobs gently. Spin: turns slowly. Off: still.");
 		Options("  markers", Plugin.BackpackMarkerPlace, "Front: a little in front of each item's middle. Clear: further, clear of the item. Beside: at its middle.");
-		Options("  drawn", Plugin.BackpackPass, "AsUI: as the VR UI (sharp when the UI is drawn apart from the world's anti-aliasing). World: with the world.");
 		Options("  slots", Plugin.BackpackSlotLook, "Ring: a faint disc. Cloud: a ring of the tool wheel's cloud circling it.");
 		Slider("    cloud ring size", Plugin.BackpackCloudRadius, 0.02f, 0.2f, 0.8f, "0.00");
 		Slider("    cloud band width", Plugin.BackpackCloudBand, 0.01f, 0f, 0.4f, "0.00");
@@ -200,10 +199,9 @@ internal static partial class SettingsMenu
 			"DLAA and DLSS modes: which DLSS model. Default = DLSS's choice (K). J = like K, a little less ghosting, a little more flicker. "
 			+ "L / M = lighter models. F = the older CNN model (deprecated). Applies at once.");
 		Options("UI anti-aliasing", Plugin.UiAntiAliasing,
-			"Separate = the UI is laid over the world after its anti-aliasing, so TAA / DLAA don't smear it and FXAA / SMAA don't blur its text "
-			+ "(world icons then show through walls). SameAsWorld = as before. Auto = Separate with FXAA, SMAA, TAA or DLAA.");
-		Options("  UI depth", Plugin.UiDepth,
-			"When the UI is drawn apart: WithWorld = your hands and the world in front still cover it (with TAA, DLAA, DLSS). OnTop = always over the world.");
+			"Off = the UI (backpack, tool wheel, screen) stays sharp: with TAA / DLAA / DLSS it is drawn after them. On = smoothed with the world. "
+			+ "Either way your hands and the world in front cover it.");
+		Toggle("  UI depth check (temp)", Plugin.UiDepthCheck, "A see-through magenta sheet half a metre ahead, drawn as the UI: your hand should cut a hole in it.");
 		Toggle("No depth-of-field blur", Plugin.NoDepthOfField);
 		Toggle("No fog / haze", Plugin.NoFog);
 		Options("Smart cull (small far objects)", Plugin.SmartCull,

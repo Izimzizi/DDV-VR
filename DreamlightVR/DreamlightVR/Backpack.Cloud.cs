@@ -520,8 +520,7 @@ internal static partial class Backpack
 		{
 			spots[i].Order = i;
 		}
-		// drawn with the world or in the UI's own pass ([UI] BackpackPass); the notes and the item card are always in
-		// the UI's pass, over everything
+		// drawn as the VR UI is (with the world, or in the UI's own pass: [Camera] UiAntiAliasing)
 		ToPanelLayer(cloud);
 		// and after the world's see-through things (smoke, mist, glows), so they draw over the panel only where they
 		// are in front of it, not over all of it: its see-through parts (rings, buttons, texts, markers) 500 queues on
@@ -1107,10 +1106,10 @@ internal static partial class Backpack
 		return p == page ? null : tabs.Find(t => t.Page == p);
 	}
 
-	// [UI] BackpackPass: the layer the bag's panel and the items taken from it are drawn on. AsUI: the UI's own layer
-	// when the VR UI is drawn apart from the world (UiPass: after the world's anti-aliasing and upscaling, so sharp;
-	// laid over the world without its depth), else the world's (0). World: always 0.
-	private static int PanelLayer => Plugin.BackpackPass.Value == "AsUI" && UiPass.Active ? UiPass.Layer : 0;
+	// The layer the bag's panel and the items taken from it are drawn on: the UI's own layer when the VR UI is drawn
+	// apart from the world (UiPass: after the world's anti-aliasing and upscaling, so sharp; against the world's
+	// depth), else the world's (0).
+	private static int PanelLayer => UiPass.Active ? UiPass.Layer : 0;
 
 	// a part of the panel (or a held item) onto PanelLayer. In the UI's pass our see-through pieces get a plain depth
 	// test: their shader (UI/Default, TMP) otherwise takes the canvases' global one, which can be Always there (the
