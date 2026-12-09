@@ -530,18 +530,12 @@ internal static partial class Backpack
 			// drawn over everything, after the bag and the slots
 			OnTop(noText, 4501);
 		}
-		// the tool cloud behind the text (it faces away from you: +z is further), the game's once it has been seen
-		if (noBack == null || noBack.T == null || noBack.T.WasCollected || (!noBack.Game && HandVfx.CloudTexture != null))
-		{
-			if (noBack?.T != null && !noBack.T.WasCollected)
-			{
-				UnityEngine.Object.Destroy(noBack.T.gameObject);
-			}
-			noBack = MakeCloudBack(noLabel, new Vector2(0.36f, 0.12f), NoCloud, 4500);
-		}
+
 		bool was = noLabel.gameObject.activeSelf;
 		noLabel.gameObject.SetActive(true);
 		noText.text = why;
+		// the tool cloud behind the whole text (it faces away from you: +z is further), sized to it
+		noBack = CoverTexts(noBack, noLabel, NoCloud, 4500, noText);
 		if (!was)
 		{
 			noLabel.position = NoSpot();

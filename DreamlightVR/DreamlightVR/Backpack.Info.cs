@@ -226,6 +226,7 @@ internal static partial class Backpack
 	}
 
 	private static int marksLoggedQ = -1, marksLoggedG = -1;
+	private static readonly Color InfoCloud = new Color(0.6f, 0.45f, 1f, 0.85f);
 
 	// ---- the item card ----
 
@@ -340,6 +341,8 @@ internal static partial class Backpack
 			infoName.text = t.Name;
 			infoValues.text = t.Values;
 			infoDesc.text = t.Description;
+			// the cloud behind all of it, sized to the texts
+			infoBack = CoverTexts(infoBack, infoCard, InfoCloud, 4400, infoName, infoValues, infoDesc);
 		}
 		infoCard.gameObject.SetActive(true);
 		float s = VRRig.S;
@@ -371,7 +374,7 @@ internal static partial class Backpack
 		{
 			OnTop(t, 4401);
 		}
-		infoBack = MakeCloudBack(infoCard, new Vector2(0.24f, 0.08f), new Color(0.6f, 0.45f, 1f, 0.85f), 4400);
+		infoBack = null;
 		infoShown = 0;
 	}
 }
