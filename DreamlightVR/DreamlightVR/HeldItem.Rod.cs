@@ -65,30 +65,6 @@ internal static partial class HeldItem
 		}
 	}
 
-	/// <summary>
-	/// The rod's mirror plane in the tool's frame (MirrorPlane): along the rod through its grip, square to the reel's
-	/// side - the plane it is drawn mirrored across. The left tools hand's floating rod is the mirror image of the
-	/// right's across it (Mirrored): the right hand's is drawn mirrored, so its mirror image is the rod as the game
-	/// has it, turned; with x -> -x (MirrorX, build 15) both were mirrored, and the reel angle came out wrong.
-	/// </summary>
-	private static bool RodPlane(out Vector3 n, out float d)
-	{
-		n = Vector3.zero;
-		d = 0f;
-		if (!GrabbedRod(out FishingRod rod, out Transform handle))
-		{
-			return false;
-		}
-		ReelN(rod, handle);
-		if (mirrorN == Vector3.zero || !grabRel.TryGetValue(handle.Pointer, out GrabRel hg))
-		{
-			return false;
-		}
-		n = (hg.R * mirrorN).normalized;
-		d = Vector3.Dot(n, hg.P);
-		return true;
-	}
-
 	// GrabTick, before the rod is drawn (hp, hr: its frame, unrolled): decides whether it is mirrored
 	private static void RodSide(VRRig rig, Vector3 hp, Quaternion hr)
 	{
@@ -102,9 +78,11 @@ internal static partial class HeldItem
 			return;
 		}
 		bool held = grabState == GrabState.Held;
-		bool left = held ? heldLeft : floatLeft;
+		// floating it looks as for the right hand (the defaults were set that way); held, the holding hand decides
+		bool left = held && heldLeft;
 		string key = GrabVersion + "/" + grabState + "/" + left;
-		if (key != rodSideKey)
+		// floating, decided once the tool sits in the game's hand (HeldItem.Appear.cs), not from where it was before
+		if (key != rodSideKey && (held || pickSettled))
 		{
 			Transform c = left ? rig.LeftHand : rig.RightHand;
 			Vector3 right = held && c != null ? c.right : HeadLevel(rig).R * Vector3.right;
@@ -166,12 +144,11 @@ internal static partial class HeldItem
 		Vector3 at = x.Point(0.5f * (p[0] + p[p.Length - 1]));
 		// towards the rod's tip (the grip line runs to the butt)
 		Vector3 u = (x.Point(p[0]) - x.Point(p[p.Length - 1])).normalized;
-		// A mirror turns a roll the other way round. The left hand's rod is the mirror image of the right hand's, and
-		// only one of them is drawn mirrored (RodSide; the log: right "mirrored yes", left "mirrored no"), so the roll
-		// before the mirror takes the hand and the mirror both into account. The right hand's (mirrored) turn is as
-		// before; build 14 turned the left hand's the other way, so its reel sat about twice the angle off.
-		bool left = grabState == GrabState.Held ? heldLeft : floatLeft;
-		float sign = (left ? -1f : 1f) * (rodMirror ? 1f : -1f);
+		// The turn is made before the mirror, and a mirror turns it the other way round: the drawn rod (mirrored in the
+		// right hand, not in the left: "Rod reel:" in the log) turns the same way as seen on your right hand, and its
+		// mirror image on your left. Build 16 turned both the same way before the mirror: tested, +45 in the right
+		// hand came out -45 in the left.
+		float sign = rodMirror ? 1f : -1f;
 		Quaternion q = Quaternion.AngleAxis(sign * a, u);
 		hp = at + q * (hp - at);
 		hr = q * hr;

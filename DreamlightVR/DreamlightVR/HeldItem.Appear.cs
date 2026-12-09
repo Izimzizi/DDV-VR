@@ -117,6 +117,15 @@ internal static partial class HeldItem
 			all &= s.Frames >= StillFrames;
 		}
 		float off = InFist();
+		// the rod's grip bone: not until the rod has settled in the game's hand (its place kept, FloatPlace); build 16
+		// showed it after 0.2 s, before the rod settled, and it then jumped
+		foreach (GrabRel g in grabRel.Values)
+		{
+			if (g.T != null && looseG.Contains(g.T) && !settledGrip.ContainsKey(grabKey))
+			{
+				all = false;
+			}
+		}
 		if (all && age >= MinSettle && off < FistReach)
 		{
 			pickSettled = true;
