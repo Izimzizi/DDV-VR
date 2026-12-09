@@ -16,6 +16,8 @@ public partial class Plugin
 	// [General]
 	internal static ConfigEntry<bool> MirrorToDesktop, SnapTurn, SkipIntros, VerboseLogging, Haptics;
 	internal static ConfigEntry<float> SnapTurnAngle, SmoothTurnSpeed;
+	internal static ConfigEntry<float> WeightPickaxe, WeightShovel, WeightCan, WeightRod, ReelAngle;
+	internal static ConfigEntry<string> FloatPoses;
 	internal static ConfigEntry<string> MoveDirection;
 
 	// [Camera]: what the eyes draw and how
@@ -26,7 +28,7 @@ public partial class Plugin
 	internal static ConfigEntry<float> GrassDistance, DetailDistance;
 
 	// [Diagnostics]
-	internal static ConfigEntry<bool> PerfLog, ToolDiag;
+	internal static ConfigEntry<bool> PerfLog, ToolDiag, ToolGripDiag;
 
 	// [Gestures]
 	internal static ConfigEntry<bool> GesturesOn /* Enabled */;
@@ -42,7 +44,7 @@ public partial class Plugin
 	internal static ConfigEntry<string> SteamPadMode /* Mode */, SteamPadButtons /* ExtraButtons */;
 
 	// [Hands]: hands, tools and what the character holds
-	internal static ConfigEntry<bool> FingerTouch, GrabTools, PhysicalSwing, AimWithTool, PhysicalPour, PhysicalCast, TwoHandedReel;
+	internal static ConfigEntry<bool> FingerTouch, GrabTools, FloatTools, ToolWeight, PhysicalSwing, AimWithTool, PhysicalPour, PhysicalCast, TwoHandedReel;
 	internal static ConfigEntry<bool> RodInHand, RewardsInHand, RewardFollowsHand, ItemAnimDetach;
 	internal static ConfigEntry<float> LooseToolReach, SwingSpeed, CastSpeed, YankSpeed, ReelCrankDegrees, RewardHeight, RewardScale;
 	internal static ConfigEntry<string> ToolsHand, ToolHeadEnds, HandOffsets, RewardRotation, HeldItemOffsets;
@@ -200,6 +202,9 @@ public partial class Plugin
 		ToolDiag = diagnostics.Flag("ToolDiag", false,
 			"Log tool use, fishing steps and the fishing rod's position, and record the controller motion around them to BepInEx\\dreamlightvr_tooldiag.csv (for working on physical tool use).");
 
+		ToolGripDiag = diagnostics.Flag("ToolGripDiag", false,
+			"Test: show markers on a grabbed tool (white = its handle lines, red = where a hand holds / rests on it, blue = the hand's computed grip point, yellow = where the game's own hold puts the handle in the hand, green = the middle of the finger bones) and log the grip and finger distances (Grip diag: lines).");
+
 		Section gestures = new Section(Config, "Gestures");
 		GesturesOn = gestures.Flag("Enabled", true,
 			"Body gestures: grip with a hand reached over your shoulder = inventory; wave a raised hand at a villager = talk to them (like A).");
@@ -261,7 +266,19 @@ public partial class Plugin
 		FingerTouch = hands.Flag("FingerTouch", true,
 			"The character's fingers copy yours on the controller: the grip curls the middle, ring and little fingers, the index curls when it touches the trigger and further as you pull, the thumb curls when it rests on the stick, the thumb rest or a face button. A hand holding a tool keeps the game's grip.");
 		GrabTools = hands.Flag("GrabTools", true,
-			"Hands: a tool you choose floats in front of you; grip close to it to take it, in exactly the spot and way you grab it (either hand can take it again at any time). Off = it appears in the character's hand.");
+			"Hands: a tool you choose floats in front of you (FloatTools); grip close to it to take it: the tool stays where it is and your hand closes on its handle there, in either hand alike, while the grip is held (let go: it floats back). The other hand can hold it too at its own point (the tool aims between your hands); with the fishing rod it takes the reel's crank. Off = it appears in the character's hand.");
+		FloatTools = hands.Flag("FloatTools", true,
+			"GrabTools: a tool you choose floats in front of you until you grip it. Off = it goes straight into the tools hand (ToolsHand) at the game's grip and stays there until the other hand takes it (grip with the other hand while the first lets go).");
+		ToolWeight = hands.Flag("ToolWeight", true,
+			"GrabTools: a tool held in one hand has weight: the watering can dangles from its handle, the other tools lag your hand a little and droop a few degrees. In both hands it is held still.");
+		// new keys: 1 is now what 3 was under the old WeightPickaxe / ... keys
+		WeightPickaxe = hands.Number("PickaxeWeight", 1f, "ToolWeight: how heavy the pickaxe feels (0 = no weight, 1 = normal, up to 3).");
+		WeightShovel = hands.Number("ShovelWeight", 1f, "ToolWeight: how heavy the shovel feels (0 = no weight, 1 = normal, up to 3).");
+		WeightCan = hands.Number("CanWeight", 1f, "ToolWeight: how heavy the watering can feels and how strongly it swings on its handle (0 = held still, 1 = normal, up to 3).");
+		WeightRod = hands.Number("RodWeight", 1f, "ToolWeight: how heavy the fishing rod feels (0 = no weight, 1 = normal, up to 3).");
+		ReelAngle = hands.Number("ReelAngle", 45f, "GrabTools: the fishing rod held (or floating) is turned this many degrees round its grip, so the reel sits where you like it (mirrored for the left hand).");
+		FloatPoses = hands.Text("FloatPoses", "",
+			"FloatTools: where each tool floats, set with \"Set float position\" in the VR settings (name=x,y,z,pitch,yaw,roll;... in metres and degrees, from your head facing level forward). Kept for the right hand (mirrored for a left tools hand). Empty = the built-in places.");
 		PhysicalSwing = hands.Flag("PhysicalSwing", true, "First person: a quick downward swing of the pickaxe or shovel uses it, like the use-tool button.");
 		SwingSpeed = hands.Number("SwingSpeed", 2.5f, "PhysicalSwing: the speed the tool head needs (metres per second, relative to your head).");
 		AimWithTool = hands.Flag("AimWithTool", true,

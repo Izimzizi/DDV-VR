@@ -99,8 +99,20 @@ internal static partial class SettingsMenu
 			"Reach over your shoulder + grip = inventory, wave a raised hand at a villager = talk to them.");
 
 		NewPage("Hands");
-		Toggle("  tools float in front - grip to take", Plugin.GrabTools,
-			"A tool you pick floats in front of you; grip near it to take it. Off = it sits in the character's hand.");
+		Toggle("  grab tools by their handles", Plugin.GrabTools,
+			"Grip near a tool's handle to hold it there, with either or both hands. Off = the tool sits in the character's hand as in the game.");
+		Toggle("  tools float in front - grip to take", Plugin.FloatTools,
+			"A tool you pick floats in front of you until you grip it; let go and it floats back. Off = it goes straight into your tools hand and stays there.");
+		Toggle("  tools have weight", Plugin.ToolWeight,
+			"Held in one hand, the watering can dangles from its handle and the other tools feel heavy (a little lag and droop). In both hands they are held still.");
+		Slider("    pickaxe weight", Plugin.WeightPickaxe, 0.25f, 0f, 3f, "0.00", "0 = no weight, 1 = normal.");
+		Slider("    shovel weight", Plugin.WeightShovel, 0.25f, 0f, 3f, "0.00", "0 = no weight, 1 = normal.");
+		Slider("    watering can swing", Plugin.WeightCan, 0.25f, 0f, 3f, "0.00", "0 = held still, 1 = normal.");
+		Slider("    fishing rod weight", Plugin.WeightRod, 0.25f, 0f, 3f, "0.00", "0 = no weight, 1 = normal.");
+		Slider("  fishing rod: reel angle", Plugin.ReelAngle, 5f, -90f, 90f, "0",
+			"Turns the rod round its grip in your hand, so the reel sits where you like it (mirrored for the left hand).");
+		Button("  Set float position ...", LeaveFor(HeldItem.StartFloatEdit),
+			"With a tool floating: grip it with either hand to move and turn it, A = save for that tool, B = default, right stick click = cancel.");
 		Options("  tools in which hand", Plugin.ToolsHand);
 		Button("  Calibrate left hand ...", LeaveFor(() => ItemCalibration.StartHand(leftController: true)),
 			"Right grip = grab and move it, A = save, B = default, right stick click = cancel.");

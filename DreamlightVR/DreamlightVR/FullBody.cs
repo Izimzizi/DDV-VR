@@ -61,6 +61,9 @@ internal static class FullBody
 		public Transform[,] GameFinger = new Transform[3, 3];
 		// the other side's game fingers and this side's clone fingers (a converted hand takes their grip)
 		public List<(Transform src, Transform dst)> OtherFingers = new List<(Transform, Transform)>();
+
+		// this frame the hand is on a grabbed tool's handle
+		public bool OnTool;
 		// the thumb side of the hand (hand bone space, from where the finger bases sit) and the elbow's way
 		public Vector3 Thumb;
 		public bool HasThumb;
@@ -2216,8 +2219,9 @@ internal static class FullBody
 		}
 	}
 
-	// Standing still (not walking, not busy with a tool or anything, playing): the pose of the moment you stopped is
-	// held, so the body doesn't sway with the game's idle animation.
+	// Standing still (not walking, not busy with anything, playing): the pose of the moment you stopped is held, so the
+	// body doesn't sway with the game's idle animation. A tool's action (digging, a swing...) holds it too, from the
+	// moment it starts: you do the action with your arms, the body doesn't bend down to dig on its own.
 	private static void HoldStill()
 	{
 		bool walking = false;
@@ -2228,10 +2232,11 @@ internal static class FullBody
 		catch
 		{
 		}
-		bool still = !walking && Game.Driving && !Game.CutsceneOn && !HeldItem.PlayerBusy();
+		bool tool = !walking && Game.Driving && !Game.CutsceneOn && HeldItem.ToolAction;
+		bool still = tool || (!walking && Game.Driving && !Game.CutsceneOn && !HeldItem.PlayerBusy());
 		float dt = Time.unscaledDeltaTime;
 		stillFor = still ? stillFor + dt : 0f;
-		float want = stillFor > 0.4f ? 1f : 0f;
+		float want = stillFor > 0.4f || tool ? 1f : 0f;
 		if (holdW <= 0f && want > 0f)
 		{
 			// take the pose now
@@ -2426,6 +2431,8 @@ internal static class FullBody
 			return false;
 		}
 		HeldItem.HandTargetAt(arm.GameHand, ctl.position, ctl.rotation * HeldItem.HandFrame(arm.Left), false, out p, out r);
+		// a hand holding a grabbed tool (or the reel's crank) goes onto its handle (HeldItem.Handles.cs)
+		arm.OnTool = HeldItem.ClonePose(arm.Left, ref p, ref r);
 		// the fingers copy the grip of the game hand on this controller (the tool hand when tools are swapped)
 		if (HeldItem.OnLeftController(arm.GameHand) == arm.Left)
 		{
@@ -2858,7 +2865,8 @@ internal static class FullBody
 		Vector3 bendDir = ElbowIK(arm.Upper, arm.Lower, arm.EndLocal, p, arm.Upper.position + arm.PoleDir, MaxStretch, ref arm.ZSign, out float bend, out float animBend);
 		TwistForearm(arm, r, bendDir, bend, animBend);
 		Trace(arm, bend, up, fwd, side);
-		arm.Hand.SetPositionAndRotation(p, LimitWrist(arm, r));
+		// on a tool's handle the hand stays on it (the handle's line through the fist), however bent the wrist
+		arm.Hand.SetPositionAndRotation(p, arm.OnTool ? r : LimitWrist(arm, r));
 	}
 
 

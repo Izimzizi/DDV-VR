@@ -228,6 +228,43 @@ becomes that version's section, and the release notes on GitHub are taken from i
   towards crafting stations are taken out (never released), so the HUD and all menus show on the VR screen as in
   the flat game while their VR versions are built. Conversations, the title screen room, the tool ring, VR button
   pictures and world prompts stay.
+- **Grabbed tools are held by their handles:** a hand holds a tool while its grip is held; let go (with no other
+  hand on it) and it floats back to its spot in front of you. Taking it doesn't move or turn the tool: your drawn
+  hand closes on the nearest point of its handle (the shovel's shaft and the top of its D-grip, the watering can's
+  whole handle down to the lower handle past the knob, the pickaxe's shaft, the fishing rod at the game's grip) and
+  stays on that point until you let go; take it again somewhere else to move your hand. On the handle the hand only
+  turns round it (your wrist's roll), never off it or into it, and the middle of the fist is where the game's own
+  hold puts the handle. Both hands can hold it at once, each at its own point: the tool aims between your hands
+  and stays aimed when the second lets go; when one hand is left holding it, the tool eases into that hand as
+  you hold it (the hand isn't left bent onto the handle).
+  Tools are held the same way in either hand, except the fishing rod, whose reel is always on the side of the hand
+  that doesn't hold its grip (worked out from the rod's model each time it floats or is taken, and the rod drawn
+  mirrored when needed). With the rod the other hand takes the reel's crank: the hand closes on the crank's
+  knob and stays on it while you crank; your hand drives the knob like a real crank (its move along the knob's way
+  round turns it, at any speed), so it keeps turning when your circles drift off the reel's middle or tilt. The fingers curl round the handle (or the knob) until their tips meet it,
+  instead of closing into a fist. The held fishing rod no longer sways with the character's idle. Each tool's hold
+  is recorded once per session (`Tool hold:` lines in the log, meshes in `BepInEx\dreamlightvr_tool_holds\`).
+  Floating, the pickaxe points forward, the shovel stands blade down and the watering can sits on its bottom, and
+  each bobs and sways gently in the air. A picked tool appears in place instead of jumping there: once it has
+  settled in the character's hand (still, its handle in the fist) its place there is kept for every later pick,
+  and it is hidden until then (past the game's equip and its summon effect, which are kept from drawing) and pops
+  up once settled (0.4 s, with a
+  small bounce; it can be taken while it grows). A tool you let go of in
+  the middle of an action doesn't play that action on in the air, and while a tool's action plays the full body
+  keeps standing as you are (it doesn't bend down to dig). Held in one hand a tool has weight (`[Hands] ToolWeight`): the watering
+  can dangles from its handle and swings as you move, the other tools lag your hand a little and droop a few
+  degrees; in both hands they are held still. Each tool's weight has its own slider (`[Hands] WeightPickaxe`,
+  `WeightShovel`, `WeightCan`, `WeightRod`). "Set float position ..." on the Hands page lets you grab a floating
+  tool, move and turn it where you like and save that as its float place (`[Hands] FloatPoses`); the
+  built-in places were set that way. A floating tool faces the hand that reaches for it: as your left hand
+  comes nearer than your right it turns into the mirror image of its place (and back for the right), so either
+  hand takes it the proper way round; the fishing rod's reel goes to the other side with it. Held by its D-grip the shovel swings forward and back round the grip's bar; the
+  watering can held by its lower handle is a solid weight (its body is in front of the hand). `[Hands] ReelAngle` (45 degrees by default)
+  turns the rod round its grip so the reel sits where you like (mirrored in the left hand). Taking a tool with
+  the other hand no longer changes the `ToolsHand` setting (only for that pick).
+  `[Hands] FloatTools` off (settings: "tools float in front") puts a picked tool straight into your tools hand,
+  where it stays until the other hand takes it. `[Diagnostics] ToolGripDiag` (off) shows and logs the handles and
+  hands for testing.
 - **The mod is now DreamlightVR** (it was DDV-VR) and is **MIT-licensed** (`LICENSE`, copyright Izimzizi and
   contributors): all of King-EJ's code has been replaced, so none of it is left. It still credits King-EJ's
   original mod as its starting point. Releases up to 0.2.0 stay under that mod's licence.

@@ -92,12 +92,20 @@ internal static partial class HeldItem
 		return node != null && ((Alive(rightBone) && node.IsChildOf(rightBone)) || (Alive(leftBone) && node.IsChildOf(leftBone)));
 	}
 
-	/// <summary>The bone holds a tool or item the game put in it (something drawn under it besides the fingers).</summary>
+	/// <summary>
+	/// The bone holds a tool or item the game put in it (something drawn under it besides the fingers), so its fingers
+	/// keep the game's grip. Grabbing tools: only once the tool is taken (floating, the hand is empty), and then also
+	/// for a tool on its own bone (the rod), and with the grip let go.
+	/// </summary>
 	internal static bool HoldsItem(Transform bone)
 	{
 		if (!Alive(itemHand) || bone == null || bone.Pointer != itemHand.Pointer)
 		{
 			return false;
+		}
+		if (Grabbing)
+		{
+			return grabState == GrabState.Held && Time.unscaledTime - grabLastSeen < PutAwaySeconds;
 		}
 		for (int c = 0; c < itemHand.childCount; c++)
 		{
@@ -115,6 +123,9 @@ internal static partial class HeldItem
 	{
 		return Using();
 	}
+
+	/// <summary>A tool's action (dig, swing, water...) is playing, with the tools in VR hands.</summary>
+	internal static bool ToolAction => Active && Using() && usingTool != null;
 
 	private static bool Alive(Transform t)
 	{
@@ -338,6 +349,7 @@ internal static partial class HeldItem
 	public static void Tick()
 	{
 		ItemCalibration.Tick();
+		FloatEditTick();
 		FingerEditor.Tick();
 		if (VRRig.I != null && !hooked)
 		{
@@ -467,6 +479,11 @@ internal static partial class HeldItem
 			pos = c.position + c.rotation * new Vector3(o[0], o[1], o[2]);
 		}
 		usingNow = Using();
+		if (usingNow && grabState == GrabState.Held)
+		{
+			// an action done with the tool in your hand: it doesn't play on in the air if you let go (AddHandAnimation)
+			animHeldUse = true;
+		}
 		bool grab = own && Grabbing;
 		// While fishing the rod stays on the controller ([Hands] RodInHand): the game's fishing animation would
 		// otherwise hold the hand (and the rod) for the whole cast / wait / catch.
@@ -543,6 +560,7 @@ internal static partial class HeldItem
 		ToolReel.EndOfFrame();
 		RodModel.EndOfFrame();
 		HideHookString();
+		UnhideCarried();
 		for (int i = undoT.Count - 1; i >= 0; i--)
 		{
 			try
