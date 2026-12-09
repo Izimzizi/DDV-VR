@@ -479,8 +479,8 @@ internal static partial class Backpack
 	private static TextMeshPro noText;
 	private static float noUntil;
 	private static bool noSoundLogged;
-	private static SpriteRenderer noBack;
-	private static readonly Color NoCloud = new Color(0.42f, 0.27f, 0.72f, 0.75f);
+	private static CloudBack noBack;
+	private static readonly Color NoCloud = new Color(0.6f, 0.45f, 1f, 0.85f);
 	private const float NoPulse = 0.06f, NoGap = 0.08f, NoLabelTime = 2f, ShakeTime = 0.3f;
 	private const string NotReady = "Not ready yet";
 
@@ -527,28 +527,17 @@ internal static partial class Backpack
 			noLabel = g.transform;
 			noText = Text(noLabel, "", 0.2f, new Vector2(0.4f, 0.08f), Vector3.zero);
 			noText.color = Color.white;
-			// a soft purple cloud behind the text (it faces away from you: +z is further)
-			GameObject b = new GameObject("Cloud");
-			b.layer = UiPass.Layer;
-			b.transform.SetParent(noLabel, false);
-			b.transform.localPosition = Vector3.forward * 0.002f;
-			// the sprite is 2.56 units wide (256 px at 100 per unit): 0.36 x 0.12 m
-			b.transform.localScale = new Vector3(0.36f / 2.56f, 0.12f / 2.56f, 1f);
-			noBack = b.AddComponent<SpriteRenderer>();
-			noBack.sprite = Shapes.Cloud;
-			noBack.color = NoCloud;
-			// always on top: no depth test (UI/Default and TextMeshPro read unity_GUIZTestMode), drawn after the
-			// bag and the slots
-			Shader ui = Shader.Find("UI/Default");
-			if (ui != null)
+			// drawn over everything, after the bag and the slots
+			OnTop(noText, 4501);
+		}
+		// the tool cloud behind the text (it faces away from you: +z is further), the game's once it has been seen
+		if (noBack == null || noBack.T == null || noBack.T.WasCollected || (!noBack.Game && HandVfx.CloudTexture != null))
+		{
+			if (noBack?.T != null && !noBack.T.WasCollected)
 			{
-				Material m = new Material(ui) { renderQueue = 4500 };
-				m.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.Always);
-				noBack.sharedMaterial = m;
+				UnityEngine.Object.Destroy(noBack.T.gameObject);
 			}
-			Material tm = noText.fontMaterial;
-			tm.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.Always);
-			tm.renderQueue = 4501;
+			noBack = MakeCloudBack(noLabel, new Vector2(0.36f, 0.12f), NoCloud, 4500);
 		}
 		bool was = noLabel.gameObject.activeSelf;
 		noLabel.gameObject.SetActive(true);
@@ -594,7 +583,7 @@ internal static partial class Backpack
 		Color c = noText.color;
 		c.a = a;
 		noText.color = c;
-		noBack.color = new Color(NoCloud.r, NoCloud.g, NoCloud.b, NoCloud.a * a);
+		FadeCloud(noBack, a);
 	}
 
 	// 0.6 m in front of your eyes, a little below the middle of your view
@@ -801,6 +790,11 @@ internal static partial class Backpack
 	// the bag is put away: anything held goes back
 	private static void UseClose()
 	{
+		if (infoCard != null && !infoCard.WasCollected)
+		{
+			infoCard.gameObject.SetActive(false);
+		}
+		infoShown = 0;
 		if (noLabel != null && !noLabel.WasCollected)
 		{
 			noLabel.gameObject.SetActive(false);

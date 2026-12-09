@@ -361,6 +361,7 @@ internal static partial class Backpack
 			cloudDirty = false;
 			sigRead = Signature();
 			ReadInventory();
+			LogMarks();
 			CheckHeld();
 			BuildCloud();
 		}

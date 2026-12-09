@@ -163,6 +163,8 @@ internal static partial class Backpack
 					state = State.Left;
 					// the handle stays where you let go; the bag keeps swinging from it
 					hangAt = root.position;
+					// the hand that let go is at the bag: it doesn't push it until it has been well clear of it
+					bopBlocked[(int)holder] = true;
 					Controls.Haptic(holder, 0.2f, 0.03f);
 				}
 			}
@@ -249,6 +251,7 @@ internal static partial class Backpack
 
 	private static Vector3 hangAt;
 	private static readonly bool[] bopIn = new bool[2];
+	private static readonly bool[] bopBlocked = new bool[2];
 
 	// a free hand (not gripping) moving into the bag body: a push on the swinging bottom, with its velocity (the
 	// displacement this frame; the rod keeps only the part across it), and a light tap when it comes in
@@ -266,8 +269,14 @@ internal static partial class Backpack
 		foreach (Hand h in new[] { Hand.Main, Hand.Off })
 		{
 			int i = (int)h;
-			bool inside = !(state == State.InHand && h == holder) && !Controls.Held(h, Btn.Grip)
-				&& (HandT(h).position - c).magnitude < reach;
+			float dist = (HandT(h).position - c).magnitude;
+			bool near = dist < reach;
+			// clear of the whole bag (the handle too) and 10 cm more
+			if (dist > (BagBounds.extents.magnitude + 0.1f) * s)
+			{
+				bopBlocked[i] = false;
+			}
+			bool inside = near && !bopBlocked[i] && !(state == State.InHand && h == holder) && !Controls.Held(h, Btn.Grip);
 			if (inside)
 			{
 				// the hand's speed in real m/s (Backpack.Use.cs); as world metres this frame, along the swing only
