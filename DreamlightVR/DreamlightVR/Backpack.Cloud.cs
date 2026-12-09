@@ -766,6 +766,7 @@ internal static partial class Backpack
 		float k = size / Mathf.Max(1e-4f, Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)));
 		body.transform.localScale = new Vector3(k, k, k);
 		body.transform.localPosition = -b.center * k;
+		ItemMask(t, body.transform);
 		return t;
 	}
 

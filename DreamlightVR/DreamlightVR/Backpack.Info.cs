@@ -170,9 +170,9 @@ internal static partial class Backpack
 	}
 
 	// the markers on a spot, at the item's corners: gift at its top left, quest at its bottom right. [UI]
-	// BackpackMarkerPlace: Front = in front of the model, clear of it however it turns (with depth, so your hand still
-	// covers them); Beside = at the model's middle depth, as before
-	private static float MarkerZ(float size) => Plugin.BackpackMarkerPlace.Value == "Beside" ? 0f : -size * 0.6f;
+	// BackpackMarkerPlace: Front = a little in front of the model's middle; Beside = at its middle. Either way they are
+	// drawn over the item, and your hand still covers them (see Marker).
+	private static float MarkerZ(float size) => Plugin.BackpackMarkerPlace.Value == "Beside" ? 0f : -size * 0.3f;
 	private static void SpotMarks(Spot spot, float size)
 	{
 		ReadMarkerSprites();
@@ -195,7 +195,11 @@ internal static partial class Backpack
 			TextMeshPro t = Text(parent, fallback, 0.16f, new Vector2(size, size), at);
 			t.name = "Marker";
 			t.color = color;
-			t.fontMaterial.renderQueue = 3110;
+			MarkerLook(t.fontMaterial, MarkerQueue, false);
+			TextMeshPro o = Text(t.transform, fallback, 0.16f, new Vector2(size, size), Vector3.zero);
+			o.name = "Over";
+			o.color = color;
+			MarkerLook(o.fontMaterial, MarkerQueue, true);
 			return;
 		}
 		GameObject g = new GameObject("Marker");
@@ -205,21 +209,125 @@ internal static partial class Backpack
 		for (int i = 0; i < parts.Count; i++)
 		{
 			MarkerPart p = parts[i];
-			GameObject q = new GameObject("Part");
-			q.layer = UiPass.Layer;
-			q.transform.SetParent(g.transform, false);
-			// later images in front (nearer you: -z)
-			q.transform.localPosition = new Vector3(p.At.x * size, p.At.y * size, -i * 0.0005f);
-			SpriteRenderer r = q.AddComponent<SpriteRenderer>();
-			r.sprite = p.Sprite;
-			r.color = p.Color;
 			Vector3 b = p.Sprite.bounds.size;
-			q.transform.localScale = new Vector3(b.x > 1e-5f ? p.Size.x * size / b.x : 1f, b.y > 1e-5f ? p.Size.y * size / b.y : 1f, 1f);
-			Material m = Util.MakeUnlitMaterial(Color.white, 3100 + i);
-			if (m != null)
+			Vector3 scale = new Vector3(b.x > 1e-5f ? p.Size.x * size / b.x : 1f, b.y > 1e-5f ? p.Size.y * size / b.y : 1f, 1f);
+			// later images in front (nearer you: -z)
+			Vector3 pos = new Vector3(p.At.x * size, p.At.y * size, -i * 0.0005f);
+			MarkerSprite(g.transform, "Part", p.Sprite, p.Color, pos, scale, MarkerQueue + i, false);
+			MarkerSprite(g.transform, "PartOver", p.Sprite, p.Color, pos, scale, MarkerQueue + i, true);
+		}
+	}
+
+	// Markers (quest, gift, amount) are drawn over the item models but not over anything else in front of them (your
+	// hand, the other hand's item): each model has a slightly larger see-nothing copy (ItemMask) that marks the stencil
+	// bit ItemBit where the model is seen, and each marker is drawn twice: as usual with depth where that bit isn't set
+	// (no item there), and without depth only where it is. A marker is never drawn twice on a pixel.
+	private const int ItemBit = 64;
+	private const int MaskQueue = 3690;
+	// after the panel's see-through parts (rings, page dots; up to 3500 after AfterWorld), before the card
+	private const int MarkerQueue = 3700;
+	private static Material maskMat;
+
+	private static void MarkerLook(Material m, int queue, bool over)
+	{
+		if (m == null)
+		{
+			return;
+		}
+		m.renderQueue = queue;
+		m.SetFloat("unity_GUIZTestMode", (float)(over ? UnityEngine.Rendering.CompareFunction.Always : UnityEngine.Rendering.CompareFunction.LessEqual));
+		m.SetFloat("_Stencil", ItemBit);
+		m.SetFloat("_StencilComp", (float)(over ? UnityEngine.Rendering.CompareFunction.Equal : UnityEngine.Rendering.CompareFunction.NotEqual));
+		m.SetFloat("_StencilOp", (float)UnityEngine.Rendering.StencilOp.Keep);
+		m.SetFloat("_StencilReadMask", ItemBit);
+		m.SetFloat("_StencilWriteMask", 0f);
+	}
+
+	private static Material MarkerMaterial(int queue, bool over)
+	{
+		uiShader ??= Shader.Find("UI/Default");
+		if (uiShader == null)
+		{
+			return null;
+		}
+		Material m = new Material(uiShader) { color = Color.white };
+		MarkerLook(m, queue, over);
+		return m;
+	}
+
+	private static SpriteRenderer MarkerSprite(Transform parent, string name, Sprite sprite, Color color, Vector3 pos, Vector3 scale, int queue, bool over)
+	{
+		GameObject q = new GameObject(name);
+		q.layer = UiPass.Layer;
+		q.transform.SetParent(parent, false);
+		q.transform.localPosition = pos;
+		q.transform.localScale = scale;
+		SpriteRenderer r = q.AddComponent<SpriteRenderer>();
+		r.sprite = sprite;
+		r.color = color;
+		Material m = MarkerMaterial(queue, over);
+		if (m != null)
+		{
+			r.sharedMaterial = m;
+		}
+		return r;
+	}
+
+	// the see-nothing copy of an item's model that marks where it is seen (see Marker); 3% larger around its middle, so
+	// its front is just nearer than the model's and passes the depth test there, but not where something nearer is
+	private static void ItemMask(Transform model, Transform body)
+	{
+		if (maskMat == null)
+		{
+			uiShader ??= Shader.Find("UI/Default");
+			if (uiShader == null)
 			{
-				r.sharedMaterial = m;
+				return;
 			}
+			maskMat = new Material(uiShader) { renderQueue = MaskQueue };
+			maskMat.SetFloat("_ColorMask", 0f);
+			maskMat.SetFloat("unity_GUIZTestMode", (float)UnityEngine.Rendering.CompareFunction.LessEqual);
+			maskMat.SetFloat("_Stencil", ItemBit);
+			maskMat.SetFloat("_StencilComp", (float)UnityEngine.Rendering.CompareFunction.Always);
+			maskMat.SetFloat("_StencilOp", (float)UnityEngine.Rendering.StencilOp.Replace);
+			maskMat.SetFloat("_StencilReadMask", ItemBit);
+			maskMat.SetFloat("_StencilWriteMask", ItemBit);
+		}
+		GameObject mask = new GameObject("Mask");
+		mask.layer = 0;
+		mask.transform.SetParent(model, false);
+		mask.transform.localScale = new Vector3(1.03f, 1.03f, 1.03f);
+		GameObject mb = new GameObject("Body");
+		mb.layer = 0;
+		mb.transform.SetParent(mask.transform, false);
+		mb.transform.localPosition = body.localPosition;
+		mb.transform.localRotation = body.localRotation;
+		mb.transform.localScale = body.localScale;
+		for (int i = 0; i < body.childCount; i++)
+		{
+			Transform c = body.GetChild(i);
+			MeshFilter mf = c.GetComponent<MeshFilter>();
+			if (mf == null || mf.sharedMesh == null)
+			{
+				continue;
+			}
+			GameObject g = new GameObject("Mask");
+			g.layer = 0;
+			g.transform.SetParent(mb.transform, false);
+			g.transform.localPosition = c.localPosition;
+			g.transform.localRotation = c.localRotation;
+			g.transform.localScale = c.localScale;
+			g.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
+			MeshRenderer r = g.AddComponent<MeshRenderer>();
+			int n = Mathf.Max(1, mf.sharedMesh.subMeshCount);
+			var mats = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppReferenceArray<Material>(n);
+			for (int k = 0; k < n; k++)
+			{
+				mats[k] = maskMat;
+			}
+			r.sharedMaterials = mats;
+			r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+			r.receiveShadows = false;
 		}
 	}
 
@@ -270,30 +378,28 @@ internal static partial class Backpack
 	{
 		ReadCounter();
 		float d = size * 0.35f;
-		TextMeshPro t = Text(parent, "", 0.09f, new Vector2(d * 0.78f, d * 0.6f), new Vector3(size * 0.45f, size * 0.35f, MarkerZ(size)));
+		TextMeshPro t = CountText(parent, new Vector3(size * 0.45f, size * 0.35f, MarkerZ(size)), d, false);
+		TextMeshPro o = CountText(t.transform, Vector3.zero, d, true);
+		o.name = "Over";
+		Sprite sprite = counterSprite != null ? counterSprite : Shapes.Circle;
+		Vector3 sz = sprite.bounds.size;
+		Vector3 scale = new Vector3(d / Mathf.Max(1e-5f, sz.x), d / Mathf.Max(1e-5f, sz.y), 1f);
+		// the circle just behind the number, drawn before it
+		Vector3 behind = new Vector3(0f, 0f, 0.0005f);
+		MarkerSprite(t.transform, "Badge", sprite, counterColor, behind, scale, MarkerQueue + 10, false).gameObject.SetActive(false);
+		MarkerSprite(t.transform, "BadgeOver", sprite, counterColor, behind, scale, MarkerQueue + 10, true).gameObject.SetActive(false);
+		return t;
+	}
+
+	private static TextMeshPro CountText(Transform parent, Vector3 at, float d, bool over)
+	{
+		TextMeshPro t = Text(parent, "", 0.09f, new Vector2(d * 0.78f, d * 0.6f), at);
 		t.color = counterInk;
 		t.fontStyle = FontStyles.Bold;
 		t.enableAutoSizing = true;
 		t.fontSizeMin = 0.02f;
 		t.fontSizeMax = 0.09f;
-		// over its badge (both see-through, drawn in queue order)
-		t.fontMaterial.renderQueue = 3060;
-		GameObject b = new GameObject("Badge");
-		b.layer = t.gameObject.layer;
-		b.transform.SetParent(t.transform, false);
-		b.transform.localPosition = new Vector3(0f, 0f, 0.0005f);
-		SpriteRenderer r = b.AddComponent<SpriteRenderer>();
-		r.sprite = counterSprite != null ? counterSprite : Shapes.Circle;
-		r.drawMode = SpriteDrawMode.Simple;
-		r.color = counterColor;
-		Vector3 sz = r.sprite.bounds.size;
-		b.transform.localScale = new Vector3(d / Mathf.Max(1e-5f, sz.x), d / Mathf.Max(1e-5f, sz.y), 1f);
-		Material m = Util.MakeUnlitMaterial(Color.white, 3050);
-		if (m != null)
-		{
-			r.sharedMaterial = m;
-		}
-		b.SetActive(false);
+		MarkerLook(t.fontMaterial, MarkerQueue + 11, over);
 		return t;
 	}
 
@@ -306,10 +412,17 @@ internal static partial class Backpack
 		}
 		string s = n > 1 ? n.ToString() : "";
 		t.text = s;
-		Transform b = t.transform.Find("Badge");
-		if (b != null)
+		for (int i = 0; i < t.transform.childCount; i++)
 		{
-			b.gameObject.SetActive(s.Length > 0);
+			Transform c = t.transform.GetChild(i);
+			if (c.name == "Over")
+			{
+				c.GetComponent<TextMeshPro>().text = s;
+			}
+			else if (c.name == "Badge" || c.name == "BadgeOver")
+			{
+				c.gameObject.SetActive(s.Length > 0);
+			}
 		}
 	}
 
