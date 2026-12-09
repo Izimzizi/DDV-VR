@@ -1,9 +1,6 @@
 # DreamlightVR - a VR mod for Disney Dreamlight Valley
 
-A VR mod for Disney Dreamlight Valley that aims to make the game play like it was made for VR. It started as a
-fork of King-EJ's [Disney Dreamlight Valley VR mod](https://github.com/King-EJ/Disney-Dreamlight-Valley-VR)
-(v0.1.26) - thanks to King-EJ for the original that made it possible - and has since been rewritten as its own code.
-It was called DDV-VR until 0.2.0.
+A VR mod for Disney Dreamlight Valley that aims to make the game play like it was made for VR.
 
 Free and open source under the [MIT licence](LICENSE).
 
@@ -32,9 +29,6 @@ Free and open source under the [MIT licence](LICENSE).
 Download the zip of the [latest release](https://github.com/Izimzizi/DreamlightVR/releases) and follow its
 `INSTALL.txt`: copy everything into the game folder, start SteamVR (or another OpenXR runtime), start the game.
 The zip includes BepInEx 6 (IL2CPP). No ViGEm or other drivers are needed.
-
-Updating from DDV-VR 0.2.0 or older: delete the folder `<game>\BepInEx\plugins\DDVVR` (otherwise both versions load).
-Your settings and finger poses are taken over on the first start.
 
 - VR settings menu: click both sticks together (hold them to re-centre).
 - Settings file: `<game>\BepInEx\config\dreamlightvr.cfg` (most settings are also in the VR settings menu).
@@ -69,5 +63,4 @@ DreamlightVR is released under the [MIT licence](LICENSE), copyright Izimzizi an
 also ships third-party parts under their own licences (BepInEx, UnityDoorstop, the .NET runtime, the Khronos
 OpenXR loader, NVIDIA DLSS): see [`LICENSES README.txt`](<LICENSES README.txt>) and `licenses/`.
 
-Releases up to 0.2.0 (as DDV-VR) contained code from King-EJ's mod and stay under its licence (free,
-non-commercial). DreamlightVR is a fan-made mod, not made or endorsed by Gameloft or Disney.
+DreamlightVR is a fan-made mod, not made or endorsed by Gameloft or Disney.
