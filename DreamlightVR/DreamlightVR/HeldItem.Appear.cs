@@ -9,9 +9,11 @@ namespace DreamlightVR;
 /// still moving the tool into the character's hand (its take-out animation): the tool moved with it and then
 /// snapped into place. The log showed it: the same tool's mirror plane, which is fixed in the tool, came out in a
 /// different direction in the hand's frame on each pick (the pickaxe's (0.98, -0.13, 0.17) and (0.21, -0.97, -0.10)).
-/// So once a tool's objects have sat still in the game's hand for a moment their places are kept for that tool
-/// (settledRel), and the next picks use those from the first frame. A tool with no kept places yet is hidden until
-/// it settles (at most MaxHide), then grows in quickly. It can't be taken while hidden.
+/// So once a tool's objects sit still in the game's hand, with a handle in the character's fist (InFist: the game's
+/// take-out also stops for a moment with the tool elsewhere - build 15 kept the watering can 0.4 m off to one side
+/// that way), their places are kept for that tool (settledRel) and used for as long as it floats, on every pick
+/// from the first frame: the game's own place in its hand is not used again while floating. A tool with no kept
+/// places yet is hidden until it settles (at most MaxHide), then grows in quickly. It can't be taken while hidden.
 /// </summary>
 internal static partial class HeldItem
 {
@@ -39,6 +41,8 @@ internal static partial class HeldItem
 	private const float MinSettle = 0.2f;
 	private const float MaxHide = 2f;
 	private const float AppearTime = 0.15f;
+	// a handle this near the fist: in the hand
+	private const float FistReach = 0.04f;
 
 	/// <summary>The tool is hidden (waiting to settle): it can't be taken.</summary>
 	private static bool ToolHidden => grabState == GrabState.Float && !pickSettled && !pickAllKept;
@@ -61,6 +65,12 @@ internal static partial class HeldItem
 	{
 		if (pickSettled)
 		{
+			// settled: the kept places stay (the game's can differ from pick to pick)
+			if (!loose && settledRel.TryGetValue(RelKey(t), out var k2))
+			{
+				p = k2.P;
+				r = k2.R;
+			}
 			return;
 		}
 		if (!still.TryGetValue(t.Pointer, out Still s))
@@ -106,28 +116,64 @@ internal static partial class HeldItem
 		{
 			all &= s.Frames >= StillFrames;
 		}
-		if (all && age >= MinSettle)
+		float off = InFist();
+		if (all && age >= MinSettle && off < FistReach)
 		{
 			pickSettled = true;
-			// the places as the game holds them (still), not the kept ones used meanwhile
+			// kept: the places as the game holds them now (still), for objects that have none yet; kept ones stay
+			bool had = pickAllKept;
 			foreach (GrabRel g in grabRel.Values)
 			{
-				if (g.T != null && !g.T.WasCollected && !looseG.Contains(g.T) && still.TryGetValue(g.T.Pointer, out Still s))
+				if (g.T != null && !g.T.WasCollected && !looseG.Contains(g.T) && still.TryGetValue(g.T.Pointer, out Still s) && !settledRel.ContainsKey(RelKey(g.T)))
 				{
 					settledRel[RelKey(g.T)] = (s.P, s.R);
 				}
 			}
-			Plugin.L.LogInfo("Grab: " + HeldName + " settled in the game's hand after " + age.ToString("0.00") + " s" + (pickAllKept ? " (its kept places were used)" : " - shown now"));
+			Plugin.L.LogInfo("Grab: " + HeldName + " settled in the game's hand after " + age.ToString("0.00") + " s, handle " + (off < 1f ? (off * 100f).ToString("0.0") + " cm from the fist" : "not checked") + (had ? " (its kept places are used)" : " - shown now"));
 		}
 		else if (age >= MaxHide)
 		{
 			pickSettled = true;
-			Plugin.L.LogInfo("Grab: " + HeldName + " not still in the game's hand after " + MaxHide + " s - shown as it is");
+			Plugin.L.LogInfo("Grab: " + HeldName + " not settled in the game's hand after " + MaxHide + " s (still: " + all + ", handle " + (off * 100f).ToString("0.0") + " cm from the fist) - shown as it is");
 		}
 		if (pickSettled && !pickAllKept)
 		{
 			appearFrom = Time.unscaledTime;
 		}
+	}
+
+	// How far the nearest handle is from the middle of the game hand's fist, with each object where the game holds it
+	// now (still); 0 when the tool has no handles or the rod's grip is placed by FloatPlace.
+	private static float InFist()
+	{
+		GripFrame g = Grip(itemHand);
+		if (toolLines.Count == 0 || g == null || !g.Ok)
+		{
+			return Handles.ContainsKey(HeldName) && HeldName != "FishingRod" ? 9f : 0f;
+		}
+		Vector3 fist = g.G + g.F * fistAlongF + g.P * fistToPalm;
+		float best = 9f;
+		foreach (ToolLine l in toolLines)
+		{
+			if (looseG.Contains(l.Owner))
+			{
+				return 0f;
+			}
+			if (!still.TryGetValue(l.Owner.Pointer, out Still s) || !Alive(l.Part))
+			{
+				continue;
+			}
+			Vector3 sc = l.Owner.lossyScale;
+			sc = new Vector3(Mathf.Abs(sc.x), Mathf.Abs(sc.y), Mathf.Abs(sc.z));
+			Vector3[] pts = new Vector3[l.Def.Points.Length];
+			for (int i = 0; i < pts.Length; i++)
+			{
+				pts[i] = s.P + s.R * Vector3.Scale(sc, l.Owner.InverseTransformPoint(l.Part.TransformPoint(l.Def.Points[i])));
+			}
+			Nearest(pts, fist, out _, out _, out float d2);
+			best = Mathf.Min(best, Mathf.Sqrt(d2) - l.R);
+		}
+		return Mathf.Max(0f, best);
 	}
 
 	/// <summary>GrabTick, after the tool is placed: hidden while it settles, then grown in (scales put back after the frame).</summary>

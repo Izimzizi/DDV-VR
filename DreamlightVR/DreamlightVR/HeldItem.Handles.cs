@@ -95,6 +95,10 @@ internal static partial class HeldItem
 			d = Vector3.Dot(n, mirrorLine.P[0]);
 			return true;
 		}
+		if (HeldName == "FishingRod")
+		{
+			return RodPlane(out n, out d);
+		}
 		if (GripMirror.TryGetValue(HeldName, out var gm))
 		{
 			GripFrame g = Grip(itemHand);

@@ -133,7 +133,7 @@ internal static partial class HeldItem
 			return;
 		}
 		bool plane = MirrorPlane(out Vector3 n, out float d);
-		if (!plane && (ToolMirror.ContainsKey(HeldName) || GripMirror.ContainsKey(HeldName)))
+		if (!plane && (ToolMirror.ContainsKey(HeldName) || GripMirror.ContainsKey(HeldName) || HeldName == "FishingRod"))
 		{
 			// its parts not found yet
 			return;

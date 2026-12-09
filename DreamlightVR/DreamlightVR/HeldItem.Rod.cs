@@ -49,14 +49,9 @@ internal static partial class HeldItem
 	private static string rodSideKey = "";
 	private static bool rodMirror;
 
-	// GrabTick, before the rod is drawn (hp, hr: its frame, unrolled): decides whether it is mirrored
-	private static void RodSide(VRRig rig, Vector3 hp, Quaternion hr)
+	// the side the reel sticks out on, in the handle's space (read from the model once per grab)
+	private static void ReelN(FishingRod rod, Transform handle)
 	{
-		if (HeldName != "FishingRod" || !GrabbedRod(out FishingRod rod, out Transform handle))
-		{
-			return;
-		}
-		// the side the reel sticks out on, in the handle's space (read from the model once per grab)
 		if (mirrorHandle != handle.Pointer || mirrorVersion != GrabVersion)
 		{
 			mirrorHandle = handle.Pointer;
@@ -68,6 +63,40 @@ internal static partial class HeldItem
 				Plugin.L.LogInfo("Rod reel: no rod model to read the reel's side from - not mirrored");
 			}
 		}
+	}
+
+	/// <summary>
+	/// The rod's mirror plane in the tool's frame (MirrorPlane): along the rod through its grip, square to the reel's
+	/// side - the plane it is drawn mirrored across. The left tools hand's floating rod is the mirror image of the
+	/// right's across it (Mirrored): the right hand's is drawn mirrored, so its mirror image is the rod as the game
+	/// has it, turned; with x -> -x (MirrorX, build 15) both were mirrored, and the reel angle came out wrong.
+	/// </summary>
+	private static bool RodPlane(out Vector3 n, out float d)
+	{
+		n = Vector3.zero;
+		d = 0f;
+		if (!GrabbedRod(out FishingRod rod, out Transform handle))
+		{
+			return false;
+		}
+		ReelN(rod, handle);
+		if (mirrorN == Vector3.zero || !grabRel.TryGetValue(handle.Pointer, out GrabRel hg))
+		{
+			return false;
+		}
+		n = (hg.R * mirrorN).normalized;
+		d = Vector3.Dot(n, hg.P);
+		return true;
+	}
+
+	// GrabTick, before the rod is drawn (hp, hr: its frame, unrolled): decides whether it is mirrored
+	private static void RodSide(VRRig rig, Vector3 hp, Quaternion hr)
+	{
+		if (HeldName != "FishingRod" || !GrabbedRod(out FishingRod rod, out Transform handle))
+		{
+			return;
+		}
+		ReelN(rod, handle);
 		if (mirrorN == Vector3.zero || !grabRel.TryGetValue(handle.Pointer, out GrabRel hg))
 		{
 			return;
