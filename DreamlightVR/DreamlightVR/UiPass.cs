@@ -50,16 +50,17 @@ internal static class UiPass
 
 	public static bool Active { get; private set; }
 
-	// [Camera] UiDepth WithWorld: each UI picture gets its eye's world depth before the UI draws, so the world in
-	// front (your hands) covers the UI as when it is drawn with the world.
+	// Each UI picture gets its eye's world depth before the UI draws, so the world in front (your hands) covers the UI
+	// as when it is drawn with the world.
 	//
 	// URP clears a base camera's depth when it starts (even with clearFlags Nothing), so the depth can't be laid in
 	// beforehand: the UI camera draws it itself, first (queue 1000), with a quad on the UI layer using URP's own
 	// CopyDepth shader (its _OUTPUT_DEPTH variant: a fullscreen triangle from the vertex ids that writes only
-	// SV_Depth, ZTest Always). Its texture is a copy of the eye's depth buffer, made when the eye finishes (caught
-	// as URP's CopyDepth pass is handed it, in every anti-aliasing mode; the buffer is the other eye's next). It samples by UV, so the lower-resolution depth
-	// of DLSS fits the full-size UI picture. A second quad (queue 1001) then writes 0 to the colour channels, as the
-	// depth pass declares no colour output and its colour mask (R) would leave that channel undefined.
+	// SV_Depth, ZTest Always; its _DEPTH_MSAA_n variant with MSAA). Its texture is a copy of the eye's depth buffer,
+	// made when the eye finishes (URP's handle of it, which the other eye uses next). It samples by UV, so the
+	// lower-resolution depth of DLSS fits the full-size UI picture. A second quad (queue 1001) then writes 0 to the
+	// colour channels, as the depth pass declares no colour output and its colour mask (R) would leave that channel
+	// undefined.
 	public static bool WantsDepth => Active;
 
 	private static readonly RenderTexture[] keptDepth = new RenderTexture[2];
@@ -304,122 +305,6 @@ internal static class UiPass
 		}
 	}
 
-	// TEMPORARY [Camera] UiDepthCheck: a see-through magenta sheet half a metre ahead on the UI layer, depth-tested:
-	// where the world is nearer (a hand, a wall) it has a hole, whether the UI is drawn apart or with the world.
-	private static Transform sheet;
-
-	private static void CheckSheet(VRRig rig)
-	{
-		bool on = Plugin.UiDepthCheck != null && Plugin.UiDepthCheck.Value && rig != null && rig.Head != null && Layer != 0;
-		if (!on)
-		{
-			if (sheet != null && !sheet.WasCollected && sheet.gameObject.activeSelf)
-			{
-				sheet.gameObject.SetActive(false);
-			}
-			return;
-		}
-		if (sheet == null || sheet.WasCollected)
-		{
-			GameObject q = GameObject.CreatePrimitive(PrimitiveType.Quad);
-			UnityEngine.Object.Destroy(q.GetComponent<Collider>());
-			q.name = "VR_UIDepthCheck";
-			q.layer = Layer;
-			Material m = new Material(Canvas.GetDefaultCanvasMaterial()) { renderQueue = 3000, color = new Color(1f, 0f, 1f, 0.4f) };
-			DepthTested(m);
-			MeshRenderer r = q.GetComponent<MeshRenderer>();
-			r.sharedMaterial = m;
-			r.shadowCastingMode = ShadowCastingMode.Off;
-			r.receiveShadows = false;
-			sheet = q.transform;
-			Plugin.L.LogInfo("VR UI depth check: magenta sheet shown");
-		}
-		if (sheet.parent == null || sheet.parent.Pointer != rig.Head.Pointer)
-		{
-			sheet.SetParent(rig.Head, false);
-			sheet.localPosition = new Vector3(0f, 0f, 0.5f);
-			sheet.localRotation = Quaternion.identity;
-			sheet.localScale = new Vector3(0.8f, 0.8f, 1f);
-		}
-		if (!sheet.gameObject.activeSelf)
-		{
-			sheet.gameObject.SetActive(true);
-		}
-	}
-
-	// once, for the UI depth: how URP's renderer draws, and how the player's materials (the hands) draw
-	private static bool factsLogged;
-
-	private static void LogDepthFacts()
-	{
-		if (factsLogged)
-		{
-			return;
-		}
-		factsLogged = true;
-		System.Text.StringBuilder log = new System.Text.StringBuilder("VR UI depth facts:");
-		try
-		{
-			UniversalRenderPipelineAsset urp = GraphicsSettings.currentRenderPipeline?.TryCast<UniversalRenderPipelineAsset>();
-			var list = urp?.m_RendererDataList;
-			for (int i = 0; list != null && i < list.Length; i++)
-			{
-				UniversalRendererData d = list[i]?.TryCast<UniversalRendererData>();
-				if (d != null)
-				{
-					log.Append("\n  renderer ").Append(i).Append(" '").Append(d.name).Append("': opaque layers 0x").Append(((int)d.opaqueLayerMask).ToString("X8"))
-						.Append(", transparent layers 0x").Append(((int)d.transparentLayerMask).ToString("X8"))
-						.Append(", depth priming ").Append(d.depthPrimingMode).Append(", depth copy ").Append(d.copyDepthMode)
-						.Append(", path ").Append(d.renderingMode).Append(", intermediate ").Append(d.intermediateTextureMode)
-						.Append(" (UI layer ").Append(Layer).Append(')');
-				}
-			}
-		}
-		catch (Exception ex)
-		{
-			log.Append("\n  renderer: ").Append(ex.Message);
-		}
-		try
-		{
-			Transform p = Game.PlayerRoot;
-			if (p != null)
-			{
-				int n = 0;
-				foreach (Renderer r in p.GetComponentsInChildren<Renderer>(true))
-				{
-					var mats = r.sharedMaterials;
-					for (int i = 0; mats != null && i < mats.Length && n < 24; i++)
-					{
-						Material m = mats[i];
-						if (m == null)
-						{
-							continue;
-						}
-						n++;
-						log.Append("\n  player '").Append(r.name).Append("' layer ").Append(r.gameObject.layer).Append(": '").Append(m.name).Append("' shader '")
-							.Append(m.shader != null ? m.shader.name : "?").Append("' queue ").Append(m.renderQueue);
-						foreach (string k in new[] { "_ZWrite", "_Surface", "_AlphaClip", "_ZTest" })
-						{
-							if (m.HasProperty(k))
-							{
-								log.Append(", ").Append(k).Append(' ').Append(m.GetFloat(k));
-							}
-						}
-					}
-				}
-			}
-			else
-			{
-				log.Append("\n  no player yet");
-			}
-		}
-		catch (Exception ex)
-		{
-			log.Append("\n  player: ").Append(ex.Message);
-		}
-		Plugin.L.LogInfo(log.ToString());
-	}
-
 	private static MeshRenderer Quad(string name, Material m, float size)
 	{
 		GameObject q = GameObject.CreatePrimitive(PrimitiveType.Quad);
@@ -452,7 +337,6 @@ internal static class UiPass
 	// cameras switched on or off.
 	public static int EyeMask(VRRig rig, int mask)
 	{
-		CheckSheet(rig);
 		bool on = rig != null && Wanted(rig.LeftEye);
 		if (on != Active)
 		{
@@ -494,7 +378,6 @@ internal static class UiPass
 
 	private static bool Start(VRRig rig)
 	{
-		LogDepthFacts();
 		try
 		{
 			RenderTexture l = rig.OutputTexture(0), r = rig.OutputTexture(1);

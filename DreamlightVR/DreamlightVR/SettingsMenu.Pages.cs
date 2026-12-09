@@ -201,7 +201,6 @@ internal static partial class SettingsMenu
 		Options("UI anti-aliasing", Plugin.UiAntiAliasing,
 			"Off = the UI (backpack, tool wheel, screen) is drawn after the world: sharp, and in its own colours. On = smoothed and colour-graded with the world. "
 			+ "Either way your hands and the world in front cover it.");
-		Toggle("  UI depth check (temp)", Plugin.UiDepthCheck, "A see-through magenta sheet half a metre ahead, drawn as the UI: your hand should cut a hole in it.");
 		Toggle("No depth-of-field blur", Plugin.NoDepthOfField);
 		Toggle("No fog / haze", Plugin.NoFog);
 		Options("Smart cull (small far objects)", Plugin.SmartCull,

@@ -20,7 +20,7 @@ public partial class Plugin
 
 	// [Camera]: what the eyes draw and how
 	internal static ConfigEntry<string> SmartCull, DisabledRenderFeatures, AntiAliasing, UiAntiAliasing /* UiAntiAliasing2 */, DlssPreset, DlssSigns;
-	internal static ConfigEntry<bool> OcclusionCulling, ExtraLights, UnityFrameLimiter, UiDepthCheck;
+	internal static ConfigEntry<bool> OcclusionCulling, ExtraLights, UnityFrameLimiter;
 	internal static ConfigEntry<bool> MatchEyeShadows, MatchEyeEffects, SkyNoise, NoDepthOfField, NoFog;
 	internal static ConfigEntry<float> SmartCullSize, CullDistance, MaxShadowCascades, AnchorSmoothing;
 	internal static ConfigEntry<float> GrassDistance, DetailDistance;
@@ -176,8 +176,6 @@ public partial class Plugin
 			+ "Off: the UI is drawn by itself after the world, so the anti-aliasing doesn't smear or soften it and the game's colour grading (tonemapping, colour curves) doesn't darken it; a little extra GPU and memory. "
 			+ "On: the UI is drawn with the world, smoothed and graded with it.",
 			"Off", "On");
-		UiDepthCheck = camera.Flag("UiDepthCheck", false,
-			"(Temporary) A see-through magenta sheet half a metre in front of you, drawn as the UI is: where the world (your hand, a wall) is nearer it should have a hole.");
 		DlssPreset = camera.Choice("DlssPreset", "Default",
 			"The DLSS model used by DLAA and the DLSS modes. Default: DLSS decides (K, the transformer model). J: like K, slightly less ghosting, slightly more flicker. L / M: the lighter models DLSS picks for its faster modes. "
 			+ "F: the old CNN model, sharper but with more shimmer and ghosting; deprecated by NVIDIA, so a newer nvngx_dlss.dll may ignore it.",

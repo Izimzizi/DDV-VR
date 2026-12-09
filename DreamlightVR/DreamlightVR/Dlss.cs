@@ -142,7 +142,7 @@ internal static class Dlss
 	// native pointers of render textures, fetched once each (GetNativeTexturePtr waits for the render thread)
 	private static readonly Dictionary<IntPtr, (IntPtr ptr, int w, int h)> nativePtrs = new Dictionary<IntPtr, (IntPtr, int, int)>();
 
-	private static int depthId, motionId, attachmentId;
+	private static int depthId, motionId;
 	private static Il2CppSystem.Action<ScriptableRenderContext, Camera> camEndHook;
 	private static string lastProblem;
 
@@ -153,11 +153,6 @@ internal static class Dlss
 	private static readonly RenderTexture[] caughtDepth = new RenderTexture[2];
 	private static readonly RenderTexture[] caughtMotion = new RenderTexture[2];
 	private static readonly int[] caughtFrame = { -1, -1 };
-
-	// The eye's depth buffer, handed to URP's CopyDepth pass in every anti-aliasing mode (multisampled with MSAA): the
-	// depth the VR UI is drawn against (UiPass.KeepDepth)
-	private static readonly RenderTexture[] caughtAttachment = new RenderTexture[2];
-	private static readonly int[] attachmentFrame = { -1, -1 };
 
 
 
@@ -172,7 +167,6 @@ internal static class Dlss
 		{
 			depthId = Shader.PropertyToID("_CameraDepthTexture");
 			motionId = Shader.PropertyToID("_TaaMotionVectorTex");
-			attachmentId = Shader.PropertyToID("_CameraDepthAttachment");
 			harmony.Patch(AccessTools.Method(typeof(Material), "SetTextureImpl", new Type[] { typeof(int), typeof(Texture) }), prefix: new HarmonyMethod(typeof(Dlss), nameof(SetTexturePre)));
 			camStartHook = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<ScriptableRenderContext, Camera>>((Action<ScriptableRenderContext, Camera>)((ScriptableRenderContext ctx, Camera cam) =>
 			{
@@ -205,27 +199,14 @@ internal static class Dlss
 	private static void SetTexturePre(Material __instance, int name, Texture value)
 	{
 		int eye = drawingEye;
-		if (eye < 0 || (name != motionId && name != depthId && name != attachmentId) || value == null)
+		if (eye < 0 || (name != motionId && name != depthId) || value == null)
 		{
 			return;
 		}
 		try
 		{
 			Shader sh = __instance.shader;
-			if (sh == null)
-			{
-				return;
-			}
-			if (name == attachmentId)
-			{
-				if (sh.name == "Hidden/Universal Render Pipeline/CopyDepth")
-				{
-					caughtAttachment[eye] = value.TryCast<RenderTexture>();
-					attachmentFrame[eye] = Time.frameCount;
-				}
-				return;
-			}
-			if (!sh.name.Contains("TemporalAA"))
+			if (sh == null || !sh.name.Contains("TemporalAA"))
 			{
 				return;
 			}
@@ -391,8 +372,8 @@ internal static class Dlss
 			int e = UiPass.WantsDepth ? EyeOf(cam) : -1;
 			if (e >= 0)
 			{
-				// URP's own handle of the camera's depth buffer (render graph), still the eye's as it finishes; it is there
-				// whatever passes ran (with MSAA and SSAO's depth prepass URP skips CopyDepth)
+				// URP's own handle of the camera's depth buffer (render graph), still the eye's as it finishes; there in
+				// every anti-aliasing mode and whatever passes ran (multisampled with MSAA)
 				RenderTexture own = null;
 				try
 				{
@@ -401,9 +382,7 @@ internal static class Dlss
 				catch
 				{
 				}
-				int f = Time.frameCount;
-				UiPass.KeepDepth(e, own ?? (attachmentFrame[e] == f ? caughtAttachment[e] : null),
-					own != null ? "URP's depth buffer handle '" + own.name + "'" : attachmentFrame[e] == f ? "URP's CopyDepth" : "none");
+				UiPass.KeepDepth(e, own, own != null ? "URP's depth buffer handle '" + own.name + "'" : "none");
 			}
 		}
 		catch (Exception ex)
