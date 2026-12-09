@@ -133,6 +133,11 @@ internal static partial class SettingsMenu
 		Options("  item card", Plugin.BackpackItemCard, "AboveItem: name, values and description over the item your hand is at in the bag.");
 		Options("  card look", Plugin.BackpackCardStyle, "Collectible: the item's kind on a band. Art: the item's picture in a window.");
 		Options("  companion", Plugin.BackpackCompanionPlace, "Lower: under the items, a gap to grab the handle. Handle: at the handle. Left / Right: beside the items.");
+		Slider("    companion right (cm)", Plugin.BackpackCompanionX, 1f, -40f, 40f, "0");
+		Slider("    companion up (cm)", Plugin.BackpackCompanionY, 1f, -40f, 40f, "0");
+		Slider("    companion towards you (cm)", Plugin.BackpackCompanionZ, 1f, -30f, 30f, "0");
+		Slider("    companion turn (degrees)", Plugin.BackpackCompanionTurn, 5f, -90f, 90f, "0");
+		Slider("    companion tilt (degrees)", Plugin.BackpackCompanionTilt, 5f, -60f, 60f, "0");
 		Options("  items", Plugin.BackpackItemsPlace, "Front: in front of the bag. Above: over its opening.");
 		Slider("  items in front of the bag (m)", Plugin.BackpackPanelGap, 0.01f, 0.02f, 0.5f, "0.00");
 		Options("  layout", Plugin.BackpackLayout, "Blocks: the game's sets of 7 as blocks of 4 over 3. Rows: rows of slots.");

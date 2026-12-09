@@ -242,7 +242,9 @@ internal static partial class Backpack
 	// the inventory's energy and coin icons (from its item info, once it has shown them)
 	private static Texture energyIcon, coinIcon;
 	private static Rect energyUv, coinUv;
-	private static Gameloft.UI.AsyncRawImage coinLoader;
+	private static Gameloft.UI.AsyncRawImage coinLoader, energyLoader;
+	private static string energyFrom;
+	private static bool energyTried;
 	private static bool iconsWhyLogged;
 	private static float iconsWhyAt = float.MaxValue;
 
@@ -307,8 +309,9 @@ internal static partial class Backpack
 	}
 
 	// while the card shows: the icons once loaded; the card is built again when one comes in. Energy: the picture the
-	// inventory's eat row has of its own (the game gives that row no currency, so its picture is the prefab's). Coins:
-	// the soft currency's icon (CurrencyItem.SoftCurrencyItem's IconAddress), loaded as the sell row loads it.
+	// inventory's eat row loads of its own (the game gives that row no currency: its image loads the key or asset
+	// reference set on it, when shown; the menu is hidden here, so it is loaded again by a loader of ours). Coins: the
+	// soft currency's icon (CurrencyItem.SoftCurrencyItem's IconAddress), loaded as the sell row loads it.
 	private static void IconsTick()
 	{
 		if (energyIcon != null && coinIcon != null)
@@ -320,6 +323,17 @@ internal static partial class Backpack
 		if (info != null && energyIcon == null)
 		{
 			Icon(info._eatCurrencyItem, ref energyIcon, ref energyUv);
+			if (energyIcon == null && !energyTried)
+			{
+				energyTried = true;
+				LoadEnergy(info._eatCurrencyItem?.CurrencyAsset);
+			}
+			RawImage er = energyLoader != null && !energyLoader.WasCollected && energyLoader.IsReady ? energyLoader._rawImage : null;
+			if (er != null && er.texture != null)
+			{
+				energyIcon = er.texture;
+				energyUv = er.uvRect;
+			}
 		}
 		if (coinIcon == null)
 		{
@@ -349,13 +363,43 @@ internal static partial class Backpack
 		{
 			iconsWhyLogged = true;
 			Plugin.L.LogInfo("Backpack: icons after 5 s: energy " + (energyIcon != null ? energyIcon.name : "none (item info " + (info != null) + ", eat row "
-				+ (info?._eatCurrencyItem != null) + ")") + ", coins " + (coinIcon != null ? coinIcon.name : "none (loader " + (coinLoader != null) + ")"));
+				+ (info?._eatCurrencyItem != null) + ", " + (energyFrom ?? "nothing to load") + ")") + ", coins " + (coinIcon != null ? coinIcon.name : "none (loader " + (coinLoader != null) + ")"));
 		}
 		if (energyIcon != null && !had || coinIcon != null && !hadCoin)
 		{
 			infoShown = 0;
 			Plugin.L.LogInfo("Backpack: the inventory's icons: energy " + (energyIcon != null ? energyIcon.name : "not yet") + ", coins "
 				+ (coinIcon != null ? coinIcon.name : "not yet"));
+		}
+	}
+
+	// the eat row's own picture, by its key or its asset reference
+	private static void LoadEnergy(Gameloft.UI.AsyncRawImage row)
+	{
+		if (row == null)
+		{
+			return;
+		}
+		try
+		{
+			string key = row._key;
+			if (!string.IsNullOrEmpty(key))
+			{
+				energyFrom = "key " + key;
+				LoadIcon(ref energyLoader, "VR_EnergyIconLoader", key);
+				return;
+			}
+			UnityEngine.AddressableAssets.AssetReferenceTexture r = row._assetReference;
+			if (r != null && r.RuntimeKeyIsValid())
+			{
+				energyFrom = "asset " + r.AssetGUID;
+				LoadIcon(ref energyLoader, "VR_EnergyIconLoader", null);
+				energyLoader.SetIconRef(r);
+			}
+		}
+		catch (Exception ex)
+		{
+			Warn("energy icon", ex);
 		}
 	}
 
@@ -431,8 +475,9 @@ internal static partial class Backpack
 		Vector3 p = over.T.position + Vector3.up * (Plugin.BackpackItemSize.Value * 0.8f * sc);
 		p += (head - p).normalized * (0.03f * sc);
 		infoCard.position = p;
-		// tilted as the panel and its slots are (upright, turned to you)
-		infoCard.rotation = cloud != null ? cloud.rotation : Quaternion.LookRotation(Vector3.ProjectOnPlane(p - head, Vector3.up), Vector3.up);
+		// upright (not tipped up or down), turned to you
+		Vector3 flat = Vector3.ProjectOnPlane(p - head, Vector3.up);
+		infoCard.rotation = Quaternion.LookRotation(flat.sqrMagnitude > 1e-6f ? flat : VRRig.I.Head.forward, Vector3.up);
 		infoCard.localScale = new Vector3(sc, sc, sc);
 	}
 
@@ -615,7 +660,10 @@ internal static partial class Backpack
 				loader._rawImage = raw;
 				loader._canSetWhileInactive = true;
 			}
-			loader.SetIcon(address);
+			if (address != null)
+			{
+				loader.SetIcon(address);
+			}
 		}
 		catch (Exception ex)
 		{

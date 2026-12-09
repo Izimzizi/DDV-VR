@@ -20,7 +20,7 @@ namespace DreamlightVR;
 // over it) and the set after that (crossed out): Backpack.Locked.cs. The page buttons (1, 2, ...) are a column of
 // round buttons at the panel's right edge; touch one with a fingertip to show that page. The companion's slots (the
 // backpack's extra slots, SizeWithoutExtras .. Size - 1) are a row below the panel with the pet's picture at its
-// left, and a pouch card on the bag's side.
+// left.
 // The hand at an item makes it grow a little, with a light buzz; gripping there takes it (Backpack.Use.cs).
 // The models are not the game's prefabs: each prefab is loaded (MdlAddressables) and its meshes are drawn by our
 // own renderers (without the "Grass Mask" quad and the LOD1 / LOD2 copies), sized so the largest side is
@@ -91,7 +91,8 @@ internal static partial class Backpack
 	private static readonly HashSet<string> sizeLogged = new HashSet<string>();
 	private static int page, pages;
 	private static string petIcon;
-	private static Transform cloud, mainCloud, petCloud, tabRow, pouch;
+	private static Transform cloud, mainCloud, petCloud, tabRow;
+	private static Vector3 petHome;
 	private static bool cloudDirty = true;
 	private static Spot hovered;
 	private static readonly bool[] tabArmed = { true, true };
@@ -326,7 +327,7 @@ internal static partial class Backpack
 		{
 			UnityEngine.Object.Destroy(cloud.gameObject);
 		}
-		cloud = mainCloud = petCloud = tabRow = pouch = null;
+		cloud = mainCloud = petCloud = tabRow = null;
 	}
 
 	// ---- each frame ----
@@ -467,8 +468,7 @@ internal static partial class Backpack
 				pic.localPosition = new Vector3(-px, (rows - 1) * 0.5f * small * Spacing, -px * px * 1.5f);
 			}
 			SetIcon(pic, petIcon);
-			pouch = Card(cloud, "Pouch", 0.05f);
-			SetIcon(pouch, petIcon);
+			petHome = petCloud.localPosition;
 		}
 
 		// the page buttons: a column of round buttons at the panel's right edge, in its plane
@@ -807,14 +807,15 @@ internal static partial class Backpack
 				+ ((c - head).magnitude / s).ToString("F2") + " m (view scale " + s.ToString("F2") + ")");
 		}
 
-		// the pouch on the bag's side
-		float depth = BagBounds.extents.z * s;
-		float side = BagBounds.extents.x * s;
-		if (pouch != null)
+		// the companion's slots: where they were built plus [UI] BackpackCompanionX / Y / Z (cm; x to your right, z
+		// towards you), turned to face you, then [UI] BackpackCompanionTurn more (degrees, + to your right) and tipped by
+		// [UI] BackpackCompanionTilt (degrees, + tops away from you)
+		if (petCloud != null)
 		{
-			Vector3 right = Vector3.Cross(up, towards);
-			pouch.position = c - right * (side + 0.01f * s) + towards * (depth * 0.3f);
-			pouch.rotation = Quaternion.LookRotation(-towards, up);
+			petCloud.localPosition = petHome + new Vector3(Plugin.BackpackCompanionX.Value, Plugin.BackpackCompanionY.Value, -Plugin.BackpackCompanionZ.Value) * 0.01f;
+			Vector3 flat = Vector3.ProjectOnPlane(petCloud.position - head, up);
+			Quaternion faceYou = Quaternion.LookRotation(flat.sqrMagnitude > 1e-6f ? flat : rig.Head.forward, up);
+			petCloud.rotation = faceYou * Quaternion.Euler(Plugin.BackpackCompanionTilt.Value, Plugin.BackpackCompanionTurn.Value, 0f);
 		}
 
 		Rise();
