@@ -343,7 +343,7 @@ internal static partial class Backpack
 	private static void CloudTick()
 	{
 		// a marker place changed in the settings: built again, to compare
-		if (Plugin.BackpackMarkerPlace.Value != markersBuilt && markersBuilt != null)
+		if (MarkerKey() != markersBuilt && markersBuilt != null)
 		{
 			cloudDirty = true;
 		}
@@ -511,7 +511,7 @@ internal static partial class Backpack
 		// and after the world's see-through things (smoke, mist, glows), so they draw over the panel only where they
 		// are in front of it, not over all of it: its see-through parts (rings, buttons, texts, markers) 500 queues on
 		AfterWorld(cloud);
-		markersBuilt = Plugin.BackpackMarkerPlace.Value;
+		markersBuilt = MarkerKey();
 		// the items come up out of the bag when it comes out and when the page changes (not when an item changes)
 		riseStart = riseArmed ? (riseOpening ? openedAt + RiseDelayOut : Time.unscaledTime) : -100f;
 		riseSlow = riseArmed && riseOpening;
