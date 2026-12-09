@@ -259,14 +259,18 @@ internal static partial class Backpack
 		}
 	}
 
-	// a slot's amount: the number at the item's top right, on a badge behind it (sized to it by SetCount)
+	// a slot's amount: the number at the item's top right on a round badge the size of the markers (the inventory's
+	// circle, drawn as is: never stretched), the number shrunk to fit inside it
 	private static TextMeshPro CountBadge(Transform parent, float size)
 	{
 		ReadCounter();
-		float h = size * 0.32f;
-		TextMeshPro t = Text(parent, "", 0.09f, new Vector2(size, h), new Vector3(size * 0.45f, size * 0.4f, -size * 0.05f));
+		float d = size * 0.35f;
+		TextMeshPro t = Text(parent, "", 0.09f, new Vector2(d * 0.78f, d * 0.6f), new Vector3(size * 0.45f, size * 0.35f, -size * 0.05f));
 		t.color = counterInk;
 		t.fontStyle = FontStyles.Bold;
+		t.enableAutoSizing = true;
+		t.fontSizeMin = 0.02f;
+		t.fontSizeMax = 0.09f;
 		// over its badge (both see-through, drawn in queue order)
 		t.fontMaterial.renderQueue = 3060;
 		GameObject b = new GameObject("Badge");
@@ -274,20 +278,21 @@ internal static partial class Backpack
 		b.transform.SetParent(t.transform, false);
 		b.transform.localPosition = new Vector3(0f, 0f, 0.0005f);
 		SpriteRenderer r = b.AddComponent<SpriteRenderer>();
-		Sprite sp = counterSprite != null ? counterSprite : Shapes.RoundRect;
-		r.sprite = sp;
-		bool sliced = sp.border.sqrMagnitude > 0f;
-		r.drawMode = sliced ? SpriteDrawMode.Sliced : SpriteDrawMode.Simple;
+		r.sprite = counterSprite != null ? counterSprite : Shapes.Circle;
+		r.drawMode = SpriteDrawMode.Simple;
 		r.color = counterColor;
+		Vector3 sz = r.sprite.bounds.size;
+		b.transform.localScale = new Vector3(d / Mathf.Max(1e-5f, sz.x), d / Mathf.Max(1e-5f, sz.y), 1f);
 		Material m = Util.MakeUnlitMaterial(Color.white, 3050);
 		if (m != null)
 		{
 			r.sharedMaterial = m;
 		}
+		b.SetActive(false);
 		return t;
 	}
 
-	// the number (none for one or less) and its badge's width
+	// the number (none for one or less), its badge shown with it
 	private static void SetCount(TextMeshPro t, int n)
 	{
 		if (t == null || t.WasCollected)
@@ -297,28 +302,9 @@ internal static partial class Backpack
 		string s = n > 1 ? n.ToString() : "";
 		t.text = s;
 		Transform b = t.transform.Find("Badge");
-		if (b == null)
+		if (b != null)
 		{
-			return;
-		}
-		b.gameObject.SetActive(s.Length > 0);
-		if (s.Length == 0)
-		{
-			return;
-		}
-		float h = t.rectTransform.sizeDelta.y;
-		float w = Mathf.Max(h * 1.2f, t.GetPreferredValues(s).x + h * 0.6f);
-		SpriteRenderer r = b.GetComponent<SpriteRenderer>();
-		if (r.drawMode == SpriteDrawMode.Sliced)
-		{
-			r.size = new Vector2(w, h);
-		}
-		else
-		{
-			// a picture that can't stretch (the inventory's is a circle): kept round, as wide as the number needs
-			Vector3 sz = r.sprite.bounds.size;
-			float d = Mathf.Max(h * 1.15f, w * 0.9f);
-			b.localScale = new Vector3(d / Mathf.Max(1e-5f, sz.x), d / Mathf.Max(1e-5f, sz.y), 1f);
+			b.gameObject.SetActive(s.Length > 0);
 		}
 	}
 
