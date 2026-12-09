@@ -285,6 +285,8 @@ internal static partial class Backpack
 		HookEvents();
 		cloudDirty = true;
 		riseArmed = true;
+		// out of the bag: the items wait until the bag is in front of you, then come out slowly, the companion's too
+		riseOpening = true;
 		distLogAt = Time.unscaledTime + 1f;
 		hovered = null;
 	}
@@ -496,20 +498,46 @@ internal static partial class Backpack
 		// stay in the UI's pass, over everything.
 		SetLayer(cloud, 0);
 		// the items come up out of the bag when it comes out and when the page changes (not when an item changes)
-		riseStart = riseArmed ? Time.unscaledTime : -100f;
-		riseArmed = false;
+		riseStart = riseArmed ? (riseOpening ? float.MaxValue : Time.unscaledTime) : -100f;
+		riseSlow = riseArmed && riseOpening;
+		riseCompanion = riseArmed && riseOpening;
+		riseArmed = riseOpening = false;
 		Plugin.Verbose("Backpack: page " + (page + 1) + " of " + pages + ": " + n + " slots, " + petSlots.Count + " companion slots");
 	}
 
-	private const float RiseTime = 0.4f, RiseStagger = 0.025f;
-	private static float riseStart = -100f;
-	private static bool riseArmed;
+	// a page change: quick; out of the bag: slower, to be seen
+	private const float RiseTime = 0.4f, RiseStagger = 0.025f, RiseTimeOut = 0.9f, RiseStaggerOut = 0.05f;
+	// the bag counts as in front of you within this angle of your view (degrees), or after this long (s)
+	private const float RiseViewAngle = 40f, RiseWaitMax = 1.5f;
+	private static float riseStart = -100f, riseWaitFrom;
+	private static bool riseArmed, riseOpening, riseSlow, riseCompanion;
+
+	private static float RiseT => riseSlow ? RiseTimeOut : RiseTime;
+	private static float RiseS => riseSlow ? RiseStaggerOut : RiseStagger;
+
+	// a spot that comes out this time (the companion's only when the bag comes out, not on a page change)
+	private static bool Rises(Spot sp) => !sp.Companion || riseCompanion;
 
 	// each item from the bag's opening up to its place, one after another, in a small arc
 	private static void Rise()
 	{
+		if (riseStart == float.MaxValue)
+		{
+			// waiting for the bag to be in front of you
+			if (riseWaitFrom <= 0f)
+			{
+				riseWaitFrom = Time.unscaledTime;
+			}
+			Transform head = VRRig.I.Head;
+			bool seen = Vector3.Angle(head.forward, BagCentre() - head.position) < RiseViewAngle;
+			if (seen || Time.unscaledTime - riseWaitFrom > RiseWaitMax)
+			{
+				riseStart = Time.unscaledTime;
+				riseWaitFrom = 0f;
+			}
+		}
 		float now = Time.unscaledTime - riseStart;
-		if (now > RiseTime + spots.Count * RiseStagger + 0.1f)
+		if (now > RiseT + spots.Count * RiseS + 0.1f)
 		{
 			foreach (Spot sp in spots)
 			{
@@ -521,7 +549,12 @@ internal static partial class Backpack
 		float s = VRRig.S;
 		foreach (Spot sp in spots)
 		{
-			float t = Mathf.Clamp01((now - sp.Order * RiseStagger) / RiseTime);
+			if (!Rises(sp))
+			{
+				sp.T.localPosition = sp.Home;
+				continue;
+			}
+			float t = Mathf.Clamp01((now - sp.Order * RiseS) / RiseT);
 			float e = 1f - (1f - t) * (1f - t) * (1f - t);
 			Vector3 home = sp.T.parent.TransformPoint(sp.Home);
 			sp.T.position = Vector3.Lerp(from, home, e) + Vector3.up * (Mathf.Sin(e * Mathf.PI) * 0.05f * s);
@@ -530,7 +563,11 @@ internal static partial class Backpack
 
 	private static float RiseScale(Spot sp)
 	{
-		float t = Mathf.Clamp01((Time.unscaledTime - riseStart - sp.Order * RiseStagger) / RiseTime);
+		if (!Rises(sp))
+		{
+			return 1f;
+		}
+		float t = Mathf.Clamp01((Time.unscaledTime - riseStart - sp.Order * RiseS) / RiseT);
 		return Mathf.Lerp(0.2f, 1f, 1f - (1f - t) * (1f - t));
 	}
 
