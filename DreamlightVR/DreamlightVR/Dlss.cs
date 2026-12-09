@@ -76,36 +76,6 @@ internal static class Dlss
 	[DllImport(Dll)] private static extern int DDV_DLSS_EvalDataSize();
 	[DllImport(Dll)] private static extern int DDV_DLSS_InitDataSize();
 	[DllImport(Dll)] private static extern int DDV_DLSS_CompositeDataSize();
-	[DllImport(Dll)] private static extern int DDV_DLSS_SaveDepthDataSize();
-	[DllImport(Dll)] private static extern int DDV_DLSS_UiTargetDataSize();
-	[DllImport(Dll)] private static extern int DDV_DLSS_UiDepthStatus();
-
-	// event 5: keep a copy of an eye's world depth; event 6: ready a UI picture (cleared, its depth the world's)
-	[StructLayout(LayoutKind.Sequential)]
-	private struct SaveDepthData
-	{
-		public IntPtr src;
-		public int eye;
-		public int pad;
-	}
-
-	[StructLayout(LayoutKind.Sequential)]
-	private struct UiTargetData
-	{
-		public IntPtr color;
-		public IntPtr depth;
-		public int eye;
-		public int useDepth;
-	}
-
-	private static readonly IntPtr[] depthMem = new IntPtr[2 * 4];
-	private static int depthSlot;
-	private static CommandBuffer depthCmd;
-	private static readonly int[] depthSaved = { -1, -1 };
-	private static bool depthLogged;
-
-	/// <summary>The helper can keep the world's depth for the UI pass (a ddv_dlss.dll of this version).</summary>
-	public static bool UiDepthReady => Load() && depthMem[0] != IntPtr.Zero && DDV_DLSS_UiDepthStatus() >= 0;
 
 	// event 4: lay a UI picture over an eye picture (UiPass)
 	[StructLayout(LayoutKind.Sequential)]
@@ -321,25 +291,6 @@ internal static class Dlss
 		{
 			compMem[i] = Marshal.AllocHGlobal(Marshal.SizeOf<CompositeData>());
 		}
-		try
-		{
-			if (DDV_DLSS_SaveDepthDataSize() == Marshal.SizeOf<SaveDepthData>() && DDV_DLSS_UiTargetDataSize() == Marshal.SizeOf<UiTargetData>())
-			{
-				for (int i = 0; i < depthMem.Length; i++)
-				{
-					depthMem[i] = Marshal.AllocHGlobal(Math.Max(Marshal.SizeOf<SaveDepthData>(), Marshal.SizeOf<UiTargetData>()));
-				}
-				depthCmd = new CommandBuffer { name = "DreamlightVR UI depth" };
-			}
-			else
-			{
-				Plugin.L.LogWarning("DLSS: " + Dll + "'s UI depth doesn't match this mod version - the UI stays on top");
-			}
-		}
-		catch (EntryPointNotFoundException)
-		{
-			Plugin.L.LogWarning("DLSS: " + Dll + " is older than this mod (no UI depth) - the UI stays on top");
-		}
 		cmd = new CommandBuffer { name = "DreamlightVR DLSS" };
 		compCmd = new CommandBuffer { name = "DreamlightVR UI composite" };
 		loaded = true;
@@ -411,72 +362,16 @@ internal static class Dlss
 		Graphics.ExecuteCommandBuffer(compCmd);
 	}
 
-	// the eye's world depth (caught from URP's TAA pass this frame) kept for its UI picture (event 5)
-	private static void SaveEyeDepth(Camera cam)
-	{
-		int eye = EyeOf(cam);
-		if (eye < 0 || !UiPass.WantsDepth || !UiDepthReady)
-		{
-			return;
-		}
-		RenderTexture depth = caughtFrame[eye] == Time.frameCount ? caughtDepth[eye] : null;
-		if (depth == null)
-		{
-			if (!depthLogged)
-			{
-				depthLogged = true;
-				Plugin.L.LogInfo("VR UI depth: no world depth this frame (caught from URP's TAA pass: TAA, DLAA or DLSS) - the UI is on top");
-			}
-			return;
-		}
-		SaveDepthData d = new SaveDepthData { src = Native(depth), eye = eye };
-		IntPtr mem = depthMem[depthSlot];
-		depthSlot = (depthSlot + 1) % depthMem.Length;
-		Marshal.StructureToPtr(d, mem, false);
-		depthCmd.Clear();
-		depthCmd.IssuePluginEventAndData(eventFunc, 5, mem);
-		Graphics.ExecuteCommandBuffer(depthCmd);
-		depthSaved[eye] = Time.frameCount;
-		if (!depthLogged)
-		{
-			depthLogged = true;
-			Plugin.L.LogInfo("VR UI depth: the world's depth kept for the UI (" + depth.width + "x" + depth.height + ")");
-		}
-	}
-
-	/// <summary>Before a UI camera draws (UiPass): its picture cleared, its depth the eye's world depth when kept this
-	/// frame (else far: the UI on top). False: the helper can't (the camera must clear for itself).</summary>
-	public static bool UiTarget(RenderTexture color, int eye, bool wantDepth)
-	{
-		if (color == null || !UiDepthReady)
-		{
-			return false;
-		}
-		UiTargetData d = new UiTargetData
-		{
-			color = Native(color),
-			depth = color.GetNativeDepthBufferPtr(),
-			eye = eye,
-			useDepth = wantDepth && depthSaved[eye] == Time.frameCount ? 1 : 0
-		};
-		if (d.color == IntPtr.Zero || d.depth == IntPtr.Zero)
-		{
-			return false;
-		}
-		IntPtr mem = depthMem[depthSlot];
-		depthSlot = (depthSlot + 1) % depthMem.Length;
-		Marshal.StructureToPtr(d, mem, false);
-		depthCmd.Clear();
-		depthCmd.IssuePluginEventAndData(eventFunc, 6, mem);
-		Graphics.ExecuteCommandBuffer(depthCmd);
-		return true;
-	}
-
 	private static void AfterCamera(Camera cam)
 	{
 		try
 		{
-			SaveEyeDepth(cam);
+			// the eye's world depth (caught from URP's TAA pass this frame) kept for its UI picture
+			int e = UiPass.WantsDepth ? EyeOf(cam) : -1;
+			if (e >= 0)
+			{
+				UiPass.KeepDepth(e, caughtFrame[e] == Time.frameCount ? caughtDepth[e] : null);
+			}
 		}
 		catch (Exception ex)
 		{
