@@ -904,7 +904,14 @@ internal static partial class Backpack
 			}
 			float t = (since - (f.Shake ? ShakeTime : 0f)) / FlyTime;
 			Spot to = spots.Find(sp => sp.Slot.Index == f.Slot);
-			if (t >= 1f || to == null || f.T == null || f.T.WasCollected)
+			// its slot on another page: to that page's button, which pulses as it gets there
+			Tab tab = to == null ? PageTabOf(f.Slot) : null;
+			Transform dest = to != null ? to.T : tab?.T;
+			if (t >= 1f && tab != null)
+			{
+				tab.FlashAt = Time.unscaledTime;
+			}
+			if (t >= 1f || dest == null || f.T == null || f.T.WasCollected)
 			{
 				if (f.T != null && !f.T.WasCollected)
 				{
@@ -914,8 +921,8 @@ internal static partial class Backpack
 				continue;
 			}
 			float e = 1f - (1f - t) * (1f - t);
-			f.T.position = Vector3.Lerp(f.From, to.T.position, e);
-			f.T.localScale = Vector3.one * (s * Mathf.Lerp(1f, 0.8f, e));
+			f.T.position = Vector3.Lerp(f.From, dest.position, e);
+			f.T.localScale = Vector3.one * (s * Mathf.Lerp(1f, to != null ? 0.8f : 0.3f, e));
 		}
 		// a slot shows what is left in it (an item flying back still counts as out until it lands)
 		foreach (Spot sp in spots)

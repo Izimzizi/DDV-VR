@@ -72,6 +72,8 @@ internal static partial class Backpack
 		public Vector2 Half;
 		public Transform T;
 		public MeshRenderer Back;
+		// an item went to a slot on its page: it pulses from then
+		public float FlashAt = -10f;
 	}
 
 	private sealed class Loaded
@@ -102,6 +104,12 @@ internal static partial class Backpack
 	private static bool cloudDirty = true;
 	private static string markersBuilt;
 	private static Spot hovered;
+	// the cost of the slots' look, logged every PerfEvery s while the bag is open: frames, the ring placing, puffs
+	private const float PerfEvery = 5f;
+	private static float perfFrom = -1f;
+	private static int perfFrames;
+	private static double perfRingTicks;
+	private static float perfWorst;
 	// per hand: the slot its held item would go to on letting go
 	private static readonly Spot[] dropAt = new Spot[2];
 	private static readonly bool[] tabArmed = { true, true };
@@ -740,6 +748,8 @@ internal static partial class Backpack
 		s.InnerPos = s.Inner.localPosition;
 		s.InnerRot = s.Inner.localRotation;
 		s.HasModel = true;
+		// shown again by UsePlace as what is left in the slot (a model loaded while its item is in a hand stays hidden)
+		s.Shown = int.MinValue;
 	}
 
 	private static Transform ItemModel(GameObject prefab, Transform parent, float size, string addr)
@@ -960,7 +970,8 @@ internal static partial class Backpack
 		{
 			Held hd = Free(h) ? held[(int)h] : null;
 			Spot to = hd != null ? SpotAtHand(h) : null;
-			if (to != null && to.Slot.Index == hd.Slot)
+			// its own slot too, once it looks empty (the whole stack in hand)
+			if (to != null && to.Slot.Index == hd.Slot && to.Slot.Amount - HeldFrom(to.Slot.Index) > 0)
 			{
 				to = null;
 			}
@@ -981,8 +992,12 @@ internal static partial class Backpack
 			float k = (1f + 0.3f * sp.Grow) * RiseScale(sp);
 			sp.T.localScale = new Vector3(k, k, k);
 			HoverMotion(sp, dt);
+			var sw = System.Diagnostics.Stopwatch.StartNew();
 			RingTick(sp.Ring);
+			perfRingTicks += sw.Elapsed.TotalMilliseconds;
 		}
+		TabPulse();
+		Perf();
 	}
 
 	private static void AfterWorld(Transform t)
@@ -1010,6 +1025,81 @@ internal static partial class Backpack
 				}
 			}
 		}
+	}
+
+	private static void Perf()
+	{
+		float now = Time.unscaledTime;
+		float dt = Time.unscaledDeltaTime;
+		if (perfFrom < 0f || now - perfFrom > PerfEvery * 3f)
+		{
+			// (re)started: the bag was just opened
+			perfFrom = now;
+			perfFrames = 0;
+			perfRingTicks = 0;
+			perfWorst = 0f;
+			return;
+		}
+		perfFrames++;
+		perfWorst = Mathf.Max(perfWorst, dt);
+		if (now - perfFrom < PerfEvery)
+		{
+			return;
+		}
+		int rings = 0, puffs = 0, systems = 0;
+		foreach (Spot sp in spots)
+		{
+			if (sp.Ring?.Particles == null)
+			{
+				continue;
+			}
+			rings++;
+			foreach (ParticleSystem ps in sp.Ring.Particles)
+			{
+				if (ps != null && !ps.WasCollected)
+				{
+					systems++;
+					puffs += ps.particleCount;
+				}
+			}
+		}
+		float span = now - perfFrom;
+		Plugin.L.LogInfo("Backpack: perf, slots " + Plugin.BackpackSlotLook.Value + ": " + perfFrames + " frames in " + span.ToString("F1") + " s, "
+			+ (span * 1000f / Mathf.Max(1, perfFrames)).ToString("F2") + " ms a frame (worst " + (perfWorst * 1000f).ToString("F1") + " ms), "
+			+ spots.Count + " slots, " + rings + " cloud rings (" + systems + " particle systems, " + puffs + " puffs), placing the puffs "
+			+ (perfRingTicks / Mathf.Max(1, perfFrames)).ToString("F3") + " ms a frame");
+		perfFrom = now;
+		perfFrames = 0;
+		perfRingTicks = 0;
+		perfWorst = 0f;
+	}
+
+	// a page button an item went to pulses twice
+	private static void TabPulse()
+	{
+		float now = Time.unscaledTime;
+		foreach (Tab t in tabs)
+		{
+			if (t.T == null || t.T.WasCollected)
+			{
+				continue;
+			}
+			float x = (now - t.FlashAt) / 0.7f;
+			float k = x >= 0f && x < 1f ? 1f + 0.35f * Mathf.Abs(Mathf.Sin(x * Mathf.PI * 2f)) : 1f;
+			t.T.localScale = new Vector3(k, k, k);
+		}
+	}
+
+	// the page button of a slot not on this page (null: on it, a companion slot, or no buttons)
+	private static Tab PageTabOf(int slot)
+	{
+		int k = mainSlots.FindIndex(x => x.Index == slot);
+		if (k < 0)
+		{
+			return null;
+		}
+		int p = k / PerPage;
+		return p == page ? null : tabs.Find(t => t.Page == p);
 	}
 
 	// [UI] BackpackHoverMotion: the hovered item sways gently (rocking and bobbing) or turns slowly, easing in and out
