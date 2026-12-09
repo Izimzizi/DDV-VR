@@ -78,8 +78,8 @@ internal static class UiPass
 	}
 
 	// Dlss end-camera hook, when an eye has finished: keep a copy of its depth buffer (null: none caught this frame).
-	// Copied as it is; with MSAA resolved instead (URP's CopyDepth, its MSAA variant), as a multisampled texture
-	// can't be copied to a single-sample one.
+	// With MSAA the copy is multisampled too (bound as such), and the depth quad reads it with CopyDepth's MSAA
+	// variant (_DEPTH_MSAA_2/4/8), as URP's own copy does.
 	public static void KeepDepth(int eye, RenderTexture depth)
 	{
 		if (!WantsDepth || depthFailed || depth == null)
@@ -88,67 +88,47 @@ internal static class UiPass
 		}
 		int samples = Mathf.Max(1, depth.antiAliasing);
 		RenderTexture k = keptDepth[eye];
-		if (k == null || k.width != depth.width || k.height != depth.height || k.graphicsFormat != depth.graphicsFormat || k.depthStencilFormat != depth.depthStencilFormat)
+		if (k == null || k.width != depth.width || k.height != depth.height || k.graphicsFormat != depth.graphicsFormat || k.depthStencilFormat != depth.depthStencilFormat || k.antiAliasing != samples)
 		{
 			if (k != null)
 			{
 				k.Release();
 				UnityEngine.Object.Destroy(k);
 			}
+			if (samples != 1 && samples != 2 && samples != 4 && samples != 8)
+			{
+				keptDepth[eye] = null;
+				Plugin.L.LogWarning("VR UI depth: MSAA " + samples + "x can't be read - the UI is on top");
+				return;
+			}
 			RenderTextureDescriptor desc = depth.descriptor;
 			desc.useMipMap = false;
 			desc.autoGenerateMips = false;
-			desc.msaaSamples = 1;
-			desc.bindMS = false;
+			desc.msaaSamples = samples;
+			desc.bindMS = samples > 1;
 			desc.enableRandomWrite = false;
 			k = new RenderTexture(desc) { name = eye == 0 ? "VR_LeftWorldDepth" : "VR_RightWorldDepth", hideFlags = HideFlags.DontSave, filterMode = FilterMode.Point };
 			k.Create();
 			keptDepth[eye] = k;
 			if (fill[eye] != null)
 			{
-				fill[eye].sharedMaterial.SetTexture("_CameraDepthAttachment", k);
+				FillLook(fill[eye].sharedMaterial, eye);
 			}
-			Plugin.L.LogInfo("VR UI depth: keeping eye " + eye + "'s world depth (" + depth.width + "x" + depth.height + ", " + depth.graphicsFormat + " / " + depth.depthStencilFormat + (samples > 1 ? ", MSAA " + samples + "x, resolved" : "") + ")");
+			Plugin.L.LogInfo("VR UI depth: keeping eye " + eye + "'s world depth (" + depth.width + "x" + depth.height + ", " + depth.graphicsFormat + " / " + depth.depthStencilFormat
+				+ (samples > 1 ? ", MSAA " + samples + "x, the eye's bound as multisampled " + depth.bindTextureMS : "") + ")");
 		}
 		depthCmd ??= new CommandBuffer { name = "DreamlightVR UI depth" };
 		depthCmd.Clear();
-		if (samples == 1)
-		{
-			depthCmd.CopyTexture(new RenderTargetIdentifier(depth), new RenderTargetIdentifier(k));
-		}
-		else
-		{
-			Material m = ResolveMaterial(eye, samples);
-			if (m == null)
-			{
-				return;
-			}
-			m.SetTexture("_CameraDepthAttachment", depth);
-			depthCmd.SetRenderTarget(new RenderTargetIdentifier(k));
-			depthCmd.DrawProcedural(Matrix4x4.identity, m, 0, MeshTopology.Triangles, 3);
-		}
+		depthCmd.CopyTexture(new RenderTargetIdentifier(depth), new RenderTargetIdentifier(k));
 		Graphics.ExecuteCommandBuffer(depthCmd);
 		keptFrame[eye] = Time.frameCount;
 	}
 
-	private static readonly Material[] resolveMat = new Material[2];
-	private static readonly int[] resolveSamples = new int[2];
-
-	// URP's CopyDepth writing depth (_OUTPUT_DEPTH) from a multisampled depth (_DEPTH_MSAA_2/4/8)
-	private static Material ResolveMaterial(int eye, int samples)
+	// the depth quad's material reads its eye's kept depth, with the MSAA variant matching its samples
+	private static void FillLook(Material m, int eye)
 	{
-		if (resolveMat[eye] != null && resolveSamples[eye] == samples)
-		{
-			return resolveMat[eye];
-		}
-		Shader copy = Shader.Find("Hidden/Universal Render Pipeline/CopyDepth");
-		if (copy == null || (samples != 2 && samples != 4 && samples != 8))
-		{
-			depthFailed = true;
-			Plugin.L.LogWarning("VR UI depth: can't resolve the world's depth (MSAA " + samples + "x" + (copy == null ? ", no CopyDepth shader" : "") + ") - the UI stays on top");
-			return null;
-		}
-		Material m = resolveMat[eye] ?? new Material(copy) { name = "VR_UIDepthResolve" };
+		RenderTexture k = keptDepth[eye];
+		int samples = k != null ? Mathf.Max(1, k.antiAliasing) : 1;
 		foreach (int n in new[] { 2, 4, 8 })
 		{
 			if (n == samples)
@@ -160,13 +140,10 @@ internal static class UiPass
 				m.DisableKeyword("_DEPTH_MSAA_" + n);
 			}
 		}
-		m.EnableKeyword("_OUTPUT_DEPTH");
-		m.SetFloat("_ZWrite", 1f);
-		m.SetVector("_BlitScaleBias", new Vector4(1f, 1f, 0f, 0f));
-		m.SetFloat("_GlobalMipBias", 0f);
-		resolveMat[eye] = m;
-		resolveSamples[eye] = samples;
-		return m;
+		if (k != null)
+		{
+			m.SetTexture("_CameraDepthAttachment", k);
+		}
 	}
 
 	// Dlss begin-camera hook: a UI camera draws its eye's world depth first when it was kept this frame (only that
@@ -298,10 +275,7 @@ internal static class UiPass
 				m.SetFloat("_ZWrite", 1f);
 				m.SetVector("_BlitScaleBias", new Vector4(1f, 1f, 0f, 0f));
 				m.SetFloat("_GlobalMipBias", 0f);
-				if (keptDepth[e] != null)
-				{
-					m.SetTexture("_CameraDepthAttachment", keptDepth[e]);
-				}
+				FillLook(m, e);
 				fill[e] = Quad(e == 0 ? "VR_UIDepthLeft" : "VR_UIDepthRight", m, 0.1f);
 			}
 			Material w = new Material(Canvas.GetDefaultCanvasMaterial()) { name = "VR_UIDepthWipe", renderQueue = 1001, color = new Color(0f, 0f, 0f, 1f) };
