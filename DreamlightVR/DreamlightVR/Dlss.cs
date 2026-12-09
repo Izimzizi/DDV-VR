@@ -142,7 +142,7 @@ internal static class Dlss
 	// native pointers of render textures, fetched once each (GetNativeTexturePtr waits for the render thread)
 	private static readonly Dictionary<IntPtr, (IntPtr ptr, int w, int h)> nativePtrs = new Dictionary<IntPtr, (IntPtr, int, int)>();
 
-	private static int depthId, motionId;
+	private static int depthId, motionId, attachmentId;
 	private static Il2CppSystem.Action<ScriptableRenderContext, Camera> camEndHook;
 	private static string lastProblem;
 
@@ -165,10 +165,11 @@ internal static class Dlss
 		{
 			depthId = Shader.PropertyToID("_CameraDepthTexture");
 			motionId = Shader.PropertyToID("_TaaMotionVectorTex");
+			attachmentId = Shader.PropertyToID("_CameraDepthAttachment");
 			harmony.Patch(AccessTools.Method(typeof(Material), "SetTextureImpl", new Type[] { typeof(int), typeof(Texture) }), prefix: new HarmonyMethod(typeof(Dlss), nameof(SetTexturePre)));
 			camStartHook = DelegateSupport.ConvertDelegate<Il2CppSystem.Action<ScriptableRenderContext, Camera>>((Action<ScriptableRenderContext, Camera>)((ScriptableRenderContext ctx, Camera cam) =>
 			{
-				drawingEye = Wanted || UiPass.WantsDepth ? EyeOf(cam) : -1;
+				drawingEye = EyeOf(cam);
 				UiPass.BeforeCamera(cam);
 			}));
 			Il2CppSystem.Action<ScriptableRenderContext, Camera> b = RenderPipelineManager.beginCameraRendering;
@@ -197,15 +198,19 @@ internal static class Dlss
 	private static void SetTexturePre(Material __instance, int name, Texture value)
 	{
 		int eye = drawingEye;
-		if (eye < 0 || (name != motionId && name != depthId) || value == null)
+		if (eye < 0 || (name != motionId && name != depthId && name != attachmentId) || value == null)
 		{
 			return;
 		}
 		try
 		{
 			Shader sh = __instance.shader;
-			if (sh == null || !sh.name.Contains("TemporalAA"))
+			if (sh == null || name == attachmentId || !sh.name.Contains("TemporalAA"))
 			{
+				if (sh != null && name != motionId)
+				{
+					UiPass.ProbeDepthUser(sh.name, name == attachmentId ? "_CameraDepthAttachment" : "_CameraDepthTexture", value);
+				}
 				return;
 			}
 			RenderTexture rt = value.TryCast<RenderTexture>();

@@ -95,6 +95,22 @@ internal static class UiPass
 		Plugin.L.LogInfo("VR UI depth probe (" + aa + "): global _CameraDepthTexture " + (t == null ? "none" : "'" + t.name + "' " + t.width + "x" + t.height + (rt != null ? ", " + rt.graphicsFormat + " / " + rt.depthStencilFormat + ", created " + rt.IsCreated() : ", not a render texture")));
 	}
 
+	// TEMPORARY: which of the eyes' passes get URP's depth through Material.SetTexture (once per anti-aliasing,
+	// shader and name), to find a depth to draw the UI against without TAA
+	private static readonly System.Collections.Generic.HashSet<string> depthUsers = new System.Collections.Generic.HashSet<string>();
+
+	public static void ProbeDepthUser(string shader, string name, Texture value)
+	{
+		string key = (Plugin.AntiAliasing?.Value ?? "?") + "|" + shader + "|" + name;
+		if (depthUsers.Count > 60 || !depthUsers.Add(key))
+		{
+			return;
+		}
+		RenderTexture rt = value.TryCast<RenderTexture>();
+		Plugin.L.LogInfo("VR UI depth probe (" + (Plugin.AntiAliasing?.Value ?? "?") + "): '" + shader + "' gets " + name + " '" + value.name + "' " + value.width + "x" + value.height
+			+ (rt != null ? ", " + rt.graphicsFormat + " / " + rt.depthStencilFormat : ""));
+	}
+
 	// Dlss end-camera hook, when an eye has finished: keep a copy of its world depth (null: none caught this frame).
 	public static void KeepDepth(int eye, RenderTexture depth)
 	{
