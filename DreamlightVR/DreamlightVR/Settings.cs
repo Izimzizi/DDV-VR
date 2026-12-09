@@ -57,7 +57,7 @@ public partial class Plugin
 	internal static ConfigEntry<bool> Backpack;
 	internal static ConfigEntry<float> BackpackItemSize, BackpackFloatDistance, BackpackTakeAllHold, BackpackThrowSpeed, BackpackUseHold, BackpackEatHold;
 	internal static ConfigEntry<float> BackpackCompanionX, BackpackCompanionY, BackpackCompanionZ, BackpackCompanionTurn, BackpackCompanionTilt;
-	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackLayout /* BackpackLayout2 */;
+	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackLayout /* BackpackLayout2 */;
 	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
 	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater;
 	internal static ConfigEntry<bool> MenusInFirstPerson, HudOnScreen;
@@ -328,6 +328,7 @@ public partial class Plugin
 		BackpackCompanionZ = ui.Number("BackpackCompanionZ", 0f, "The companion's slots moved towards you (cm; - away).");
 		BackpackCompanionTurn = ui.Number("BackpackCompanionTurn", 0f, "The companion's slots face you, then turned this much more (degrees; + to your right).");
 		BackpackCompanionTilt = ui.Number("BackpackCompanionTilt", 0f, "The companion's slots tipped (degrees; + their top away from you).");
+		BackpackFlyBack = ui.Choice("BackpackFlyBack", "Ball", "A bag left behind when you walk away goes back to your back: Ball = it shrinks to a small ball and flies over your shoulder, Bag = the whole bag flies back in an arc.", "Ball", "Bag");
 		BackpackItemsPlace = ui.Choice("BackpackItemsPlace2", "Above", "Where your items float: Front = in front of the bag, Above = over its opening.", "Front", "Above");
 		BackpackLayout = ui.Choice("BackpackLayout2", "Rows", "How a page of slots is laid out: Blocks = two of the game's sets of 7, each a block of 4 over 3; Rows = rows of BackpackSlotsPerRow3, BackpackSlotsPerPage4 a page.", "Blocks", "Rows");
 		BackpackSlotsPerPage = ui.Number("BackpackSlotsPerPage4", 14f, "Rows layout: how many slots show at a time; more slots go on further pages (14: two of the game's sets of 7).");

@@ -66,28 +66,29 @@ becomes that version's section, and the release notes on GitHub are taken from i
   below (up to 7; the ones it can't hold yet dimmed), its picture at the left. Slots carry the game's quest and
   favourite-gift markers. Your hand near an item makes it grow with a light buzz and shows a small playing card over
   it: its kind (quest item, liked gift), its name, the energy it gives and what it sells for with the inventory's
-  own icons and amounts, a meal's stars, and its description (`[UI] BackpackItemCard`), in one of two looks (`[UI]
-  BackpackCardStyle`: Collectible, with the item's kind on a band; Art, with the item's inventory picture in a
-  window); grip there and you hold one (keep the hand on it for half a second and you hold the whole stack, a buzz
-  says so; the slot shows what is left). It stays in your hand while you hold the grip: let go over another slot
-  (yours or the companion's) and it moves there, let go with a throw (faster than 1.5 m/s, away from the bag) and it
-  drops on the ground (the game drops only whole slots, so part of a stack first goes to an empty slot, yours or the
-  companion's; with the bag full only a whole stack can be thrown), let go anywhere else and it flies back to its
-  slot. Keep it at your mouth for 0.4 s to eat it or drink an elixir, one per touch; hold that hand's trigger to use
-  a consumable or open a present (0.8 s; both holds rumble rising from very mild with a ring filling around the
-  item, and nothing is used if you stop sooner) (the trigger doesn't reach the game while you hold an item);
-  anything refused (part of a stack with no free slot, not food, can't be used) gets one clear "no": two short sharp
-  pulses, the game's own can't-drop sound, the item shaking before it flies back, and a few words on what to do
-  instead on the game's tool wheel cloud (its real particle effect, without its flashes), coming out of the bag
-  where the items aren't (in front of it, or above it when the items are in front), drawn over everything. The
-  game's own inventory is opened once out of sight the first time the bag comes out, for eating, dropping and
-  buying. `[UI] Backpack`, `BackpackItemSize`, `BackpackItemsPlace2`, `BackpackLayout2`, `BackpackPanelGap`,
-  `BackpackSlotsPerPage4`, `BackpackSlotsPerRow3`, `BackpackFloatDistance`, `BackpackTakeAllHold`,
-  `BackpackThrowSpeed`, `BackpackUseHold`, `BackpackEatHold`, `BackpackHold`, `BackpackHoldTurn`. The companion's
-  slots go lower under the items, leaving a gap to grab the handle, or at the handle or beside the items (`[UI]
-  BackpackCompanionPlace`), facing you, moved and turned to taste (`[UI] BackpackCompanionX` / `Y` / `Z` / `Turn` /
-  `Tilt`). The items and slots are drawn with the world, so they stay right with the UI drawn apart (`[Camera]
-  UiAntiAliasing`). A bag left behind flies back over your shoulder onto your back when you walk away from it, and
+  own icons and amounts, a meal's stars (the inventory's star, a row of their own), and its description (`[UI]
+  BackpackItemCard`), in one of two looks (`[UI] BackpackCardStyle`: Collectible, with the item's kind on a band;
+  Art, with the item's inventory picture in a window); grip there and you hold one (keep the hand on it for half a
+  second and you hold the whole stack, a buzz says so; the slot shows what is left). It stays in your hand while you
+  hold the grip: let go over another slot (yours or the companion's) and it moves there, let go with a throw (faster
+  than 1.5 m/s, away from the bag) and it drops on the ground (the game drops only whole slots, so part of a stack
+  first goes to an empty slot, yours or the companion's; with the bag full only a whole stack can be thrown), let go
+  anywhere else and it flies back to its slot. Keep it at your mouth for 0.4 s to eat it or drink an elixir, one per
+  touch; hold that hand's trigger to use a consumable or open a present (0.8 s; both holds rumble rising from very
+  mild with a ring filling around the item, and nothing is used if you stop sooner) (the trigger doesn't reach the
+  game while you hold an item); anything refused (part of a stack with no free slot, not food, can't be used) gets
+  one clear "no": two short sharp pulses, the game's own can't-drop sound, the item shaking before it flies back,
+  and a few words on what to do instead on the game's tool wheel cloud (its real particle effect, without its
+  flashes), coming out of the bag where the items aren't (in front of it, or above it when the items are in front),
+  drawn over everything. The game's own inventory is opened once out of sight the first time the bag comes out, for
+  eating, dropping and buying. `[UI] Backpack`, `BackpackItemSize`, `BackpackItemsPlace2`, `BackpackLayout2`,
+  `BackpackPanelGap`, `BackpackSlotsPerPage4`, `BackpackSlotsPerRow3`, `BackpackFloatDistance`,
+  `BackpackTakeAllHold`, `BackpackThrowSpeed`, `BackpackUseHold`, `BackpackEatHold`, `BackpackHold`,
+  `BackpackHoldTurn`. The companion's slots go lower under the items, leaving a gap to grab the handle, or at the
+  handle or beside the items (`[UI] BackpackCompanionPlace`), facing you, moved and turned to taste (`[UI]
+  BackpackCompanionX` / `Y` / `Z` / `Turn` / `Tilt`). The items and slots are drawn with the world, so they stay
+  right with the UI drawn apart (`[Camera] UiAntiAliasing`). A bag left behind goes back to your back when you walk
+  away from it, shrinking to a ball that flies over your shoulder or flying back whole (`[UI] BackpackFlyBack`), and
   stays out while the VR settings are open.
 - **Tool ring**: holding the tool button shows your real tools in a ring around your hand instead of the flat
   wheel; reach into one to pick it (it grows and turns), let go of the button to take it. The stick still works.

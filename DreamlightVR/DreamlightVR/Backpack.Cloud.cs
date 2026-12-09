@@ -285,8 +285,9 @@ internal static partial class Backpack
 		HookEvents();
 		cloudDirty = true;
 		riseArmed = true;
-		// out of the bag: the items wait until the bag is in front of you, then come out slowly, the companion's too
+		// out of the bag: the items come out RiseDelayOut after the bag is taken, a little slower, the companion's too
 		riseOpening = true;
+		openedAt = Time.unscaledTime;
 		distLogAt = Time.unscaledTime + 1f;
 		hovered = null;
 	}
@@ -498,18 +499,17 @@ internal static partial class Backpack
 		// stay in the UI's pass, over everything.
 		SetLayer(cloud, 0);
 		// the items come up out of the bag when it comes out and when the page changes (not when an item changes)
-		riseStart = riseArmed ? (riseOpening ? float.MaxValue : Time.unscaledTime) : -100f;
+		riseStart = riseArmed ? (riseOpening ? openedAt + RiseDelayOut : Time.unscaledTime) : -100f;
 		riseSlow = riseArmed && riseOpening;
 		riseCompanion = riseArmed && riseOpening;
 		riseArmed = riseOpening = false;
 		Plugin.Verbose("Backpack: page " + (page + 1) + " of " + pages + ": " + n + " slots, " + petSlots.Count + " companion slots");
 	}
 
-	// a page change: quick; out of the bag: slower, to be seen
-	private const float RiseTime = 0.4f, RiseStagger = 0.025f, RiseTimeOut = 0.9f, RiseStaggerOut = 0.05f;
-	// the bag counts as in front of you within this angle of your view (degrees), or after this long (s)
-	private const float RiseViewAngle = 40f, RiseWaitMax = 1.5f;
-	private static float riseStart = -100f, riseWaitFrom;
+	// a page change: quick; out of the bag: RiseDelayOut after it is taken (it comes round in front of you), a little
+	// slower
+	private const float RiseTime = 0.4f, RiseStagger = 0.025f, RiseTimeOut = 0.55f, RiseStaggerOut = 0.035f, RiseDelayOut = 0.4f;
+	private static float riseStart = -100f, openedAt;
 	private static bool riseArmed, riseOpening, riseSlow, riseCompanion;
 
 	private static float RiseT => riseSlow ? RiseTimeOut : RiseTime;
@@ -521,21 +521,6 @@ internal static partial class Backpack
 	// each item from the bag's opening up to its place, one after another, in a small arc
 	private static void Rise()
 	{
-		if (riseStart == float.MaxValue)
-		{
-			// waiting for the bag to be in front of you
-			if (riseWaitFrom <= 0f)
-			{
-				riseWaitFrom = Time.unscaledTime;
-			}
-			Transform head = VRRig.I.Head;
-			bool seen = Vector3.Angle(head.forward, BagCentre() - head.position) < RiseViewAngle;
-			if (seen || Time.unscaledTime - riseWaitFrom > RiseWaitMax)
-			{
-				riseStart = Time.unscaledTime;
-				riseWaitFrom = 0f;
-			}
-		}
 		float now = Time.unscaledTime - riseStart;
 		if (now > RiseT + spots.Count * RiseS + 0.1f)
 		{

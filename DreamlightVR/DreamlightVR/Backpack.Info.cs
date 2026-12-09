@@ -244,7 +244,9 @@ internal static partial class Backpack
 	private static Rect energyUv, coinUv;
 	private static Gameloft.UI.AsyncRawImage coinLoader, energyLoader;
 	private static string energyFrom;
-	private static bool energyTried;
+	private static bool energyTried, starTried, starsShown;
+	private static Texture starIcon;
+	private static Rect starUv;
 	private static string energyGlyph;
 	private static TMP_SpriteAsset energySprites;
 	private static bool iconsWhyLogged;
@@ -303,11 +305,17 @@ internal static partial class Backpack
 	// so its eat and sell rows load the inventory's icons (they come in a moment later: IconsTick)
 	private static void GameInfo(ContainerInventory.Types.Slot s, ItemText t)
 	{
-		if ((energyIcon != null || t.Energy <= 0) && (coinIcon != null || t.Price <= 0))
+		if ((energyIcon != null || t.Energy <= 0) && (coinIcon != null || t.Price <= 0) && (starIcon != null || t.Stars <= 0))
 		{
 			return;
 		}
 		Content()?._itemInfo?.Refresh(s.Item, s.State, s.Amount, true, t.Stars, false);
+		// filled for a meal: its stars are in the item info's star list now
+		if (t.Stars > 0 && starIcon == null)
+		{
+			starTried = false;
+			starsShown = true;
+		}
 	}
 
 	// while the card shows: the icons once loaded; the card is built again when one comes in. Energy: the picture the
@@ -316,12 +324,20 @@ internal static partial class Backpack
 	// soft currency's icon (CurrencyItem.SoftCurrencyItem's IconAddress), loaded as the sell row loads it.
 	private static void IconsTick()
 	{
-		if (energyIcon != null && coinIcon != null)
+		if (energyIcon != null && coinIcon != null && (starTried || !starsShown))
 		{
 			return;
 		}
 		bool had = energyIcon != null, hadCoin = coinIcon != null;
 		BackpackItemInfo info = Content()?._itemInfo;
+		if (info != null && starIcon == null && !starTried && starsShown)
+		{
+			StarFromInfo(info);
+			if (starIcon != null)
+			{
+				infoShown = 0;
+			}
+		}
 		if (info != null && energyIcon == null)
 		{
 			Icon(info._eatCurrencyItem, ref energyIcon, ref energyUv);
@@ -445,13 +461,65 @@ internal static partial class Backpack
 
 	private static void UseSprite(Sprite sp)
 	{
-		if (energyIcon != null || sp == null || sp.texture == null)
+		if (energyIcon == null)
+		{
+			FromSprite(sp, ref energyIcon, ref energyUv);
+		}
+	}
+
+	private static void FromSprite(Sprite sp, ref Texture tex, ref Rect uv)
+	{
+		if (sp == null || sp.texture == null)
 		{
 			return;
 		}
 		Rect r = sp.textureRect;
-		energyIcon = sp.texture;
-		energyUv = new Rect(r.x / sp.texture.width, r.y / sp.texture.height, r.width / sp.texture.width, r.height / sp.texture.height);
+		tex = sp.texture;
+		uv = new Rect(r.x / sp.texture.width, r.y / sp.texture.height, r.width / sp.texture.width, r.height / sp.texture.height);
+	}
+
+	// the star the inventory's item info draws a meal's stars with (its StarComponent's images; the list's template
+	// too, inactive): a sprite named so, else the first one; logged once
+	private static void StarFromInfo(BackpackItemInfo info)
+	{
+		if (starTried || info?._stars == null)
+		{
+			return;
+		}
+		// tried for good once the list has been filled for a meal (before that it may hold no star yet)
+		starTried = starsShown;
+		List<string> seen = new List<string>();
+		Sprite first = null;
+		try
+		{
+			foreach (Image im in info._stars.gameObject.GetComponentsInChildren<Image>(true))
+			{
+				if (im == null || im.sprite == null)
+				{
+					continue;
+				}
+				seen.Add(im.name + ": " + im.sprite.name);
+				first ??= im.sprite;
+				if (starIcon == null && im.sprite.name.ToLowerInvariant().Contains("star"))
+				{
+					FromSprite(im.sprite, ref starIcon, ref starUv);
+				}
+			}
+			if (starIcon == null)
+			{
+				FromSprite(first, ref starIcon, ref starUv);
+			}
+		}
+		catch (Exception ex)
+		{
+			Warn("star icon", ex);
+		}
+		if (!starTried && starIcon == null)
+		{
+			return;
+		}
+		starTried = true;
+		Plugin.L.LogInfo("Backpack: the inventory's stars: " + string.Join("; ", seen) + " -> " + (starIcon != null ? starIcon.name : "none"));
 	}
 
 	// the eat row's own picture, by its key or its asset reference
@@ -622,10 +690,6 @@ internal static partial class Backpack
 			string e = energyIcon != null ? t.Energy.ToString() : energyGlyph != null ? energyGlyph + " " + t.Energy : t.Energy + " energy";
 			vals.Add((energyIcon, energyUv, e, new Color(0.62f, 0.92f, 0.5f)));
 		}
-		if (t.Stars > 0)
-		{
-			vals.Add((null, default, t.Stars + (t.Stars == 1 ? " star" : " stars"), new Color(1f, 0.85f, 0.3f)));
-		}
 		if (t.Price > 0)
 		{
 			vals.Add((coinIcon, coinUv, coinIcon != null ? t.Price.ToString() : t.Price + " coins", new Color(1f, 0.88f, 0.55f)));
@@ -633,6 +697,24 @@ internal static partial class Backpack
 		if (vals.Count > 0)
 		{
 			y = ValuesRow(vals, y);
+		}
+		// a meal's stars, a row of their own: the inventory's star picture once each
+		if (t.Stars > 0)
+		{
+			List<(Texture tex, Rect uv, string text, Color color)> stars = new List<(Texture, Rect, string, Color)>();
+			Color gold = new Color(1f, 0.85f, 0.3f);
+			if (starIcon != null)
+			{
+				for (int i = 0; i < t.Stars; i++)
+				{
+					stars.Add((starIcon, starUv, null, gold));
+				}
+			}
+			else
+			{
+				stars.Add((null, default, t.Stars + (t.Stars == 1 ? " star" : " stars"), gold));
+			}
+			y = ValuesRow(stars, y);
 		}
 		// the description
 		if (!string.IsNullOrEmpty(t.Description))
@@ -664,29 +746,42 @@ internal static partial class Backpack
 		return y - h;
 	}
 
-	// icon + amount pairs in one centred row, its top at y
+	// icon + amount pairs in one centred row, its top at y, shrunk to fit the card's inner width; a pair without a text is
+	// an icon alone (the stars), packed closer
 	private static float ValuesRow(List<(Texture tex, Rect uv, string text, Color color)> vals, float y)
 	{
 		const float icon = 0.012f, gap = 0.003f, between = 0.012f, size = 0.065f;
+		GameObject rg = new GameObject("Row");
+		rg.layer = UiPass.Layer;
+		Transform row = rg.transform;
+		row.SetParent(infoBody, false);
 		List<TextMeshPro> texts = new List<TextMeshPro>();
 		float total = 0f;
+		bool iconsOnly = true;
 		foreach (var v in vals)
 		{
-			TextMeshPro t = Text(infoBody, v.text, size, new Vector2(0.1f, icon), Vector3.zero);
-			if (energySprites != null && v.text.Contains("<sprite"))
+			TextMeshPro t = null;
+			float w = 0f;
+			if (!string.IsNullOrEmpty(v.text))
 			{
-				t.spriteAsset = energySprites;
+				iconsOnly = false;
+				t = Text(row, v.text, size, new Vector2(0.1f, icon), Vector3.zero);
+				if (energySprites != null && v.text.Contains("<sprite"))
+				{
+					t.spriteAsset = energySprites;
+				}
+				t.color = v.color;
+				t.alignment = TextAlignmentOptions.Left;
+				w = t.GetPreferredValues(v.text).x;
+				t.rectTransform.sizeDelta = new Vector2(w, icon);
+				OnTop(t, 4403);
 			}
-			t.color = v.color;
-			t.alignment = TextAlignmentOptions.Left;
-			float w = t.GetPreferredValues(v.text).x;
-			t.rectTransform.sizeDelta = new Vector2(w, icon);
-			OnTop(t, 4403);
 			texts.Add(t);
-			total += w + (v.tex != null ? icon + gap : 0f);
+			total += w + (v.tex != null ? icon + (t != null ? gap : 0f) : 0f);
 		}
-		total += between * (vals.Count - 1);
-		float x = -total * 0.5f, mid = y - icon * 0.5f;
+		float space = iconsOnly ? gap : between;
+		total += space * (vals.Count - 1);
+		float x = -total * 0.5f;
 		for (int i = 0; i < vals.Count; i++)
 		{
 			if (vals[i].tex != null)
@@ -694,8 +789,8 @@ internal static partial class Backpack
 				GameObject q = GameObject.CreatePrimitive(PrimitiveType.Quad);
 				UnityEngine.Object.Destroy(q.GetComponent<Collider>());
 				q.layer = UiPass.Layer;
-				q.transform.SetParent(infoBody, false);
-				q.transform.localPosition = new Vector3(x + icon * 0.5f, mid, 0f);
+				q.transform.SetParent(row, false);
+				q.transform.localPosition = new Vector3(x + icon * 0.5f, 0f, 0f);
 				q.transform.localScale = new Vector3(icon, icon, 1f);
 				Material m = OnTopMaterial(4402, Color.white);
 				if (m != null)
@@ -705,13 +800,20 @@ internal static partial class Backpack
 					m.mainTextureOffset = vals[i].uv.position;
 					q.GetComponent<MeshRenderer>().sharedMaterial = m;
 				}
-				x += icon + gap;
+				x += icon + (texts[i] != null ? gap : 0f);
 			}
-			float w = texts[i].rectTransform.sizeDelta.x;
-			texts[i].transform.localPosition = new Vector3(x + w * 0.5f, mid, 0f);
-			x += w + between;
+			if (texts[i] != null)
+			{
+				float w = texts[i].rectTransform.sizeDelta.x;
+				texts[i].transform.localPosition = new Vector3(x + w * 0.5f, 0f, 0f);
+				x += w;
+			}
+			x += space;
 		}
-		return y - icon - 0.002f;
+		float k = Mathf.Min(1f, (CardWidth - 2f * CardPad) / Mathf.Max(1e-4f, total));
+		row.localScale = new Vector3(k, k, 1f);
+		row.localPosition = new Vector3(0f, y - icon * k * 0.5f, 0f);
+		return y - icon * k - 0.003f;
 	}
 
 	// ---- the art window's picture: the item's inventory icon, loaded as the inventory loads it (an AsyncRawImage on

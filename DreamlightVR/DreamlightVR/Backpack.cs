@@ -96,8 +96,12 @@ internal static partial class Backpack
 		state = State.InHand;
 	}
 
-	// ---- flying back: a bag left behind when you walk [UI] BackpackFloatDistance away flies over your shoulder to
-	// your back (eased, quicker for a shorter way), its items put away first ----
+	// ---- flying back: a bag left behind when you walk [UI] BackpackFloatDistance away goes back to your back, its
+	// items put away first. [UI] BackpackFlyBack: Ball = it shrinks to a small ball where it is, then flies up and over
+	// the shoulder on its side onto your back; Bag = the whole bag flies at you in an arc (eased, quicker for a shorter
+	// way) ----
+
+	private const float BallShrink = 0.3f, BallSize = 0.22f;
 
 	private static float flyStart = -1f, flyTime;
 	private static Vector3 flyFrom;
@@ -114,7 +118,13 @@ internal static partial class Backpack
 		}
 		flyStart = Time.unscaledTime;
 		flyFrom = hangAt;
-		flyTime = Mathf.Clamp(0.45f + (BackSpot() - flyFrom).magnitude / VRRig.S * 0.15f, 0.45f, 1.1f);
+		flyBall = Plugin.BackpackFlyBack.Value == "Ball";
+		flyBodyFrom = root.position;
+		flyTime = Mathf.Clamp(0.45f + (BackSpot() - flyFrom).magnitude / VRRig.S * 0.15f, 0.45f, 1.1f) + (flyBall ? BallShrink : 0f);
+		// over the shoulder on the bag's side
+		Transform head = VRRig.I.Head;
+		Quaternion yaw = Quaternion.Euler(0f, head.eulerAngles.y, 0f);
+		flySide = (Quaternion.Inverse(yaw) * (flyFrom - head.position)).x >= 0f ? 1f : -1f;
 	}
 
 	// behind your head, a little down: where the bag goes onto your back
@@ -125,10 +135,43 @@ internal static partial class Backpack
 		return head.position + yaw * new Vector3(0f, -0.2f, -0.25f) * VRRig.S;
 	}
 
-	// while flying, the handle on its way (an arc: up over the way, then down onto your back)
+	private static bool flyBall;
+	private static float flySide = 1f;
+	private static Vector3 flyBodyFrom;
+
+	// Ball, after Hang: the bag shrunk to a ball, then on its way over your shoulder (a curve through a point above it)
+	private static void BallPlace()
+	{
+		if (flyStart < 0f || !flyBall)
+		{
+			return;
+		}
+		float s = VRRig.S;
+		float since = Time.unscaledTime - flyStart;
+		if (since < BallShrink)
+		{
+			float u = since / BallShrink;
+			// a little squeeze before it goes
+			root.localScale = Vector3.one * (s * Mathf.Lerp(1f, BallSize, u * u * (3f - 2f * u)));
+			root.position = flyBodyFrom;
+			return;
+		}
+		float t = Mathf.Clamp01((since - BallShrink) / Mathf.Max(0.05f, flyTime - BallShrink));
+		float e = t * t * (3f - 2f * t);
+		Transform head = VRRig.I.Head;
+		Quaternion yaw = Quaternion.Euler(0f, head.eulerAngles.y, 0f);
+		Vector3 over = head.position + yaw * new Vector3(0.3f * flySide, 0.4f, 0.05f) * s;
+		Vector3 a = Vector3.Lerp(flyBodyFrom, over, e), b = Vector3.Lerp(over, BackSpot(), e);
+		root.position = Vector3.Lerp(a, b, e);
+		// smaller still as it lands
+		root.localScale = Vector3.one * (s * BallSize * Mathf.Lerp(1f, 0.5f, e));
+		root.rotation = Quaternion.AngleAxis(since * 540f, Vector3.up) * yaw;
+	}
+
+	// Bag: while flying, the handle on its way (an arc: up over the way, then down onto your back)
 	private static void FlyPlace()
 	{
-		if (flyStart < 0f)
+		if (flyStart < 0f || flyBall)
 		{
 			return;
 		}
@@ -282,6 +325,7 @@ internal static partial class Backpack
 		{
 			FlyPlace();
 			Hang();
+			BallPlace();
 			if (flyStart < 0f)
 			{
 				CloudPlace();
