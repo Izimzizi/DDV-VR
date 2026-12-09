@@ -26,6 +26,8 @@ internal static partial class Backpack
 		public float Owed;
 		public int Frames;
 		public float Life = -1f;
+		// the effect's growing over a puff's life (GrowthOf)
+		public float[] Grow;
 		public Material Flat;
 		public float Alpha;
 	}
@@ -325,6 +327,122 @@ internal static partial class Backpack
 			main.startSpeedMultiplier = 0f;
 		}
 		c.Count = -1;
+		c.Grow = GrowthOf(c.Particles.Length > 0 ? c.Particles[0] : null);
+	}
+
+	// Placing the puffs straight in the particle buffer's memory (PlaceRaw), not through the interop's getters and
+	// setters (about 8 trips into the game per puff): Unity 6's Particle is 132 bytes, position at 0x0, velocity at
+	// 0xC, start size at 0x54, remaining life at 0x6C, start life at 0x70 (.decomp DiffableCs ParticleSystem.cs).
+	// Checked once against the setters (RawOk); if the layout differs (a game update), the old way is used.
+	private const int ParticleBytes = 0x84;
+	private static int rawState;
+
+	private static unsafe bool RawOk()
+	{
+		if (rawState != 0)
+		{
+			return rawState > 0;
+		}
+		rawState = -1;
+		try
+		{
+			int size = System.Runtime.InteropServices.Marshal.SizeOf<ParticleSystem.Particle>();
+			var buf = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<ParticleSystem.Particle>(2);
+			ParticleSystem.Particle q = new ParticleSystem.Particle();
+			q.position = new Vector3(1.5f, 2.5f, 3.5f);
+			q.velocity = new Vector3(4.5f, 5.5f, 6.5f);
+			q.startSize = 0.75f;
+			q.startLifetime = 9.5f;
+			q.remainingLifetime = 8.5f;
+			buf[1] = q;
+			float* f = (float*)((byte*)RawStart(buf) + ParticleBytes);
+			bool ok = size == ParticleBytes && f[0] == 1.5f && f[1] == 2.5f && f[2] == 3.5f && f[3] == 4.5f && f[5] == 6.5f
+				&& f[0x54 / 4] == 0.75f && f[0x6C / 4] == 8.5f && f[0x70 / 4] == 9.5f;
+			rawState = ok ? 1 : -1;
+			Plugin.L.LogInfo("Backpack: cloud puffs placed " + (ok ? "in the particle memory (layout checked)" : "through the interop (the particle layout isn't the expected one: " + size + " bytes)"));
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("Backpack: cloud puffs placed through the interop (the layout check failed: " + ex.Message + ")");
+		}
+		return rawState > 0;
+	}
+
+	// the first element of an IL2CPP array: after its header (class, monitor, bounds, length)
+	private static IntPtr RawStart(Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<ParticleSystem.Particle> a)
+	{
+		return a.Pointer + 4 * IntPtr.Size;
+	}
+
+	// the effect's own growing over a puff's life (its size over lifetime, which can't be read or switched off here),
+	// sampled once through GetCurrentSize: GrowSteps + 1 values over the age 0..1
+	private const int GrowSteps = 32;
+
+	private static float[] GrowthOf(ParticleSystem ps)
+	{
+		if (ps == null)
+		{
+			return null;
+		}
+		try
+		{
+			float[] g = new float[GrowSteps + 1];
+			ParticleSystem.Particle q = new ParticleSystem.Particle();
+			q.startSize = 1f;
+			q.startLifetime = 1f;
+			for (int k = 0; k <= GrowSteps; k++)
+			{
+				q.remainingLifetime = Mathf.Max(1e-4f, 1f - (float)k / GrowSteps);
+				g[k] = Mathf.Max(1e-3f, q.GetCurrentSize(ps));
+			}
+			return g;
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("Backpack: the cloud's growing couldn't be read: " + ex.Message);
+			return null;
+		}
+	}
+
+	private static unsafe void PlaceRaw(CloudBack c, int n, float r, float band, float want, float speed, float dt)
+	{
+		byte* b = (byte*)RawStart(ringBuf);
+		float[] grow = c.Grow;
+		for (int i = 0; i < n; i++, b += ParticleBytes)
+		{
+			float* p = (float*)b;
+			float f = Mathf.Sqrt(p[0] * p[0] + p[1] * p[1]) / r;
+			float a;
+			if (f < 1f - band - 0.02f || f > 1f + band + 0.02f)
+			{
+				a = f < 0.5f ? UnityEngine.Random.Range(0f, Mathf.PI * 2f) : Mathf.Atan2(p[1], p[0]);
+				f = 1f + UnityEngine.Random.Range(-band, band);
+			}
+			else
+			{
+				a = Mathf.Atan2(p[1], p[0]);
+			}
+			float own = band > 1e-4f ? 1f + 0.4f * (f - 1f) / band : 1f;
+			a += speed * own * dt;
+			float rf = r * f;
+			p[0] = Mathf.Cos(a) * rf;
+			p[1] = Mathf.Sin(a) * rf;
+			p[2] = 0f;
+			p[3] = 0f;
+			p[4] = 0f;
+			p[5] = 0f;
+			// its size now: the start size divided by the effect's growing at its age
+			float left = *(float*)(b + 0x6C);
+			float all = *(float*)(b + 0x70);
+			float age = all > 1e-5f ? Mathf.Clamp01(1f - left / all) * GrowSteps : 0f;
+			int k = Mathf.Min((int)age, GrowSteps - 1);
+			float g = Mathf.Lerp(grow[k], grow[k + 1], age - k);
+			float s = Mathf.Clamp(want / g, want * 0.1f, want * 3f);
+			float* size = (float*)(b + 0x54);
+			size[0] = s;
+			size[1] = s;
+			size[2] = s;
+		}
 	}
 
 	private static Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<ParticleSystem.Particle> ringBuf;
@@ -375,6 +493,12 @@ internal static partial class Backpack
 				em.rateOverTime = new ParticleSystem.MinMaxCurve(count * 0.7f);
 			}
 			int n = ps.GetParticles(ringBuf);
+			if (RawOk() && c.Grow != null)
+			{
+				PlaceRaw(c, n, r, band, want, speed, dt);
+				ps.SetParticles(ringBuf, n);
+				continue;
+			}
 			for (int i = 0; i < n; i++)
 			{
 				ParticleSystem.Particle q = ringBuf[i];

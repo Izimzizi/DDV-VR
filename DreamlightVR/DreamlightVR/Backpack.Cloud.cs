@@ -1065,7 +1065,7 @@ internal static partial class Backpack
 		}
 		float span = now - perfFrom;
 		Plugin.L.LogInfo("Backpack: perf, slots " + Plugin.BackpackSlotLook.Value
-			+ (Plugin.BackpackSlotLook.Value == "Cloud" ? " (placed every " + Mathf.Clamp(Mathf.RoundToInt(Plugin.BackpackCloudEvery.Value), 1, 4) + " frames, life pace " + Plugin.BackpackCloudLife.Value.ToString("F2") + ")" : "") + ": " + perfFrames + " frames in " + span.ToString("F1") + " s, "
+			+ (Plugin.BackpackSlotLook.Value == "Cloud" ? " (placed every " + Mathf.Clamp(Mathf.RoundToInt(Plugin.BackpackCloudEvery.Value), 1, 4) + " frames, life pace " + Plugin.BackpackCloudLife.Value.ToString("F2") + (rawState > 0 ? ", in memory" : ", through the interop") + ")" : "") + ": " + perfFrames + " frames in " + span.ToString("F1") + " s, "
 			+ (span * 1000f / Mathf.Max(1, perfFrames)).ToString("F2") + " ms a frame (worst " + (perfWorst * 1000f).ToString("F1") + " ms), "
 			+ spots.Count + " slots, " + rings + " cloud rings (" + systems + " particle systems, " + puffs + " puffs), placing the puffs "
 			+ (perfRingTicks / Mathf.Max(1, perfFrames)).ToString("F3") + " ms a frame");
