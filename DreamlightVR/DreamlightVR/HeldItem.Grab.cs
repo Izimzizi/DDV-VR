@@ -125,8 +125,15 @@ internal static partial class HeldItem
 		int loose = looseT.Count;
 		CollectHeld(grabObjs);
 		float now = Time.unscaledTime;
+		AppearTrace(grabObjs.Count == 0 ? "nothing shown in the hand" : "in the hand");
 		if (grabObjs.Count == 0)
 		{
+			// only effects in the hand (the game's summon effect, before the tool itself shows): kept from drawing
+			// for a moment, or they flash at your hand
+			if (EffectsOnlyInHand(now))
+			{
+				HideCarried();
+			}
 			// put away (not just a frame or two out of the hand)
 			if (now - grabLastSeen > PutAwaySeconds)
 			{
@@ -141,6 +148,7 @@ internal static partial class HeldItem
 		// log: "Grab:  floats" with no name, then the pickaxe picked again).
 		if (NewInHand())
 		{
+			TraceStart();
 			string item = ItemName(itemHand);
 			if (item.Length > 0 && item != HeldName)
 			{
@@ -151,6 +159,7 @@ internal static partial class HeldItem
 		if (HeldName.Length == 0)
 		{
 			// not known yet: hidden (scales put back after the frame)
+			HideCarried();
 			foreach (Transform t in grabObjs)
 			{
 				Remember(t);

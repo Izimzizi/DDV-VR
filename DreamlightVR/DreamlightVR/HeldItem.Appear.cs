@@ -59,6 +59,7 @@ internal static partial class HeldItem
 		still.Clear();
 		pickSettled = false;
 		pickAllKept = true;
+		TraceStart();
 		appearFrom = -1f;
 	}
 
@@ -236,6 +237,7 @@ internal static partial class HeldItem
 		float f;
 		if (ToolHidden)
 		{
+			HideCarried();
 			f = 0.001f;
 		}
 		else if (appearFrom >= 0f && Time.unscaledTime - appearFrom < AppearTime)

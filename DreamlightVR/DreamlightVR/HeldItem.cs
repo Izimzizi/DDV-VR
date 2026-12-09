@@ -560,6 +560,7 @@ internal static partial class HeldItem
 		ToolReel.EndOfFrame();
 		RodModel.EndOfFrame();
 		HideHookString();
+		UnhideCarried();
 		for (int i = undoT.Count - 1; i >= 0; i--)
 		{
 			try
