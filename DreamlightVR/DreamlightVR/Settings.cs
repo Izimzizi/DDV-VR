@@ -56,7 +56,7 @@ public partial class Plugin
 	// [UI]: screens, panels, prompts, the tool ring and the backpack
 	internal static ConfigEntry<bool> Backpack;
 	internal static ConfigEntry<float> BackpackItemSize, BackpackFloatDistance, BackpackTakeAllHold, BackpackThrowSpeed, BackpackUseHold, BackpackEatHold;
-	internal static ConfigEntry<float> BackpackCompanionX, BackpackCompanionY, BackpackCompanionZ, BackpackCompanionTurn, BackpackCompanionTilt, BackpackCardOpacity, BackpackSplitPull;
+	internal static ConfigEntry<float> BackpackCompanionX, BackpackCompanionY, BackpackCompanionZ, BackpackCompanionTurn, BackpackCompanionTilt, BackpackCardOpacity, BackpackSplitPull, BackpackCloudRadius, BackpackCloudBand, BackpackCloudPuff, BackpackCloudCount, BackpackCloudSpeed;
 	internal static ConfigEntry<string> BackpackHold, BackpackHoldTurn, BackpackItemsPlace /* BackpackItemsPlace2 */, BackpackItemCard, BackpackCardStyle, BackpackCompanionPlace, BackpackFlyBack, BackpackHoverMotion, BackpackMarkerPlace, BackpackSlotLook, BackpackLayout /* BackpackLayout2 */;
 	internal static ConfigEntry<float> BackpackSlotsPerPage /* BackpackSlotsPerPage4 */, BackpackSlotsPerRow /* BackpackSlotsPerRow3 */, BackpackPanelGap;
 	internal static ConfigEntry<bool> ToolRing, WorldPrompts, VRButtonPictures, TouchMenus, MenuTheater;
@@ -333,7 +333,12 @@ public partial class Plugin
 		BackpackSplitPull = ui.Number("BackpackSplitPull", 0.4f, "Splitting a stack (grip at a held stack with your other hand and pull apart): this far apart (metres, from where you gripped) takes all but one.");
 		BackpackHoverMotion = ui.Choice("BackpackHoverMotion", "Sway", "The item your hand is at: Sway = it rocks and bobs gently, Spin = it turns slowly, Off = still.", "Sway", "Spin", "Off");
 		BackpackMarkerPlace = ui.Choice("BackpackMarkerPlace", "Front", "The quest, gift and amount markers on the items: Front = a little in front of its middle; Clear = further in front, clear of the item; Beside = at its middle.", "Front", "Clear", "Beside");
-		BackpackSlotLook = ui.Choice("BackpackSlotLook", "Ring", "What marks each slot in the bag (a test): Ring = a faint disc, Cloud = a puff of the tool wheel's cloud.", "Ring", "Cloud");
+		BackpackCloudRadius = ui.Number("BackpackCloudRadius", 0.42f, "Cloud slots: the ring's radius, times the item size.");
+		BackpackCloudBand = ui.Number("BackpackCloudBand", 0.06f, "Cloud slots: how far each puff may sit off the ring line, as a part of its radius (0.06 = 6%).");
+		BackpackCloudPuff = ui.Number("BackpackCloudPuff", 0.19f, "Cloud slots: each puff's size, times the item size.");
+		BackpackCloudCount = ui.Number("BackpackCloudCount", 20f, "Cloud slots: the most puffs on a ring at once (new ones come at 0.7 of this a second).");
+		BackpackCloudSpeed = ui.Number("BackpackCloudSpeed", 1.3f, "Cloud slots: how fast the puffs go round (turns of a radian a second, on average; each its own).");
+		BackpackSlotLook = ui.Choice("BackpackSlotLook", "Ring", "What marks each slot in the bag (a test): Ring = a faint disc, Cloud = a ring of the tool wheel's cloud circling it (BackpackCloud*).", "Ring", "Cloud");
 		BackpackItemsPlace = ui.Choice("BackpackItemsPlace2", "Above", "Where your items float: Front = in front of the bag, Above = over its opening.", "Front", "Above");
 		BackpackLayout = ui.Choice("BackpackLayout2", "Rows", "How a page of slots is laid out: Blocks = two of the game's sets of 7, each a block of 4 over 3; Rows = rows of BackpackSlotsPerRow3, BackpackSlotsPerPage4 a page.", "Blocks", "Rows");
 		BackpackSlotsPerPage = ui.Number("BackpackSlotsPerPage4", 14f, "Rows layout: how many slots show at a time; more slots go on further pages (14: two of the game's sets of 7).");

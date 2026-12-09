@@ -102,6 +102,8 @@ internal static partial class Backpack
 	private static bool cloudDirty = true;
 	private static string markersBuilt;
 	private static Spot hovered;
+	// per hand: the slot its held item would go to on letting go
+	private static readonly Spot[] dropAt = new Spot[2];
 	private static readonly bool[] tabArmed = { true, true };
 	private static Material discMat;
 	private static TMP_FontAsset font;
@@ -655,7 +657,7 @@ internal static partial class Backpack
 		// tool wheel's cloud around it, circling it
 		if (Plugin.BackpackSlotLook.Value == "Cloud")
 		{
-			spot.Ring = MakeCloud(spot.T, Vector3.forward * size * 0.4f, Vector2.zero, 3000, false, 0, size * 0.42f);
+			spot.Ring = MakeCloud(spot.T, Vector3.forward * size * 0.4f, Vector2.zero, 3000, false, 0, size);
 		}
 		if (spot.Ring == null)
 		{
@@ -953,10 +955,29 @@ internal static partial class Backpack
 		{
 			hovered = null;
 		}
+		// a held item over another slot: that slot grows too, where letting go puts it
+		foreach (Hand h in new[] { Hand.Main, Hand.Off })
+		{
+			Held hd = Free(h) ? held[(int)h] : null;
+			Spot to = hd != null ? SpotAtHand(h) : null;
+			if (to != null && to.Slot.Index == hd.Slot)
+			{
+				to = null;
+			}
+			if (to != dropAt[(int)h])
+			{
+				dropAt[(int)h] = to;
+				if (to != null)
+				{
+					Controls.Haptic(h, 0.25f, 0.02f);
+				}
+			}
+		}
 		float dt = Time.unscaledDeltaTime;
 		foreach (Spot sp in spots)
 		{
-			sp.Grow = Mathf.MoveTowards(sp.Grow, sp == hovered ? 1f : 0f, dt * 6f);
+			bool grow = sp == hovered || sp == dropAt[0] || sp == dropAt[1];
+			sp.Grow = Mathf.MoveTowards(sp.Grow, grow ? 1f : 0f, dt * 6f);
 			float k = (1f + 0.3f * sp.Grow) * RiseScale(sp);
 			sp.T.localScale = new Vector3(k, k, k);
 			HoverMotion(sp, dt);

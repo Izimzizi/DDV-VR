@@ -19,8 +19,9 @@ internal static partial class Backpack
 	{
 		public Transform T;
 		public ParticleSystem[] Particles;
-		// bound to a ring of this radius (0: not)
+		// bound to a ring: its slot's item size (0: not); the puff count set
 		public float Ring;
+		public int Count;
 		public Material Flat;
 		public float Alpha;
 	}
@@ -302,29 +303,25 @@ internal static partial class Backpack
 		return c;
 	}
 
-	// a cloud bound to a ring of radius r around its middle (its parent's plane): the game strips the particle modules'
-	// setters (shape, velocity), so its puffs are put on the ring by hand each frame (RingTick): a new one (still near
-	// the middle) gets a random place on it and a distance from the middle of 0.94 to 1.06 r, which also sets its speed
-	// round (each its own); small (RingPuff r across, all its life) so each slot's ring stays apart from its neighbours'
-	private static void BindToRing(CloudBack c, float r)
+	// a cloud bound to a ring around its middle (its parent's plane), for a slot of item size `size`: the game strips the
+	// particle modules' setters (shape, velocity), so its puffs are put on the ring by hand each frame (RingTick). Its
+	// look follows [UI] BackpackCloudRadius / Band / Puff / Count / Speed live: a new puff (still near the middle) gets
+	// a random place on the ring and a distance from the middle within the band, which also sets its speed round (each
+	// its own); each keeps its size all its life.
+	private static void BindToRing(CloudBack c, float size)
 	{
-		c.Ring = r;
+		c.Ring = size;
 		foreach (ParticleSystem ps in c.Particles)
 		{
 			ps.transform.localPosition = Vector3.zero;
 			ps.transform.localRotation = Quaternion.identity;
 			ps.transform.localScale = Vector3.one;
 			ParticleSystem.MainModule main = ps.main;
-			main.maxParticles = 20;
-			main.startSizeMultiplier = r * RingPuff;
+			main.startSizeMultiplier = size * Plugin.BackpackCloudPuff.Value;
 			main.startSpeedMultiplier = 0f;
-			ParticleSystem.EmissionModule em = ps.emission;
-			em.rateOverTime = new ParticleSystem.MinMaxCurve(14f);
 		}
+		c.Count = -1;
 	}
-
-	// a ring puff's size, times the ring's radius
-	private const float RingPuff = 0.45f;
 
 	private static Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<ParticleSystem.Particle> ringBuf;
 
@@ -335,42 +332,59 @@ internal static partial class Backpack
 			return;
 		}
 		float dt = Time.unscaledDeltaTime;
-		ringBuf ??= new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<ParticleSystem.Particle>(64);
+		float r = c.Ring * Mathf.Max(0.01f, Plugin.BackpackCloudRadius.Value);
+		float band = Mathf.Clamp(Plugin.BackpackCloudBand.Value, 0f, 0.45f);
+		float want = c.Ring * Mathf.Max(0.005f, Plugin.BackpackCloudPuff.Value);
+		float speed = Plugin.BackpackCloudSpeed.Value;
+		int count = Mathf.Clamp(Mathf.RoundToInt(Plugin.BackpackCloudCount.Value), 1, 200);
+		if (ringBuf == null || ringBuf.Length < count)
+		{
+			ringBuf = new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<ParticleSystem.Particle>(Mathf.Max(64, count));
+		}
 		foreach (ParticleSystem ps in c.Particles)
 		{
 			if (ps == null || ps.WasCollected)
 			{
 				continue;
 			}
+			if (c.Count != count)
+			{
+				ParticleSystem.MainModule main = ps.main;
+				main.maxParticles = count;
+				ParticleSystem.EmissionModule em = ps.emission;
+				em.rateOverTime = new ParticleSystem.MinMaxCurve(count * 0.7f);
+			}
 			int n = ps.GetParticles(ringBuf);
 			for (int i = 0; i < n; i++)
 			{
 				ParticleSystem.Particle q = ringBuf[i];
 				Vector3 pos = q.position;
-				float f = new Vector2(pos.x, pos.y).magnitude / c.Ring;
+				float f = new Vector2(pos.x, pos.y).magnitude / r;
 				float a;
-				if (f < 0.5f)
+				if (f < 1f - band - 0.02f || f > 1f + band + 0.02f)
 				{
-					a = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-					f = UnityEngine.Random.Range(0.94f, 1.06f);
+					// new (born in the middle), or left out by a change of the ring
+					a = f < 0.5f ? UnityEngine.Random.Range(0f, Mathf.PI * 2f) : Mathf.Atan2(pos.y, pos.x);
+					f = 1f + UnityEngine.Random.Range(-band, band);
 				}
 				else
 				{
 					a = Mathf.Atan2(pos.y, pos.x);
 				}
-				a += (0.8f + (f - 0.94f) / 0.12f) * dt;
-				q.position = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * (c.Ring * f);
-				// the same size all its life: the effect's own growing (its size over lifetime can't be switched off
-				// here) undone
-				float want = c.Ring * RingPuff;
+				// 0.6 to 1.4 times the speed, by its place in the band
+				float own = band > 1e-4f ? 1f + 0.4f * (f - 1f) / band : 1f;
+				a += speed * own * dt;
+				q.position = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * (r * f);
+				q.velocity = Vector3.zero;
+				// the effect's own growing (its size over lifetime can't be switched off here) undone
 				q.startSize = want;
 				float grown = q.GetCurrentSize(ps) / want;
 				q.startSize = grown > 1e-3f ? Mathf.Clamp(want / grown, want * 0.1f, want * 3f) : want;
-				q.velocity = Vector3.zero;
 				ringBuf[i] = q;
 			}
 			ps.SetParticles(ringBuf, n);
 		}
+		c.Count = count;
 	}
 
 	private static Vector2 CloudSize(CloudBack c, Transform parent)
