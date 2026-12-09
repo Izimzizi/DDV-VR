@@ -159,11 +159,7 @@ internal static class Dlss
 	private static readonly RenderTexture[] caughtAttachment = new RenderTexture[2];
 	private static readonly int[] attachmentFrame = { -1, -1 };
 
-	// Else URP's depth texture handed to any other pass: with MSAA and a depth prepass (SSAO on) URP makes the depth
-	// texture in that prepass and skips CopyDepth
-	private static readonly RenderTexture[] caughtAnyDepth = new RenderTexture[2];
-	private static readonly int[] anyDepthFrame = { -1, -1 };
-	private static readonly string[] depthSource = new string[2];
+
 
 	// the eye URP is drawing now (between begin- and endCameraRendering), -1 = none
 	private static int drawingEye = -1;
@@ -231,12 +227,6 @@ internal static class Dlss
 			}
 			if (!sh.name.Contains("TemporalAA"))
 			{
-				if (name == depthId)
-				{
-					caughtAnyDepth[eye] = value.TryCast<RenderTexture>();
-					anyDepthFrame[eye] = Time.frameCount;
-					depthSource[eye] = sh.name;
-				}
 				return;
 			}
 			RenderTexture rt = value.TryCast<RenderTexture>();
@@ -397,13 +387,23 @@ internal static class Dlss
 	{
 		try
 		{
-			// the eye's world depth (its depth buffer, caught from URP's CopyDepth pass this frame) kept for its UI picture
+			// the eye's world depth (its depth buffer) kept for its UI picture
 			int e = UiPass.WantsDepth ? EyeOf(cam) : -1;
 			if (e >= 0)
 			{
+				// URP's own handle of the camera's depth buffer (render graph), still the eye's as it finishes; it is there
+				// whatever passes ran (with MSAA and SSAO's depth prepass URP skips CopyDepth)
+				RenderTexture own = null;
+				try
+				{
+					own = UniversalRenderer.m_RenderGraphCameraDepthHandle?.rt;
+				}
+				catch
+				{
+				}
 				int f = Time.frameCount;
-				UiPass.KeepDepth(e, attachmentFrame[e] == f ? caughtAttachment[e] : anyDepthFrame[e] == f ? caughtAnyDepth[e] : caughtFrame[e] == f ? caughtDepth[e] : null,
-					attachmentFrame[e] == f ? "URP's CopyDepth" : anyDepthFrame[e] == f ? "'" + depthSource[e] + "'" : caughtFrame[e] == f ? "URP's TAA" : "none");
+				UiPass.KeepDepth(e, own ?? (attachmentFrame[e] == f ? caughtAttachment[e] : null),
+					own != null ? "URP's depth buffer handle '" + own.name + "'" : attachmentFrame[e] == f ? "URP's CopyDepth" : "none");
 			}
 		}
 		catch (Exception ex)
