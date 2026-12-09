@@ -51,6 +51,8 @@ internal static partial class Backpack
 		public Transform Inner;
 		public bool HasModel;
 		public float Grow;
+		// [UI] BackpackSlotLook Cloud: the cloud ring around it
+		public CloudBack Ring;
 		// the model's place in the spot, and its turn while hovered ([UI] BackpackHoverMotion Spin)
 		public Vector3 InnerPos;
 		public Quaternion InnerRot = Quaternion.identity;
@@ -649,9 +651,13 @@ internal static partial class Backpack
 			Bar(spot.T, new Vector2(size * 0.9f, size * 0.06f), -45f, new Color(1f, 1f, 1f, 0.22f));
 			return spot;
 		}
-		// a faint ring: an empty slot, or the place of an item; or ([UI] BackpackSlotLook Cloud, a test) a puff of the
-		// tool wheel's cloud behind it
-		if (Plugin.BackpackSlotLook.Value != "Cloud" || MakeCloud(spot.T, Vector3.forward * size * 0.4f, new Vector2(size * 1.1f, size * 1.1f), 3000, false, 0) == null)
+		// a faint ring: an empty slot, or the place of an item; or ([UI] BackpackSlotLook Cloud, a test) a ring of the
+		// tool wheel's cloud around it, circling it
+		if (Plugin.BackpackSlotLook.Value == "Cloud")
+		{
+			spot.Ring = MakeCloud(spot.T, Vector3.forward * size * 0.4f, Vector2.zero, 3000, false, 0, size * 0.55f);
+		}
+		if (spot.Ring == null)
 		{
 			Quad(spot.T, "Ring", new Vector2(size * 1.2f, size * 1.2f), new Color(1f, 1f, 1f, s.Id != 0 ? 0.08f : 0.18f), Vector3.forward * size * 0.4f);
 		}
@@ -954,6 +960,7 @@ internal static partial class Backpack
 			float k = (1f + 0.3f * sp.Grow) * RiseScale(sp);
 			sp.T.localScale = new Vector3(k, k, k);
 			HoverMotion(sp, dt);
+			RingTick(sp.Ring);
 		}
 	}
 

@@ -19,6 +19,8 @@ internal static partial class Backpack
 	{
 		public Transform T;
 		public ParticleSystem[] Particles;
+		// bound to a ring of this radius (0: not)
+		public float Ring;
 		public Material Flat;
 		public float Alpha;
 	}
@@ -184,7 +186,7 @@ internal static partial class Backpack
 
 	// the tool wheel's cloud (its puffs only), at `at` in parent, grown to cover `cover` (its local size); onTop: over
 	// everything; null when the game's effect can't be found
-	private static CloudBack MakeCloud(Transform parent, Vector3 at, Vector2 cover, int queue, bool onTop, int layer)
+	private static CloudBack MakeCloud(Transform parent, Vector3 at, Vector2 cover, int queue, bool onTop, int layer, float ring = 0f)
 	{
 		GameObject fx = WheelCloud();
 		if (fx == null)
@@ -261,6 +263,21 @@ internal static partial class Backpack
 				}
 			}
 		}
+		if (ring > 0f)
+		{
+			// bound to a ring: its puffs circle it, none drifting off
+			c.T.SetParent(parent, false);
+			c.T.localPosition = at;
+			c.T.localRotation = Quaternion.identity;
+			c.T.localScale = Vector3.one;
+			BindToRing(c, ring);
+			foreach (ParticleSystem ps in c.Particles)
+			{
+				ps.Play(true);
+			}
+			RingTick(c);
+			return c;
+		}
 		// its size once settled (measured once, on its own at scale 1), then grown (never shrunk) to cover
 		if (cloudNatural == null)
 		{
@@ -283,6 +300,68 @@ internal static partial class Backpack
 				+ natural.ToString("F3") + " m, grown x" + grow.ToString("F2") + " to cover " + cover.ToString("F3") + " m");
 		}
 		return c;
+	}
+
+	// a cloud bound to a ring of radius r around its middle (its parent's plane): the game strips the particle modules'
+	// setters (shape, velocity), so its puffs are put on the ring by hand each frame (RingTick): a new one (still near
+	// the middle) gets a random place on it and a distance from the middle of 0.85 to 1.15 r, which also sets its speed
+	// round (each its own); fewer and smaller than the note's
+	private static void BindToRing(CloudBack c, float r)
+	{
+		c.Ring = r;
+		foreach (ParticleSystem ps in c.Particles)
+		{
+			ps.transform.localPosition = Vector3.zero;
+			ps.transform.localRotation = Quaternion.identity;
+			ps.transform.localScale = Vector3.one;
+			ParticleSystem.MainModule main = ps.main;
+			main.maxParticles = 14;
+			main.startSizeMultiplier = r * 0.7f;
+			main.startSpeedMultiplier = 0f;
+			ParticleSystem.EmissionModule em = ps.emission;
+			em.rateOverTime = new ParticleSystem.MinMaxCurve(10f);
+		}
+	}
+
+	private static Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<ParticleSystem.Particle> ringBuf;
+
+	private static void RingTick(CloudBack c)
+	{
+		if (c?.Particles == null || c.Ring <= 0f || c.T == null || c.T.WasCollected)
+		{
+			return;
+		}
+		float dt = Time.unscaledDeltaTime;
+		ringBuf ??= new Il2CppInterop.Runtime.InteropTypes.Arrays.Il2CppStructArray<ParticleSystem.Particle>(64);
+		foreach (ParticleSystem ps in c.Particles)
+		{
+			if (ps == null || ps.WasCollected)
+			{
+				continue;
+			}
+			int n = ps.GetParticles(ringBuf);
+			for (int i = 0; i < n; i++)
+			{
+				ParticleSystem.Particle q = ringBuf[i];
+				Vector3 pos = q.position;
+				float f = new Vector2(pos.x, pos.y).magnitude / c.Ring;
+				float a;
+				if (f < 0.5f)
+				{
+					a = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+					f = UnityEngine.Random.Range(0.85f, 1.15f);
+				}
+				else
+				{
+					a = Mathf.Atan2(pos.y, pos.x);
+				}
+				a += (0.8f + (f - 0.85f) / 0.3f) * dt;
+				q.position = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f) * (c.Ring * f);
+				q.velocity = Vector3.zero;
+				ringBuf[i] = q;
+			}
+			ps.SetParticles(ringBuf, n);
+		}
 	}
 
 	private static Vector2 CloudSize(CloudBack c, Transform parent)
