@@ -257,16 +257,41 @@ internal static class ToolReel
 
 	// With the rod model: the reel goes round with your hand, round the spool's own axis (centre, plane u / v): the
 	// crank handle is turned to your hand when you take it and stays under it.
+	// The turn is measured round the middle of the circle your hand actually makes (where it has been on average
+	// lately, FollowTau), which starts at the spool's axis and may drift up to FollowDrift from it: a circle made
+	// off-centre went back and forth round the axis itself, and the reel was hard to turn.
+	private const float FollowTau = 0.7f;
+	private const float FollowDrift = 0.08f;
+	private static float fcx, fcy;
+
 	private static void Follow(Transform c, bool main, Vector3 centre, Vector3 u, Vector3 v)
 	{
 		Vector3 d = c.position - centre;
 		float x = Vector3.Dot(d, u), y = Vector3.Dot(d, v);
-		lastRadius = Mathf.Sqrt(x * x + y * y);
+		if (align)
+		{
+			fcx = fcy = 0f;
+		}
+		else
+		{
+			float dt = Time.unscaledDeltaTime;
+			float kf = dt > 0f ? 1f - Mathf.Exp(-dt / FollowTau) : 0f;
+			fcx += (x - fcx) * kf;
+			fcy += (y - fcy) * kf;
+			float m = Mathf.Sqrt(fcx * fcx + fcy * fcy);
+			if (m > FollowDrift)
+			{
+				fcx *= FollowDrift / m;
+				fcy *= FollowDrift / m;
+			}
+		}
+		float rx = align ? x : x - fcx, ry = align ? y : y - fcy;
+		lastRadius = Mathf.Sqrt(rx * rx + ry * ry);
 		if (lastRadius < 0.01f)
 		{
 			return;
 		}
-		float ang = Mathf.Atan2(y, x) * Mathf.Rad2Deg;
+		float ang = Mathf.Atan2(ry, rx) * Mathf.Rad2Deg;
 		if (align)
 		{
 			align = false;
@@ -295,7 +320,7 @@ internal static class ToolReel
 			logTurned = turned;
 			if (rate > 0.1f)
 			{
-				Log("cranking " + rate.ToString("0.0") + " turns/s, hand " + (lastRadius * 100f).ToString("0") + " cm from the spool's axis");
+				Log("cranking " + rate.ToString("0.0") + " turns/s, hand circle " + (lastRadius * 100f).ToString("0") + " cm, its middle " + (Mathf.Sqrt(fcx * fcx + fcy * fcy) * 100f).ToString("0") + " cm off the spool's axis");
 			}
 		}
 	}
