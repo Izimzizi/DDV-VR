@@ -328,6 +328,8 @@ internal static partial class HeldItem
 	private static Quaternion restR = Quaternion.identity;
 	private static bool haveRest;
 	private static float animBlend;
+	// the action going on now was started while the tool was held
+	private static bool animHeldUse;
 
 	private static void CaptureAnimatedHand()
 	{
@@ -384,7 +386,12 @@ internal static partial class HeldItem
 	private static void AddHandAnimation(ref Vector3 hp, ref Quaternion hr)
 	{
 		Transform pl = Game.PlayerRoot;
-		float target = (haveRest && usingNow && pl != null) ? 1f : 0f;
+		// an action started while it was held (let go during it) doesn't move it: only one started while floating
+		if (!usingNow)
+		{
+			animHeldUse = false;
+		}
+		float target = (haveRest && usingNow && !animHeldUse && pl != null) ? 1f : 0f;
 		animBlend = Mathf.MoveTowards(animBlend, target, Time.unscaledDeltaTime * AnimBlendPerSecond);
 		if (animBlend <= 0f || pl == null || !haveRest)
 		{

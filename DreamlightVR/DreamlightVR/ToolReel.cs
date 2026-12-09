@@ -258,60 +258,69 @@ internal static class ToolReel
 	// With the rod model: the reel goes round with your hand, round the spool's own axis (centre, plane u / v): the
 	// crank handle is turned to your hand when you take it and stays under it.
 	// The turn is measured round the middle of the circle your hand actually makes (where it has been on average
-	// lately, FollowTau), which starts at the spool's axis and may drift up to FollowDrift from it: a circle made
-	// off-centre went back and forth round the axis itself, and the reel was hard to turn.
-	private const float FollowTau = 0.7f;
-	private const float FollowDrift = 0.08f;
-	private static float fcx, fcy;
+	// lately, relative to the reel: FollowTau), in whatever plane you make it: each frame the hand's turn round that
+	// middle (the angle between its last two offsets from it), counted as a crank as far as that turn is round the
+	// reel's axle (its sense from the axle, nothing while it is nearly square to it). Build 18 measured it in the
+	// reel's own plane round a middle that could drift 8 cm: the log showed it pinned at 8 cm and the hand's circle
+	// shrunk to 1-3 cm in that plane (circles made tilted or drifting further), and it hardly turned.
+	private const float FollowTau = 0.35f;
+	private const float FollowDrift = 0.15f;
+	private static Vector3 fc;
+	private static Vector3 fPrev;
+	private static bool fPrevOk;
 
 	private static void Follow(Transform c, bool main, Vector3 centre, Vector3 u, Vector3 v)
 	{
 		Vector3 d = c.position - centre;
-		float x = Vector3.Dot(d, u), y = Vector3.Dot(d, v);
+		Vector3 axle = Vector3.Cross(u, v).normalized;
 		if (align)
 		{
-			fcx = fcy = 0f;
-		}
-		else
-		{
-			float dt = Time.unscaledDeltaTime;
-			float kf = dt > 0f ? 1f - Mathf.Exp(-dt / FollowTau) : 0f;
-			fcx += (x - fcx) * kf;
-			fcy += (y - fcy) * kf;
-			float m = Mathf.Sqrt(fcx * fcx + fcy * fcy);
-			if (m > FollowDrift)
+			float x = Vector3.Dot(d, u), y = Vector3.Dot(d, v);
+			if (x * x + y * y < 1e-4f)
 			{
-				fcx *= FollowDrift / m;
-				fcy *= FollowDrift / m;
+				return;
 			}
-		}
-		float rx = align ? x : x - fcx, ry = align ? y : y - fcy;
-		lastRadius = Mathf.Sqrt(rx * rx + ry * ry);
-		if (lastRadius < 0.01f)
-		{
-			return;
-		}
-		float ang = Mathf.Atan2(ry, rx) * Mathf.Rad2Deg;
-		if (align)
-		{
 			align = false;
 			if (RodModel.Knob(out Vector3 knob))
 			{
 				Vector3 k = knob - centre;
-				turned += Mathf.DeltaAngle(Mathf.Atan2(Vector3.Dot(k, v), Vector3.Dot(k, u)) * Mathf.Rad2Deg, ang);
+				turned += Mathf.DeltaAngle(Mathf.Atan2(Vector3.Dot(k, v), Vector3.Dot(k, u)) * Mathf.Rad2Deg, Mathf.Atan2(y, x) * Mathf.Rad2Deg);
 			}
 			// turning it to your hand is not cranking
 			mark = takenAt = logTurned = turned;
+			// the middle starts on the axle, level with the hand
+			fc = Vector3.Dot(d, axle) * axle;
+			fPrevOk = false;
+			return;
 		}
-		else
+		float dt = Time.unscaledDeltaTime;
+		if (dt > 0f)
 		{
-			float delta = Mathf.DeltaAngle(prevAng, ang);
-			if (Mathf.Abs(delta) < 120f)
+			fc += (d - fc) * (1f - Mathf.Exp(-dt / FollowTau));
+			if (fc.magnitude > FollowDrift)
 			{
-				Turn(delta, main);
+				fc *= FollowDrift / fc.magnitude;
 			}
 		}
-		prevAng = ang;
+		Vector3 r = d - fc;
+		lastRadius = r.magnitude;
+		if (lastRadius < 0.008f)
+		{
+			fPrevOk = false;
+			return;
+		}
+		if (fPrevOk)
+		{
+			Vector3 n = Vector3.Cross(fPrev, r);
+			float turn = Mathf.Atan2(n.magnitude, Vector3.Dot(fPrev, r)) * Mathf.Rad2Deg;
+			float along = n.sqrMagnitude > 1e-12f ? Vector3.Dot(n.normalized, axle) : 0f;
+			if (turn < 120f && Mathf.Abs(along) > 0.3f)
+			{
+				Turn(Mathf.Sign(along) * turn, main);
+			}
+		}
+		fPrev = r;
+		fPrevOk = true;
 		float now = Time.unscaledTime;
 		if (now > nextLog)
 		{
@@ -320,7 +329,7 @@ internal static class ToolReel
 			logTurned = turned;
 			if (rate > 0.1f)
 			{
-				Log("cranking " + rate.ToString("0.0") + " turns/s, hand circle " + (lastRadius * 100f).ToString("0") + " cm, its middle " + (Mathf.Sqrt(fcx * fcx + fcy * fcy) * 100f).ToString("0") + " cm off the spool's axis");
+				Log("cranking " + rate.ToString("0.0") + " turns/s, hand circle " + (lastRadius * 100f).ToString("0") + " cm, its middle " + (Vector3.ProjectOnPlane(fc, axle).magnitude * 100f).ToString("0") + " cm off the spool's axis");
 			}
 		}
 	}

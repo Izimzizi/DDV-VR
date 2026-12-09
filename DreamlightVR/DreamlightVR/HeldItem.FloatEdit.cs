@@ -49,6 +49,59 @@ internal static partial class HeldItem
 		["acc_phone"] = P(-0.082f, -0.328f, 0.573f, 53.2f, 141.1f, 327.6f)
 	};
 
+	// The pickaxe's built-in place was set with the tools hand left (build 11, nothing mirrored then): it floats as
+	// the mirror image of that, for the right hand (asked for after build 18).
+	private static bool floatDefaultMirror;
+
+	/// <summary>
+	/// The mirror image of the tool at x (its frame, in your head's level frame) across that frame's middle (x -> -x),
+	/// as an unmirrored tool: x' = M x L, M flipping the head frame's x and L the tool's own mirror plane (unit normal
+	/// n, n . p = d, in the tool's frame). Every point p of the tool is drawn at x'(p) = M(x(L p)): the reflection of
+	/// x(L p), and the tool's mesh at L p is the same as at p.
+	/// </summary>
+	private static Pose Mirrored(Pose x, Vector3 n, float d)
+	{
+		Vector3 Flip(Vector3 v) => new Vector3(0f - v.x, v.y, v.z);
+		Vector3 fwd = Flip(x.R * (Vector3.forward - 2f * n.z * n));
+		Vector3 up = Flip(x.R * (Vector3.up - 2f * n.y * n));
+		return new Pose(Flip(x.P + 2f * d * (x.R * n)), Quaternion.LookRotation(fwd, up));
+	}
+
+	// The pickaxe's mirror plane in the tool's frame: its mesh is mirror-symmetric about its local y = 0.001 plane
+	// (.decomp/tools/Pickaxe.obj: reflected vertices 2.2 mm from the nearest on average; x 9.4 mm, z 41 mm).
+	private static bool PickaxePlane(out Vector3 n, out float d)
+	{
+		n = Vector3.zero;
+		d = 0f;
+		foreach (ToolLine l in toolLines)
+		{
+			if (l.Def.Part != "acc_pickaxe" || !Alive(l.Owner) || !Alive(l.Part) || !grabRel.TryGetValue(l.Owner.Pointer, out GrabRel g))
+			{
+				continue;
+			}
+			Vector3 s = l.Owner.lossyScale;
+			s = new Vector3(Mathf.Abs(s.x), Mathf.Abs(s.y), Mathf.Abs(s.z));
+			Vector3 a = g.P + g.R * Vector3.Scale(s, l.Owner.InverseTransformPoint(l.Part.TransformPoint(new Vector3(0f, 0.001f, 0f))));
+			Vector3 b = g.P + g.R * Vector3.Scale(s, l.Owner.InverseTransformPoint(l.Part.TransformPoint(new Vector3(0f, 1.001f, 0f))));
+			n = (b - a).normalized;
+			d = Vector3.Dot(n, a);
+			return n.sqrMagnitude > 0.5f;
+		}
+		return false;
+	}
+
+	// this pick's saved place, as it floats now (the pickaxe's built-in one mirrored)
+	private static Pose FloatSavedNow()
+	{
+		if (floatSavedIsDefault && floatDefaultMirror && PickaxePlane(out Vector3 n, out float d))
+		{
+			return Mirrored(floatSaved, n, d);
+		}
+		return floatSaved;
+	}
+
+	private static bool floatSavedIsDefault;
+
 	/// <summary>Settings menu: start the float position editor.</summary>
 	internal static void StartFloatEdit() => floatEditWant = true;
 
@@ -73,6 +126,8 @@ internal static partial class HeldItem
 		bool own = FloatPoses().TryGetValue(HeldName, out Pose saved);
 		floatSavedOn = own || floatDefaultOn;
 		floatSaved = own ? saved : floatDefault;
+		floatDefaultMirror = HeldName == "acc_pickaxe";
+		floatSavedIsDefault = !own;
 	}
 
 	/// <summary>
@@ -90,7 +145,7 @@ internal static partial class HeldItem
 		}
 		else if (floatSavedOn)
 		{
-			x = root * floatHead * floatSaved;
+			x = root * floatHead * FloatSavedNow();
 		}
 		else
 		{
@@ -118,7 +173,7 @@ internal static partial class HeldItem
 			}
 			FloatEditing = true;
 			floatEditKey = HeldName;
-			floatEdit = floatSavedOn ? floatHead * floatSaved : floatBuiltIn;
+			floatEdit = floatSavedOn ? floatHead * FloatSavedNow() : floatBuiltIn;
 			floatEditDefault = !FloatPoses().ContainsKey(HeldName);
 			floatEditGrabber = -1;
 			Controls.Haptic(global::DreamlightVR.Hand.Main, 0.5f, 0.1f);
@@ -143,6 +198,7 @@ internal static partial class HeldItem
 				all.Remove(floatEditKey);
 				floatSavedOn = floatDefaultOn;
 				floatSaved = floatDefault;
+				floatSavedIsDefault = true;
 			}
 			else
 			{
@@ -150,6 +206,7 @@ internal static partial class HeldItem
 				all[floatEditKey] = HeadLevel(rig).Inverse() * (new Pose(rig.Root) * floatEdit);
 				floatSavedOn = true;
 				floatSaved = floatHead.Inverse() * floatEdit;
+				floatSavedIsDefault = false;
 			}
 			Plugin.FloatPoses.Value = FormatPoses(all);
 			Plugin.L.LogInfo("Float position: saved " + floatEditKey + (floatEditDefault ? " = the built-in place" : " = " + FormatPose(all[floatEditKey])));
@@ -166,7 +223,7 @@ internal static partial class HeldItem
 		}
 		if (Controls.Pressed(main, Btn.Secondary))
 		{
-			floatEdit = floatDefaultOn ? floatHead * floatDefault : floatBuiltIn;
+			floatEdit = floatDefaultOn ? floatHead * (floatDefaultMirror && PickaxePlane(out Vector3 pn, out float pd) ? Mirrored(floatDefault, pn, pd) : floatDefault) : floatBuiltIn;
 			floatEditDefault = true;
 			floatEditGrabber = -1;
 			Controls.Haptic(main, 0.5f, 0.1f);

@@ -2022,8 +2022,9 @@ internal static class FullBody
 		}
 	}
 
-	// Standing still (not walking, not busy with a tool or anything, playing): the pose of the moment you stopped is
-	// held, so the body doesn't sway with the game's idle animation.
+	// Standing still (not walking, not busy with anything, playing): the pose of the moment you stopped is held, so the
+	// body doesn't sway with the game's idle animation. A tool's action (digging, a swing...) holds it too, from the
+	// moment it starts: you do the action with your arms, the body doesn't bend down to dig on its own.
 	private static void HoldStill()
 	{
 		bool walking = false;
@@ -2034,10 +2035,11 @@ internal static class FullBody
 		catch
 		{
 		}
-		bool still = !walking && Game.Driving && !Game.CutsceneOn && !HeldItem.PlayerBusy();
+		bool tool = !walking && Game.Driving && !Game.CutsceneOn && HeldItem.ToolAction;
+		bool still = tool || (!walking && Game.Driving && !Game.CutsceneOn && !HeldItem.PlayerBusy());
 		float dt = Time.unscaledDeltaTime;
 		stillFor = still ? stillFor + dt : 0f;
-		float want = stillFor > 0.4f ? 1f : 0f;
+		float want = stillFor > 0.4f || tool ? 1f : 0f;
 		if (holdW <= 0f && want > 0f)
 		{
 			// take the pose now

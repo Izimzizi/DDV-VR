@@ -124,6 +124,9 @@ internal static partial class HeldItem
 		return Using();
 	}
 
+	/// <summary>A tool's action (dig, swing, water...) is playing, with the tools in VR hands.</summary>
+	internal static bool ToolAction => Active && Using() && usingTool != null;
+
 	private static bool Alive(Transform t)
 	{
 		return t != null && !t.WasCollected;
@@ -476,6 +479,11 @@ internal static partial class HeldItem
 			pos = c.position + c.rotation * new Vector3(o[0], o[1], o[2]);
 		}
 		usingNow = Using();
+		if (usingNow && grabState == GrabState.Held)
+		{
+			// an action done with the tool in your hand: it doesn't play on in the air if you let go (AddHandAnimation)
+			animHeldUse = true;
+		}
 		bool grab = own && Grabbing;
 		// While fishing the rod stays on the controller ([Hands] RodInHand): the game's fishing animation would
 		// otherwise hold the hand (and the rod) for the whole cast / wait / catch.

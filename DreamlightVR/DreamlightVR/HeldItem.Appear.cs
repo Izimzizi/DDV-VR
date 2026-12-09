@@ -12,8 +12,8 @@ namespace DreamlightVR;
 /// So once a tool's objects sit still in the game's hand, with a handle in the character's fist (InFist: the game's
 /// take-out also stops for a moment with the tool elsewhere - build 15 kept the watering can 0.4 m off to one side
 /// that way), their places are kept for that tool (settledRel) and used for as long as it floats, on every pick
-/// from the first frame: the game's own place in its hand is not used again while floating. A tool with no kept
-/// places yet is hidden until it settles (at most MaxHide), then grows in quickly. It can't be taken while hidden.
+/// from the first frame: the game's own place in its hand is not used again while floating. On every pick the tool
+/// is hidden until it settles (at most MaxHide), then grows in quickly (ToolHidden). It can't be taken while hidden.
 /// </summary>
 internal static partial class HeldItem
 {
@@ -44,8 +44,12 @@ internal static partial class HeldItem
 	// a handle this near the fist: in the hand
 	private const float FistReach = 0.04f;
 
-	/// <summary>The tool is hidden (waiting to settle): it can't be taken.</summary>
-	private static bool ToolHidden => grabState == GrabState.Float && !pickSettled && !pickAllKept;
+	/// <summary>
+	/// The tool is hidden (waiting to settle): it can't be taken. On every pick, kept places or not: the game's own
+	/// summon effect plays over those first moments (build 18: shown at once with its kept places, the tool flashed
+	/// bright, went and came back; the first pick of each tool, hidden until settled, didn't).
+	/// </summary>
+	private static bool ToolHidden => grabState == GrabState.Float && !pickSettled;
 
 	private static void NewPickAppear()
 	{
@@ -145,7 +149,7 @@ internal static partial class HeldItem
 			pickSettled = true;
 			Plugin.L.LogInfo("Grab: " + HeldName + " not settled in the game's hand after " + MaxHide + " s (still: " + all + ", handle " + (off * 100f).ToString("0.0") + " cm from the fist) - shown as it is");
 		}
-		if (pickSettled && !pickAllKept)
+		if (pickSettled)
 		{
 			appearFrom = Time.unscaledTime;
 		}
