@@ -195,13 +195,15 @@ becomes that version's section, and the release notes on GitHub are taken from i
   that doesn't hold its grip (worked out from the rod's model each time it floats or is taken, and the rod drawn
   mirrored when needed). With the rod the other hand takes the reel's crank: the hand closes on the crank's
   knob and stays on it while you crank; the crank follows the circle your hand makes, so it
-  keeps turning when your circles drift off the reel's middle. The fingers curl round the handle (or the knob) until their tips meet it,
+  keeps turning when your circles drift off the reel's middle or tilt. The fingers curl round the handle (or the knob) until their tips meet it,
   instead of closing into a fist. The held fishing rod no longer sways with the character's idle. Each tool's hold
   is recorded once per session (`Tool hold:` lines in the log, meshes in `BepInEx\dreamlightvr_tool_holds\`).
   Floating, the pickaxe points forward, the shovel stands blade down and the watering can sits on its bottom, and
   each bobs and sways gently in the air. A picked tool appears in place instead of jumping there: once it has
   settled in the character's hand (still, its handle in the fist) its place there is kept for every later pick,
-  and until then (the first pick) it is hidden and grows in once settled. Held in one hand a tool has weight (`[Hands] ToolWeight`): the watering
+  and it is hidden until then (past the game's summon flash) and grows in once settled. A tool you let go of in
+  the middle of an action doesn't play that action on in the air, and while a tool's action plays the full body
+  keeps standing as you are (it doesn't bend down to dig). Held in one hand a tool has weight (`[Hands] ToolWeight`): the watering
   can dangles from its handle and swings as you move, the other tools lag your hand a little and droop a few
   degrees; in both hands they are held still. Each tool's weight has its own slider (`[Hands] WeightPickaxe`,
   `WeightShovel`, `WeightCan`, `WeightRod`). "Set float position ..." on the Hands page lets you grab a floating
