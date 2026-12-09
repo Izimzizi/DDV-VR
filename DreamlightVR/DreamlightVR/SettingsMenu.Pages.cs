@@ -209,6 +209,8 @@ internal static partial class SettingsMenu
 		Options("UI anti-aliasing", Plugin.UiAntiAliasing,
 			"Separate = the UI is laid over the world after its anti-aliasing, so TAA / DLAA don't smear it and FXAA / SMAA don't blur its text "
 			+ "(world icons then show through walls). SameAsWorld = as before. Auto = Separate with FXAA, SMAA, TAA or DLAA.");
+		Options("  UI depth", Plugin.UiDepth,
+			"When the UI is drawn apart: WithWorld = your hands and the world in front still cover it (with TAA, DLAA, DLSS). OnTop = always over the world.");
 		Toggle("No depth-of-field blur", Plugin.NoDepthOfField);
 		Toggle("No fog / haze", Plugin.NoFog);
 		Options("Smart cull (small far objects)", Plugin.SmartCull,

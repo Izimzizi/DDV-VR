@@ -50,6 +50,48 @@ internal static class UiPass
 
 	public static bool Active { get; private set; }
 
+	// [Camera] UiDepth WithWorld: the UI pictures start from the eyes' world depth (Dlss.UiTarget), so the world in
+	// front (your hands) covers the UI as when it is drawn with the world
+	public static bool WantsDepth => Active && Plugin.UiDepth?.Value != "OnTop";
+
+	/// <summary>Our UI pieces drawn with a plain depth test (UI/Default and TMP otherwise take the canvases' global
+	/// one, which can be Always).</summary>
+	public static void DepthTested(Material m)
+	{
+		m?.SetFloat("unity_GUIZTestMode", (float)CompareFunction.LessEqual);
+	}
+
+	// Dlss begin-camera hook: a UI camera's picture readied by the helper (cleared; the world's depth when wanted),
+	// the camera then clearing nothing. Without the helper the camera clears for itself.
+	public static void BeforeCamera(Camera cam)
+	{
+		if (cam == null || !Active)
+		{
+			return;
+		}
+		int eye = leftCam != null && cam.Pointer == leftCam.Pointer ? 0 : rightCam != null && cam.Pointer == rightCam.Pointer ? 1 : -1;
+		if (eye < 0)
+		{
+			return;
+		}
+		RenderTexture tex = eye == 0 ? leftTex : rightTex;
+		bool readied = false;
+		try
+		{
+			readied = Dlss.UiTarget(tex, eye, WantsDepth);
+		}
+		catch (Exception ex)
+		{
+			Plugin.L.LogWarning("VR UI depth: " + ex.Message);
+		}
+		CameraClearFlags want = readied ? CameraClearFlags.Nothing : CameraClearFlags.SolidColor;
+		if (cam.clearFlags != want)
+		{
+			cam.clearFlags = want;
+			Plugin.L.LogInfo("VR UI: its pictures " + (readied ? "readied by the helper (" + (WantsDepth ? "with the world's depth" : "on top") + ")" : "cleared by the cameras (on top)"));
+		}
+	}
+
 	private static Camera leftCam, rightCam;
 	private static RenderTexture leftTex, rightTex;
 	private static string lastState;

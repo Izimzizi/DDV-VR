@@ -19,7 +19,7 @@ public partial class Plugin
 	internal static ConfigEntry<string> MoveDirection;
 
 	// [Camera]: what the eyes draw and how
-	internal static ConfigEntry<string> SmartCull, DisabledRenderFeatures, AntiAliasing, UiAntiAliasing, DlssPreset, DlssSigns;
+	internal static ConfigEntry<string> SmartCull, DisabledRenderFeatures, AntiAliasing, UiAntiAliasing, UiDepth, DlssPreset, DlssSigns;
 	internal static ConfigEntry<bool> OcclusionCulling, ExtraLights, UnityFrameLimiter;
 	internal static ConfigEntry<bool> MatchEyeShadows, MatchEyeEffects, SkyNoise, NoDepthOfField, NoFog;
 	internal static ConfigEntry<float> SmartCullSize, CullDistance, MaxShadowCascades, AnchorSmoothing;
@@ -175,6 +175,10 @@ public partial class Plugin
 			+ "Separate: the UI is drawn by itself and put over the finished world, so it stays crisp (TAA / DLAA smear it when the head moves, FXAA / SMAA soften its text). It needs no smoothing of its own, but it then always sits on top, so icons in the world show through walls; a little extra GPU and memory. "
 			+ "SameAsWorld: the UI is smoothed with the world, the older behaviour. Auto: Separate with FXAA, SMAA, TAA or DLAA in the world, else SameAsWorld.",
 			"Auto", "Separate", "SameAsWorld");
+		UiDepth = camera.Choice("UiDepth", "WithWorld",
+			"When the VR UI is drawn apart (UiAntiAliasing): WithWorld = it starts from the world's depth, so what is in front of it in the world (your hands) still covers it, as when drawn with the world; needs the world's depth, which TAA, DLAA and DLSS give (with FXAA / SMAA it is on top). "
+			+ "OnTop = always over the world (icons in the world show through walls).",
+			"WithWorld", "OnTop");
 		DlssPreset = camera.Choice("DlssPreset", "Default",
 			"The DLSS model used by DLAA and the DLSS modes. Default: DLSS decides (K, the transformer model). J: like K, slightly less ghosting, slightly more flicker. L / M: the lighter models DLSS picks for its faster modes. "
 			+ "F: the old CNN model, sharper but with more shimmer and ghosting; deprecated by NVIDIA, so a newer nvngx_dlss.dll may ignore it.",

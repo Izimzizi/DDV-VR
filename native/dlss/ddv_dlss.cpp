@@ -8,6 +8,10 @@
 //   event 3 (Shutdown): release the instances and NGX
 //   event 4 (Composite): lay the VR UI (drawn apart from the world, see UiPass.cs) over an eye's finished
 //                        picture, premultiplied alpha; needs no NGX
+//   event 5 (SaveDepth): keep a copy of an eye's world depth (URP's pooled depth texture is reused by the other eye)
+//   event 6 (UiTarget):  ready an eye's UI picture before the UI camera draws: cleared to transparent, its depth
+//                        set to the world's (event 5's copy, scaled to the UI's size), so the UI is hidden where
+//                        the world (a hand) is in front of it
 // Unity invalidates its cached D3D11 state after a plugin event, so the state NGX leaves behind is harmless.
 //
 // The eye's colour is copied into a texture of our own (typed UNORM, so DLSS can read it and write its output as
@@ -582,6 +586,287 @@ static void DoComposite(const CompositeData* d)
 	ctx->Release();
 }
 
+// ---- SaveDepth (event 5) / UiTarget (event 6) ----
+
+struct SaveDepthData
+{
+	void* src;  // the eye's depth texture (URP's, at the eye's drawing size)
+	int eye;
+	int pad;
+};
+
+struct UiTargetData
+{
+	void* color;  // the UI picture (cleared to transparent)
+	void* depth;  // its depth buffer (Unity's native depth pointer: the texture, or a depth-stencil view)
+	int eye;
+	int useDepth; // 0: cleared to far only
+};
+
+static ID3D11Texture2D* d_saved[2] = {};
+static ID3D11ShaderResourceView* d_savedSrv[2] = {};
+static int d_savedFrame[2] = { -1, -1 };
+static int d_frame = 0;
+static ID3D11VertexShader* d_vs = nullptr;
+static ID3D11PixelShader* d_ps = nullptr;
+static ID3D11DepthStencilState* d_ds = nullptr;
+static ID3D11Buffer* d_cb = nullptr;
+static bool d_failed = false;
+static ViewCache d_dsv[4] = {};
+
+static const char* kDepthHlsl = R"(
+Texture2D<float> world : register(t0);
+cbuffer C : register(b0) { float2 scale; int2 pad; };
+float4 vs(uint id : SV_VertexID) : SV_Position
+{
+	float2 p = float2((id << 1) & 2, id & 2);
+	return float4(p * float2(2, -2) + float2(-1, 1), 0, 1);
+}
+float ps(float4 pos : SV_Position) : SV_Depth
+{
+	return world.Load(int3(int2(pos.xy * scale), 0));
+}
+)";
+
+static DXGI_FORMAT DepthTypeless(DXGI_FORMAT f)
+{
+	switch (f)
+	{
+	case DXGI_FORMAT_D24_UNORM_S8_UINT: case DXGI_FORMAT_R24G8_TYPELESS: return DXGI_FORMAT_R24G8_TYPELESS;
+	case DXGI_FORMAT_D32_FLOAT_S8X24_UINT: case DXGI_FORMAT_R32G8X24_TYPELESS: return DXGI_FORMAT_R32G8X24_TYPELESS;
+	case DXGI_FORMAT_D32_FLOAT: case DXGI_FORMAT_R32_TYPELESS: case DXGI_FORMAT_R32_FLOAT: return DXGI_FORMAT_R32_TYPELESS;
+	case DXGI_FORMAT_D16_UNORM: case DXGI_FORMAT_R16_TYPELESS: case DXGI_FORMAT_R16_UNORM: return DXGI_FORMAT_R16_TYPELESS;
+	default: return DXGI_FORMAT_UNKNOWN;
+	}
+}
+
+static DXGI_FORMAT DepthRead(DXGI_FORMAT typeless)
+{
+	switch (typeless)
+	{
+	case DXGI_FORMAT_R24G8_TYPELESS: return DXGI_FORMAT_R24_UNORM_X8_TYPELESS;
+	case DXGI_FORMAT_R32G8X24_TYPELESS: return DXGI_FORMAT_R32_FLOAT_X8X24_TYPELESS;
+	case DXGI_FORMAT_R32_TYPELESS: return DXGI_FORMAT_R32_FLOAT;
+	case DXGI_FORMAT_R16_TYPELESS: return DXGI_FORMAT_R16_UNORM;
+	default: return DXGI_FORMAT_UNKNOWN;
+	}
+}
+
+static DXGI_FORMAT DepthWrite(DXGI_FORMAT typeless)
+{
+	switch (typeless)
+	{
+	case DXGI_FORMAT_R24G8_TYPELESS: return DXGI_FORMAT_D24_UNORM_S8_UINT;
+	case DXGI_FORMAT_R32G8X24_TYPELESS: return DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
+	case DXGI_FORMAT_R32_TYPELESS: return DXGI_FORMAT_D32_FLOAT;
+	case DXGI_FORMAT_R16_TYPELESS: return DXGI_FORMAT_D16_UNORM;
+	default: return DXGI_FORMAT_UNKNOWN;
+	}
+}
+
+static bool DepthSetup()
+{
+	if (d_failed) return false;
+	if (d_vs) return true;
+	d_failed = true;
+	ID3DBlob* vsb = nullptr; ID3DBlob* psb = nullptr; ID3DBlob* err = nullptr;
+	size_t len = strlen(kDepthHlsl);
+	if (FAILED(D3DCompile(kDepthHlsl, len, "uidepth", nullptr, nullptr, "vs", "vs_4_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &vsb, &err)) ||
+		FAILED(D3DCompile(kDepthHlsl, len, "uidepth", nullptr, nullptr, "ps", "ps_4_0", D3DCOMPILE_OPTIMIZATION_LEVEL3, 0, &psb, &err)))
+	{
+		Log("UI depth: shader compile failed: %s", err ? (const char*)err->GetBufferPointer() : "?");
+		Release(err); Release(vsb); Release(psb);
+		return false;
+	}
+	c_dev->CreateVertexShader(vsb->GetBufferPointer(), vsb->GetBufferSize(), nullptr, &d_vs);
+	c_dev->CreatePixelShader(psb->GetBufferPointer(), psb->GetBufferSize(), nullptr, &d_ps);
+	Release(vsb); Release(psb);
+	D3D11_DEPTH_STENCIL_DESC ds = {};
+	ds.DepthEnable = TRUE;
+	ds.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ALL;
+	ds.DepthFunc = D3D11_COMPARISON_ALWAYS;
+	ds.StencilEnable = FALSE;
+	c_dev->CreateDepthStencilState(&ds, &d_ds);
+	D3D11_BUFFER_DESC cb = {};
+	cb.ByteWidth = 16;
+	cb.Usage = D3D11_USAGE_DEFAULT;
+	cb.BindFlags = D3D11_BIND_CONSTANT_BUFFER;
+	c_dev->CreateBuffer(&cb, nullptr, &d_cb);
+	if (!d_vs || !d_ps || !d_ds || !d_cb)
+	{
+		Log("UI depth: could not create its D3D11 objects");
+		return false;
+	}
+	d_failed = false;
+	Log("UI depth ready");
+	return true;
+}
+
+static void DoSaveDepth(const SaveDepthData* d)
+{
+	ID3D11Texture2D* src = (ID3D11Texture2D*)d->src;
+	int e = d->eye;
+	if (!src || e < 0 || e > 1 || !CompositeSetup(src))
+	{
+		return;
+	}
+	D3D11_TEXTURE2D_DESC sd;
+	src->GetDesc(&sd);
+	DXGI_FORMAT tl = DepthTypeless(sd.Format);
+	if (tl == DXGI_FORMAT_UNKNOWN || sd.SampleDesc.Count != 1)
+	{
+		static int warned = 0;
+		if (warned++ < 3) Log("UI depth: the eye's depth can't be kept (format %d, %u samples)", (int)sd.Format, sd.SampleDesc.Count);
+		return;
+	}
+	if (d_saved[e])
+	{
+		D3D11_TEXTURE2D_DESC have;
+		d_saved[e]->GetDesc(&have);
+		if (have.Width != sd.Width || have.Height != sd.Height || have.Format != tl)
+		{
+			Release(d_savedSrv[e]);
+			Release(d_saved[e]);
+		}
+	}
+	if (!d_saved[e])
+	{
+		D3D11_TEXTURE2D_DESC nd = sd;
+		nd.Format = tl;
+		nd.MipLevels = 1;
+		nd.ArraySize = 1;
+		nd.Usage = D3D11_USAGE_DEFAULT;
+		nd.BindFlags = D3D11_BIND_SHADER_RESOURCE;
+		nd.CPUAccessFlags = 0;
+		nd.MiscFlags = 0;
+		if (FAILED(c_dev->CreateTexture2D(&nd, nullptr, &d_saved[e])))
+		{
+			Log("UI depth: could not make the depth copy (%ux%u, format %d)", sd.Width, sd.Height, (int)tl);
+			return;
+		}
+		D3D11_SHADER_RESOURCE_VIEW_DESC vd = {};
+		vd.Format = DepthRead(tl);
+		vd.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+		vd.Texture2D.MipLevels = 1;
+		if (FAILED(c_dev->CreateShaderResourceView(d_saved[e], &vd, &d_savedSrv[e])))
+		{
+			Log("UI depth: could not read the depth copy (format %d)", (int)vd.Format);
+			Release(d_saved[e]);
+			return;
+		}
+		Log("UI depth: keeping eye %d's depth (%ux%u, format %d)", e, sd.Width, sd.Height, (int)sd.Format);
+	}
+	ID3D11DeviceContext* ctx = nullptr;
+	c_dev->GetImmediateContext(&ctx);
+	if (sd.MipLevels == 1 && sd.ArraySize == 1)
+	{
+		ctx->CopyResource(d_saved[e], src);
+	}
+	else
+	{
+		ctx->CopySubresourceRegion(d_saved[e], 0, 0, 0, 0, src, 0, nullptr);
+	}
+	ctx->Release();
+	d_savedFrame[e] = ++d_frame;
+}
+
+// the depth-stencil view of Unity's depth pointer (a texture, or already a view)
+static ID3D11DepthStencilView* UiDsv(void* p)
+{
+	for (int i = 0; i < 4; i++)
+	{
+		if (d_dsv[i].tex == p && d_dsv[i].view)
+		{
+			return (ID3D11DepthStencilView*)d_dsv[i].view;
+		}
+	}
+	IUnknown* u = (IUnknown*)p;
+	ID3D11DepthStencilView* v = nullptr;
+	ID3D11Texture2D* tex = nullptr;
+	if (SUCCEEDED(u->QueryInterface(__uuidof(ID3D11DepthStencilView), (void**)&v)))
+	{
+		// a view already: kept with our reference
+	}
+	else if (SUCCEEDED(u->QueryInterface(__uuidof(ID3D11Texture2D), (void**)&tex)))
+	{
+		D3D11_TEXTURE2D_DESC td;
+		tex->GetDesc(&td);
+		D3D11_DEPTH_STENCIL_VIEW_DESC dd = {};
+		dd.Format = DepthWrite(DepthTypeless(td.Format));
+		dd.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2D;
+		if (dd.Format == DXGI_FORMAT_UNKNOWN || FAILED(c_dev->CreateDepthStencilView(tex, &dd, &v)))
+		{
+			Log("UI depth: no depth view for the UI picture (format %d)", (int)td.Format);
+			v = nullptr;
+		}
+		tex->Release();
+	}
+	if (!v)
+	{
+		return nullptr;
+	}
+	static int next = 0;
+	Release(d_dsv[next].view);
+	d_dsv[next].tex = p;
+	d_dsv[next].view = v;
+	next = (next + 1) % 4;
+	return v;
+}
+
+static void DoUiTarget(const UiTargetData* d)
+{
+	ID3D11Texture2D* color = (ID3D11Texture2D*)d->color;
+	if (!color || !d->depth || !CompositeSetup(color))
+	{
+		return;
+	}
+	ID3D11RenderTargetView* rtv = (ID3D11RenderTargetView*)CachedView(c_rtv, color, true);
+	ID3D11DepthStencilView* dsv = UiDsv(d->depth);
+	if (!rtv || !dsv)
+	{
+		static int warned = 0;
+		if (warned++ < 3) Log("UI depth: the UI picture's views are missing (colour %p, depth %p)", (void*)rtv, (void*)dsv);
+		return;
+	}
+	ID3D11DeviceContext* ctx = nullptr;
+	c_dev->GetImmediateContext(&ctx);
+	float clear[4] = { 0, 0, 0, 0 };
+	ctx->ClearRenderTargetView(rtv, clear);
+	// reversed depth (Unity on D3D11): 0 is far
+	ctx->ClearDepthStencilView(dsv, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 0.0f, 0);
+	int e = d->eye;
+	if (d->useDepth && e >= 0 && e <= 1 && d_savedSrv[e] && DepthSetup())
+	{
+		D3D11_TEXTURE2D_DESC cd, wd;
+		color->GetDesc(&cd);
+		d_saved[e]->GetDesc(&wd);
+		float cbData[4] = { (float)wd.Width / (float)cd.Width, (float)wd.Height / (float)cd.Height, 0, 0 };
+		ctx->UpdateSubresource(d_cb, 0, nullptr, cbData, 0, 0);
+		ctx->OMSetRenderTargets(0, nullptr, dsv);
+		ctx->OMSetDepthStencilState(d_ds, 0);
+		float f[4] = { 0, 0, 0, 0 };
+		ctx->OMSetBlendState(nullptr, f, 0xffffffff);
+		D3D11_VIEWPORT vp = { 0, 0, (float)cd.Width, (float)cd.Height, 0, 1 };
+		ctx->RSSetViewports(1, &vp);
+		ctx->RSSetState(c_rs);
+		ctx->IASetInputLayout(nullptr);
+		ctx->IASetVertexBuffers(0, 0, nullptr, nullptr, nullptr);
+		ctx->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+		ctx->VSSetShader(d_vs, nullptr, 0);
+		ctx->GSSetShader(nullptr, nullptr, 0);
+		ctx->HSSetShader(nullptr, nullptr, 0);
+		ctx->DSSetShader(nullptr, nullptr, 0);
+		ctx->PSSetShader(d_ps, nullptr, 0);
+		ctx->PSSetShaderResources(0, 1, &d_savedSrv[e]);
+		ctx->PSSetConstantBuffers(0, 1, &d_cb);
+		ctx->Draw(3, 0);
+		ID3D11ShaderResourceView* none = nullptr;
+		ctx->PSSetShaderResources(0, 1, &none);
+		ctx->OMSetRenderTargets(0, nullptr, nullptr);
+	}
+	ctx->Release();
+}
+
 static void __stdcall OnRenderEvent(int eventId, void* data)
 {
 	__try
@@ -592,10 +877,18 @@ static void __stdcall OnRenderEvent(int eventId, void* data)
 		case 2: DoEvaluate((const EvalData*)data); break;
 		case 3: DoShutdown(); break;
 		case 4: DoComposite((const CompositeData*)data); break;
+		case 5: DoSaveDepth((const SaveDepthData*)data); break;
+		case 6: DoUiTarget((const UiTargetData*)data); break;
 		}
 	}
 	__except (EXCEPTION_EXECUTE_HANDLER)
 	{
+		if (eventId == 5 || eventId == 6)
+		{
+			d_failed = true;
+			Log("crash in the UI depth (0x%08X) - UI depth switched off", (unsigned)GetExceptionCode());
+			return;
+		}
 		if (eventId == 4)
 		{
 			c_failed = true;
@@ -615,3 +908,7 @@ EXPORT void* DDV_DLSS_GetRenderEventFunc()
 EXPORT int DDV_DLSS_EvalDataSize() { return (int)sizeof(EvalData); }
 EXPORT int DDV_DLSS_InitDataSize() { return (int)sizeof(InitData); }
 EXPORT int DDV_DLSS_CompositeDataSize() { return (int)sizeof(CompositeData); }
+EXPORT int DDV_DLSS_SaveDepthDataSize() { return (int)sizeof(SaveDepthData); }
+EXPORT int DDV_DLSS_UiTargetDataSize() { return (int)sizeof(UiTargetData); }
+// 1 when the UI depth works (its shader and objects made, not crashed), 0 not yet, -1 failed
+EXPORT int DDV_DLSS_UiDepthStatus() { return d_failed ? -1 : (d_vs ? 1 : 0); }

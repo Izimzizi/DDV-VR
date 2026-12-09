@@ -11,6 +11,10 @@ becomes that version's section, and the release notes on GitHub are taken from i
 
 ### Added
 
+- **The VR UI drawn apart keeps the world's depth** ([Camera] `UiDepth`): with TAA, DLAA or DLSS your hands and the
+  world in front still cover the UI (the backpack, the tool wheel) as when it is drawn with the world, and the
+  backpack follows `UiAntiAliasing` (`[UI] BackpackPass`).
+
 - **Full body in first person** (test): see your whole body except the head. Its arms reach your controllers
   (the elbows bend down and out, the shoulders follow long reaches, the forearms stretch a little if your arms are
   longer than the character's), and it leans, bends and crouches with your head while the feet stay planted. Tools
