@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Mdl.Avatar;
 using TMPro;
 using UnityEngine;
@@ -11,7 +12,7 @@ namespace DreamlightVR;
 //  - notes ("no"): the game's own tool wheel cloud, the real particle effect (Toolbox._selectingToolVFXPrefab, the
 //    cloud the game plays on the hand while you pick a tool), a copy of it behind the text, grown to cover the whole
 //    text; our own soft cloud shape (Shapes.Cloud) if the player's toolbox has no such effect;
-//  - item cards: a card, a rounded cream face with a purple edge, sized to its texts.
+//  - item cards (Backpack.Info.cs): rounded parts (CardPart), sliced so their corners keep their shape at any size.
 internal static partial class Backpack
 {
 	private sealed class CloudBack
@@ -22,8 +23,6 @@ internal static partial class Backpack
 		public float Alpha;
 	}
 
-	private static readonly Color CardFace = new Color(0.99f, 0.96f, 0.88f, 1f);
-	private static readonly Color CardEdge = new Color(0.45f, 0.3f, 0.75f, 1f);
 	private static Shader uiShader;
 	private static bool cloudLogged;
 
@@ -135,12 +134,44 @@ internal static partial class Backpack
 			c.T.localRotation = Quaternion.identity;
 			c.T.localScale = Vector3.one;
 			SetLayer(c.T, UiPass.Layer);
-			// any animator on it would play the effect's own end; the particles only
+			// any animator on it would play the effect's own end, and lights flash: the particles only
 			foreach (Animator a in g.GetComponentsInChildren<Animator>(true))
 			{
 				a.enabled = false;
 			}
-			c.Particles = g.GetComponentsInChildren<ParticleSystem>(true);
+			foreach (Light l in g.GetComponentsInChildren<Light>(true))
+			{
+				l.enabled = false;
+			}
+			// the cloud's own puffs only: the bright parts (flashes, sparkles, glows) left out
+			List<ParticleSystem> kept = new List<ParticleSystem>();
+			List<string> parts = new List<string>();
+			foreach (ParticleSystem ps in g.GetComponentsInChildren<ParticleSystem>(true))
+			{
+				bool bright = Bright(ps, out string why);
+				parts.Add(ps.name + (bright ? " (left out: " + why + ")" : ""));
+				if (bright)
+				{
+					ps.gameObject.SetActive(false);
+					continue;
+				}
+				kept.Add(ps);
+			}
+			if (kept.Count == 0)
+			{
+				// all of it looked bright: keep it all rather than nothing
+				foreach (ParticleSystem ps in g.GetComponentsInChildren<ParticleSystem>(true))
+				{
+					ps.gameObject.SetActive(true);
+					kept.Add(ps);
+				}
+				parts.Add("all kept");
+			}
+			c.Particles = kept.ToArray();
+			if (!cloudLogged)
+			{
+				Plugin.L.LogInfo("Backpack: the tool wheel cloud's parts: " + string.Join(", ", parts));
+			}
 			foreach (ParticleSystem ps in c.Particles)
 			{
 				ParticleSystem.MainModule main = ps.main;
@@ -193,6 +224,40 @@ internal static partial class Backpack
 			sr.sharedMaterial = c.Flat;
 		}
 		return c;
+	}
+
+	private static readonly string[] BrightNames = { "flash", "glow", "spark", "star", "shine", "flare", "light", "burst", "glitter", "twinkle" };
+
+	// a bright part of the effect: named so, or drawn additive (its colour added on, as flashes and glows are)
+	private static bool Bright(ParticleSystem ps, out string why)
+	{
+		string n = ps.name.ToLowerInvariant();
+		foreach (string b in BrightNames)
+		{
+			if (n.Contains(b))
+			{
+				why = "named " + b;
+				return true;
+			}
+		}
+		ParticleSystemRenderer r = ps.GetComponent<ParticleSystemRenderer>();
+		Material m = r != null ? r.sharedMaterial : null;
+		if (m != null)
+		{
+			string sh = m.shader != null ? m.shader.name : "";
+			if (sh.ToLowerInvariant().Contains("add"))
+			{
+				why = "shader " + sh;
+				return true;
+			}
+			if (m.HasProperty("_DstBlend") && (int)m.GetFloat("_DstBlend") == (int)BlendMode.One)
+			{
+				why = "additive blend (" + sh + ")";
+				return true;
+			}
+		}
+		why = null;
+		return false;
 	}
 
 	// the effect's width and height (in the parent's space) after a second of play
@@ -255,36 +320,18 @@ internal static partial class Backpack
 
 	// ---- the item card ----
 
-	// a card behind the texts, sized to them: a purple edge and a cream face (rounded, sliced so the corners keep
-	// their shape at any size)
-	private static Transform CardBehind(Transform old, Transform parent, int queue, params TextMeshPro[] texts)
-	{
-		if (old != null && !old.WasCollected)
-		{
-			Object.Destroy(old.gameObject);
-		}
-		Rect box = TextBox(0.01f, texts);
-		GameObject g = new GameObject("Card");
-		g.layer = UiPass.Layer;
-		Transform t = g.transform;
-		t.SetParent(parent, false);
-		t.localPosition = new Vector3(box.center.x, box.center.y, 0.002f);
-		CardLayer(t, "Edge", box.size + new Vector2(0.004f, 0.004f), CardEdge, queue, 0.001f);
-		CardLayer(t, "Face", box.size, CardFace, queue + 1, 0f);
-		return t;
-	}
-
-	private static void CardLayer(Transform parent, string name, Vector2 size, Color color, int queue, float back)
+	// one rounded part of a card, of that size and colour, its middle at "at"
+	private static void CardPart(Transform parent, string name, Vector2 size, Vector3 at, Color color, int queue)
 	{
 		GameObject g = new GameObject(name);
 		g.layer = UiPass.Layer;
 		g.transform.SetParent(parent, false);
-		g.transform.localPosition = new Vector3(0f, 0f, back);
+		g.transform.localPosition = at;
 		SpriteRenderer r = g.AddComponent<SpriteRenderer>();
 		r.sprite = Shapes.RoundRect;
 		r.drawMode = SpriteDrawMode.Sliced;
 		r.size = size;
-		Material m = OnTopMaterial(queue, color);
+		Material m = OnTopMaterial(queue, Color.white);
 		if (m != null)
 		{
 			r.sharedMaterial = m;

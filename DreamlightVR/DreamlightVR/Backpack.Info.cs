@@ -28,9 +28,11 @@ internal static partial class Backpack
 {
 	private sealed class ItemText
 	{
-		public string Name;
-		public string Values;
-		public string Description;
+		public string Name = "";
+		public string Description = "";
+		public int Energy, Stars, Price;
+		// the amounts as the game's item info writes them (its sell price counts your buffs), when it could be read
+		public string EnergyText, PriceText;
 	}
 
 	// one image of a game marker: its sprite and colour, its middle and size as parts of the marker's size
@@ -46,8 +48,7 @@ internal static partial class Backpack
 	private static List<MarkerPart> questParts, giftParts;
 	private static bool markerSpritesRead;
 	private static Transform infoCard;
-	private static TextMeshPro infoName, infoValues, infoDesc;
-	private static Transform infoBack;
+	private static Transform infoBody;
 	private static int infoShown;
 	private static int marksWarned;
 	private static int marksQuest, marksGift;
@@ -229,14 +230,28 @@ internal static partial class Backpack
 
 	// ---- the item card ----
 
+	// the card: a lavender frame with a band on top (the item's kind), a deep blue face with the name, a thin line,
+	// the values (with the inventory's own energy and coin icons) and the description
+	private const float CardWidth = 0.16f, CardPad = 0.008f, CardBand = 0.016f, CardFrame = 0.003f;
+	private static readonly Color CardFrameColor = new Color(0.72f, 0.64f, 0.95f, 1f);
+	private static readonly Color CardFaceColor = new Color(0.13f, 0.11f, 0.24f, 1f);
+	private static readonly Color CardBandInk = new Color(0.23f, 0.18f, 0.42f, 1f);
+	private static readonly Color CardDescInk = new Color(0.85f, 0.82f, 0.96f, 1f);
+
+	// the inventory's energy and coin icons (from its item info, once it has shown them)
+	private static Texture energyIcon, coinIcon;
+	private static Rect energyUv, coinUv;
+	private static bool iconsLogged;
+
 	// the name, values and description of the item in that slot (kept by item id)
 	private static ItemText TextsOf(int slot, int id)
 	{
-		if (itemTexts.TryGetValue(id, out ItemText t))
+		if (itemTexts.TryGetValue(id, out ItemText t) && (t.EnergyText != null || t.PriceText != null || (t.Energy == 0 && t.Price == 0)))
 		{
 			return t;
 		}
-		t = new ItemText { Name = "", Values = "", Description = "" };
+		bool fresh = t == null;
+		t ??= new ItemText();
 		try
 		{
 			ContainerInventory.Types.Slot s = SlotAt(slot);
@@ -245,35 +260,81 @@ internal static partial class Backpack
 			{
 				return t;
 			}
-			t.Name = Localized(d.DisplayName);
-			t.Description = Localized(d.TryCast<IBackpackItem>()?.Description);
-			List<string> v = new List<string>();
-			if (ManaRecovered.TryGetManaRecovered(s.Item, s.State, out int mana) && mana > 0)
+			if (fresh)
 			{
-				v.Add("<color=#2f8a2f>+" + mana + " energy</color>");
+				t.Name = Localized(d.DisplayName);
+				t.Description = Localized(d.TryCast<IBackpackItem>()?.Description);
+				if (ManaRecovered.TryGetManaRecovered(s.Item, s.State, out int mana) && mana > 0)
+				{
+					t.Energy = mana;
+				}
+				MealItemData meal = d.TryCast<MealItemData>();
+				t.Stars = meal != null ? meal.StarRating : 0;
+				t.Price = ItemPriceDatabases.GetSoftCurrencySellPrice(s.Item, s.State, 0);
 			}
-			MealItemData meal = d.TryCast<MealItemData>();
-			if (meal != null && meal.StarRating > 0)
-			{
-				v.Add("<color=#c48a00>" + meal.StarRating + (meal.StarRating == 1 ? " star" : " stars") + "</color>");
-			}
-			int price = ItemPriceDatabases.GetSoftCurrencySellPrice(s.Item, s.State, 0);
-			if (price > 0)
-			{
-				v.Add("<color=#8a6410>sells for " + price + "</color>");
-			}
-			t.Values = string.Join("   ", v);
+			GameInfo(s, t);
 		}
 		catch (Exception ex)
 		{
 			Warn("item text " + id, ex);
 		}
-		itemTexts[id] = t;
-		if (itemTexts.Count <= 3)
+		if (fresh)
 		{
-			Plugin.L.LogInfo("Backpack: item " + id + " card: \"" + t.Name + "\" | " + t.Values + " | \"" + t.Description + "\"");
+			itemTexts[id] = t;
+			if (itemTexts.Count <= 3)
+			{
+				Plugin.L.LogInfo("Backpack: item " + id + " card: \"" + t.Name + "\" | energy " + t.Energy + " (" + t.EnergyText + "), stars " + t.Stars
+					+ ", sells for " + t.Price + " (" + t.PriceText + ") | \"" + t.Description + "\"");
+			}
 		}
 		return t;
+	}
+
+	// the game's own item info (BackpackContent's, hidden with its menu) filled for the item: its energy and sell rows
+	// give the amounts as the inventory shows them and the inventory's icons
+	private static void GameInfo(ContainerInventory.Types.Slot s, ItemText t)
+	{
+		BackpackItemInfo info = Content()?._itemInfo;
+		if (info == null)
+		{
+			return;
+		}
+		info.Refresh(s.Item, s.State, s.Amount, true, t.Stars, false);
+		if (info._eatInfoItem != null && info._eatInfoItem.activeSelf)
+		{
+			t.EnergyText = Amount(info._eatCurrencyItem);
+			Icon(info._eatCurrencyItem, ref energyIcon, ref energyUv);
+		}
+		if (info._sellInfoItem != null && info._sellInfoItem.activeSelf)
+		{
+			t.PriceText = Amount(info._sellCurrencyItem);
+			Icon(info._sellCurrencyItem, ref coinIcon, ref coinUv);
+		}
+		if (!iconsLogged && energyIcon != null && coinIcon != null)
+		{
+			iconsLogged = true;
+			Plugin.L.LogInfo("Backpack: the inventory's icons: energy " + energyIcon.name + ", coins " + coinIcon.name);
+		}
+	}
+
+	private static string Amount(CurrencyItemView v)
+	{
+		TMP_Text tx = v?._tfAmount?.GetComponentInChildren<TMP_Text>(true);
+		return tx != null && !string.IsNullOrEmpty(tx.text) ? tx.text : null;
+	}
+
+	private static void Icon(CurrencyItemView v, ref Texture tex, ref Rect uv)
+	{
+		if (tex != null || v == null)
+		{
+			return;
+		}
+		RawImage r = v.CurrencyAsset?.RawImage;
+		if (r != null && r.texture != null)
+		{
+			tex = r.texture;
+			uv = r.uvRect;
+		}
 	}
 
 	private static string Localized(string id)
@@ -296,18 +357,8 @@ internal static partial class Backpack
 	// just before drawing: the card over the item a hand is at in the bag (not one in your hand), facing you
 	private static void InfoPlace()
 	{
-		int id = 0, slot = -1;
-		Transform over = null;
-		if (Plugin.BackpackItemCard.Value == "AboveItem")
-		{
-			if (hovered != null && hovered.Slot.Id != 0)
-			{
-				id = hovered.Slot.Id;
-				slot = hovered.Slot.Index;
-				over = hovered.T;
-			}
-		}
-		if (id == 0)
+		Spot over = Plugin.BackpackItemCard.Value == "AboveItem" && hovered != null && hovered.Slot.Id != 0 ? hovered : null;
+		if (over == null)
 		{
 			if (infoCard != null && !infoCard.WasCollected && infoCard.gameObject.activeSelf)
 			{
@@ -318,51 +369,150 @@ internal static partial class Backpack
 		}
 		if (infoCard == null || infoCard.WasCollected)
 		{
-			MakeInfoCard();
+			GameObject g = new GameObject("VR_BackpackCard");
+			g.layer = UiPass.Layer;
+			infoCard = g.transform;
+			infoShown = 0;
 		}
-		if (id != infoShown)
+		if (over.Slot.Id != infoShown)
 		{
-			infoShown = id;
-			ItemText t = TextsOf(slot, id);
-			infoName.text = t.Name;
-			infoValues.text = t.Values;
-			infoDesc.text = t.Description;
-			// the card behind all of it, sized to the texts
-			infoBack = CardBehind(infoBack, infoCard, 4400, infoName, infoValues, infoDesc);
+			infoShown = over.Slot.Id;
+			BuildCard(TextsOf(over.Slot.Index, over.Slot.Id), over.Slot.Quest ? "QUEST ITEM" : over.Slot.Gift ? "LIKED GIFT" : "ITEM");
 		}
 		infoCard.gameObject.SetActive(true);
-		float s = VRRig.S;
+		float sc = VRRig.S;
 		Vector3 head = VRRig.I.Head.position;
-		// just over the item, a little towards you
-		Vector3 p = over.position + Vector3.up * (Plugin.BackpackItemSize.Value * 1.3f * s);
-		p += (head - p).normalized * (0.03f * s);
+		// its bottom just over the item, a little towards you
+		Vector3 p = over.T.position + Vector3.up * (Plugin.BackpackItemSize.Value * 0.8f * sc);
+		p += (head - p).normalized * (0.03f * sc);
 		infoCard.position = p;
 		infoCard.rotation = Quaternion.LookRotation(p - head, Vector3.up);
-		infoCard.localScale = new Vector3(s, s, s);
+		infoCard.localScale = new Vector3(sc, sc, sc);
 	}
 
-	private static void MakeInfoCard()
+	// the card's parts, top down, then lifted so its bottom is at the card's origin
+	private static void BuildCard(ItemText t, string kind)
 	{
-		if (infoCard != null && !infoCard.WasCollected)
+		if (infoBody != null && !infoBody.WasCollected)
 		{
-			UnityEngine.Object.Destroy(infoCard.gameObject);
+			UnityEngine.Object.Destroy(infoBody.gameObject);
 		}
-		GameObject g = new GameObject("VR_BackpackCard");
+		GameObject g = new GameObject("Body");
 		g.layer = UiPass.Layer;
-		infoCard = g.transform;
-		infoName = Text(infoCard, "", 0.11f, new Vector2(0.2f, 0.018f), new Vector3(0f, 0.022f, 0f));
-		infoName.fontStyle = FontStyles.Bold;
-		infoValues = Text(infoCard, "", 0.08f, new Vector2(0.2f, 0.014f), new Vector3(0f, 0.007f, 0f));
-		infoDesc = Text(infoCard, "", 0.07f, new Vector2(0.17f, 0.03f), new Vector3(0f, -0.018f, 0f));
-		infoDesc.enableWordWrapping = true;
-		infoDesc.alignment = TextAlignmentOptions.Top;
-		Color ink = new Color(0.22f, 0.14f, 0.36f);
-		foreach (TextMeshPro t in new[] { infoName, infoValues, infoDesc })
+		infoBody = g.transform;
+		infoBody.SetParent(infoCard, false);
+		float inner = CardWidth - 2f * CardPad;
+		float y = 0f;
+		// the band
+		TextMeshPro band = Text(infoBody, kind, 0.045f, new Vector2(CardWidth, CardBand), new Vector3(0f, -CardBand * 0.5f, 0f));
+		band.fontStyle = FontStyles.Bold;
+		band.characterSpacing = 8f;
+		band.color = CardBandInk;
+		OnTop(band, 4403);
+		y -= CardBand + CardPad;
+		float faceTop = -CardBand;
+		// the name
+		y = Block(t.Name, 0.1f, Color.white, true, inner, y);
+		// a thin line
+		y -= 0.004f;
+		Quad(infoBody, new Vector2(0.05f, 0.0007f), new Vector3(0f, y, 0f), CardFrameColor, 4403);
+		y -= 0.005f;
+		// the values
+		List<(Texture tex, Rect uv, string text, Color color)> vals = new List<(Texture, Rect, string, Color)>();
+		if (t.Energy > 0)
 		{
-			t.color = ink;
-			OnTop(t, 4402);
+			string a = t.EnergyText ?? ("+" + t.Energy);
+			vals.Add((energyIcon, energyUv, energyIcon != null ? a : a + " energy", new Color(0.62f, 0.92f, 0.5f)));
 		}
-		infoBack = null;
-		infoShown = 0;
+		if (t.Stars > 0)
+		{
+			vals.Add((null, default, t.Stars + (t.Stars == 1 ? " star" : " stars"), new Color(1f, 0.85f, 0.3f)));
+		}
+		if (t.Price > 0)
+		{
+			string a = t.PriceText ?? t.Price.ToString();
+			vals.Add((coinIcon, coinUv, coinIcon != null ? a : a + " coins", new Color(1f, 0.88f, 0.55f)));
+		}
+		if (vals.Count > 0)
+		{
+			y = ValuesRow(vals, y);
+		}
+		// the description
+		if (!string.IsNullOrEmpty(t.Description))
+		{
+			y -= 0.003f;
+			y = Block(t.Description, 0.06f, CardDescInk, false, inner, y);
+		}
+		y -= CardPad;
+		float height = -y;
+		// the face, the frame around all of it (the band is frame)
+		CardPart(infoBody, "Face", new Vector2(CardWidth, faceTop - y), new Vector3(0f, (faceTop + y) * 0.5f, 0.001f), CardFaceColor, 4401);
+		CardPart(infoBody, "Frame", new Vector2(CardWidth + 2f * CardFrame, height + 2f * CardFrame), new Vector3(0f, -height * 0.5f, 0.002f), CardFrameColor, 4400);
+		infoBody.localPosition = new Vector3(0f, height + CardFrame, 0f);
+	}
+
+	// a wrapped text block of the card's inner width, its top at y; the new y under it
+	private static float Block(string s, float size, Color color, bool bold, float width, float y)
+	{
+		TextMeshPro t = Text(infoBody, s, size, new Vector2(width, 0.01f), Vector3.zero);
+		t.enableWordWrapping = true;
+		t.fontStyle = bold ? FontStyles.Bold : FontStyles.Normal;
+		t.color = color;
+		float h = t.GetPreferredValues(s, width, 0f).y;
+		t.rectTransform.sizeDelta = new Vector2(width, h);
+		t.transform.localPosition = new Vector3(0f, y - h * 0.5f, 0f);
+		OnTop(t, 4403);
+		return y - h;
+	}
+
+	// icon + amount pairs in one centred row, its top at y
+	private static float ValuesRow(List<(Texture tex, Rect uv, string text, Color color)> vals, float y)
+	{
+		const float icon = 0.012f, gap = 0.003f, between = 0.012f, size = 0.065f;
+		List<TextMeshPro> texts = new List<TextMeshPro>();
+		float total = 0f;
+		foreach (var v in vals)
+		{
+			TextMeshPro t = Text(infoBody, v.text, size, new Vector2(0.1f, icon), Vector3.zero);
+			t.color = v.color;
+			t.alignment = TextAlignmentOptions.Left;
+			float w = t.GetPreferredValues(v.text).x;
+			t.rectTransform.sizeDelta = new Vector2(w, icon);
+			OnTop(t, 4403);
+			texts.Add(t);
+			total += w + (v.tex != null ? icon + gap : 0f);
+		}
+		total += between * (vals.Count - 1);
+		float x = -total * 0.5f, mid = y - icon * 0.5f;
+		for (int i = 0; i < vals.Count; i++)
+		{
+			if (vals[i].tex != null)
+			{
+				GameObject q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+				UnityEngine.Object.Destroy(q.GetComponent<Collider>());
+				q.layer = UiPass.Layer;
+				q.transform.SetParent(infoBody, false);
+				q.transform.localPosition = new Vector3(x + icon * 0.5f, mid, 0f);
+				q.transform.localScale = new Vector3(icon, icon, 1f);
+				Material m = OnTopMaterial(4402, Color.white);
+				if (m != null)
+				{
+					m.mainTexture = vals[i].tex;
+					m.mainTextureScale = vals[i].uv.size;
+					m.mainTextureOffset = vals[i].uv.position;
+					q.GetComponent<MeshRenderer>().sharedMaterial = m;
+				}
+				x += icon + gap;
+			}
+			float w = texts[i].rectTransform.sizeDelta.x;
+			texts[i].transform.localPosition = new Vector3(x + w * 0.5f, mid, 0f);
+			x += w + between;
+		}
+		return y - icon - 0.002f;
+	}
+
+	private static void Quad(Transform parent, Vector2 size, Vector3 at, Color color, int queue)
+	{
+		CardPart(parent, "Line", size, at, color, queue);
 	}
 }
