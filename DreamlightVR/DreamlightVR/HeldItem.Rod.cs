@@ -78,7 +78,8 @@ internal static partial class HeldItem
 			return;
 		}
 		bool held = grabState == GrabState.Held;
-		// floating it looks as for the right hand (the defaults were set that way); held, the holding hand decides
+		// held, the holding hand decides; floating, it is decided for the right-hand form of its float place and
+		// flipped while it is turned to your left hand (HeldItem.FloatSide.cs: that form is its mirror image)
 		bool left = held && heldLeft;
 		string key = GrabVersion + "/" + grabState + "/" + left;
 		// floating, decided once the tool sits in the game's hand (HeldItem.Appear.cs), not from where it was before
@@ -87,18 +88,22 @@ internal static partial class HeldItem
 			Transform c = left ? rig.LeftHand : rig.RightHand;
 			Vector3 right = held && c != null ? c.right : HeadLevel(rig).R * Vector3.right;
 			// the reel's side with the rod as the game has it (unrolled, unmirrored)
-			Vector3 side = hr * (hg.R * mirrorN);
+			Quaternion fr = held || !floatSavedOn ? hr : floatRightWorld.R;
+			Vector3 side = fr * (hg.R * mirrorN);
 			float dot = Vector3.Dot(side, right);
 			if (Mathf.Abs(dot) > 0.05f || rodSideKey == "")
 			{
 				rodSideKey = key;
 				bool reelLeft = dot < 0f;
 				bool wantLeft = !left;
-				rodMirror = reelLeft != wantLeft;
-				Plugin.L.LogInfo("Rod reel: " + (held ? "held in the " + (left ? "left" : "right") + " hand (seen from that controller)" : "floating for the " + (left ? "left" : "right") + " tools hand (seen from your head)") + ": unmirrored side " + (reelLeft ? "left" : "right") + " (" + dot.ToString("F2") + "), wanted " + (wantLeft ? "left" : "right") + ", mirrored " + (rodMirror ? "yes" : "no"));
+				rodBaseMirror = reelLeft != wantLeft;
+				Plugin.L.LogInfo("Rod reel: " + (held ? "held in the " + (left ? "left" : "right") + " hand (seen from that controller)" : "floating, its right-hand form (seen from your head)") + ": unmirrored side " + (reelLeft ? "left" : "right") + " (" + dot.ToString("F2") + "), wanted " + (wantLeft ? "left" : "right") + ", mirrored " + (rodBaseMirror ? "yes" : "no"));
 			}
 		}
+		rodMirror = rodBaseMirror != (!held && floatSide > 0.5f);
 	}
+
+	private static bool rodBaseMirror;
 
 	// GrabTick, once the rod is drawn: mirrored if RodSide said so
 	private static void MirrorRod()

@@ -189,6 +189,8 @@ internal static partial class HeldItem
 					return;
 				}
 				FloatTurn(fr, ref hp, ref hr);
+				// which hand it turns to (HeldItem.FloatSide.cs)
+				FloatSideTick(rig);
 				// the big can wholly in front of you (HeldItem.Weight.cs)
 				FloatCentre(rig.Root.TransformPoint(floatP), fr, ref hp, hr);
 				// or where you set it (HeldItem.FloatEdit.cs)

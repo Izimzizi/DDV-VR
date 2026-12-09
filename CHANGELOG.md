@@ -208,8 +208,9 @@ becomes that version's section, and the release notes on GitHub are taken from i
   degrees; in both hands they are held still. Each tool's weight has its own slider (`[Hands] WeightPickaxe`,
   `WeightShovel`, `WeightCan`, `WeightRod`). "Set float position ..." on the Hands page lets you grab a floating
   tool, move and turn it where you like and save that as its float place (`[Hands] FloatPoses`); the
-  built-in places were set that way. A tool floats the same whichever your tools hand is; the hand that takes
-  it decides how it is held. Held by its D-grip the shovel swings forward and back round the grip's bar; the
+  built-in places were set that way. A floating tool faces the hand that reaches for it: as your left hand
+  comes nearer than your right it turns into the mirror image of its place (and back for the right), so either
+  hand takes it the proper way round; the fishing rod's reel goes to the other side with it. Held by its D-grip the shovel swings forward and back round the grip's bar; the
   watering can held by its lower handle is a solid weight (its body is in front of the hand). `[Hands] ReelAngle`
   turns the rod round its grip so the reel sits where you like (mirrored in the left hand). Taking a tool with
   the other hand no longer changes the `ToolsHand` setting (only for that pick).

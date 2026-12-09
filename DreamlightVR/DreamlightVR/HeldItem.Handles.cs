@@ -231,6 +231,11 @@ internal static partial class HeldItem
 			{
 				comLine = new ToolLine { Name = cd.Name, Def = cd, Owner = co, Part = cp, P = new Vector3[1] };
 			}
+			mirrorLine = null;
+			if (ToolMirror.TryGetValue(HeldName, out HandleDef md) && FindPart(md, out Transform mo, out Transform mp))
+			{
+				mirrorLine = new ToolLine { Name = md.Name, Def = md, Owner = mo, Part = mp, P = new Vector3[2] };
+			}
 			if (!Handles.TryGetValue(HeldName, out HandleDef[] defs) || grabRel.Count == 0)
 			{
 				return;
@@ -247,6 +252,10 @@ internal static partial class HeldItem
 		if (comLine != null && !LineInTool(comLine))
 		{
 			comLine = null;
+		}
+		if (mirrorLine != null && !LineInTool(mirrorLine))
+		{
+			mirrorLine = null;
 		}
 		for (int k = toolLines.Count - 1; k >= 0; k--)
 		{
