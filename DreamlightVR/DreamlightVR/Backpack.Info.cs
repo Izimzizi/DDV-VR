@@ -245,6 +245,8 @@ internal static partial class Backpack
 	private static Gameloft.UI.AsyncRawImage coinLoader, energyLoader;
 	private static string energyFrom;
 	private static bool energyTried;
+	private static string energyGlyph;
+	private static TMP_SpriteAsset energySprites;
 	private static bool iconsWhyLogged;
 	private static float iconsWhyAt = float.MaxValue;
 
@@ -326,7 +328,11 @@ internal static partial class Backpack
 			if (energyIcon == null && !energyTried)
 			{
 				energyTried = true;
-				LoadEnergy(info._eatCurrencyItem?.CurrencyAsset);
+				EnergyFromRow(info._eatInfoItem);
+				if (energyIcon == null && energyGlyph == null)
+				{
+					LoadEnergy(info._eatCurrencyItem?.CurrencyAsset);
+				}
 			}
 			RawImage er = energyLoader != null && !energyLoader.WasCollected && energyLoader.IsReady ? energyLoader._rawImage : null;
 			if (er != null && er.texture != null)
@@ -371,6 +377,81 @@ internal static partial class Backpack
 			Plugin.L.LogInfo("Backpack: the inventory's icons: energy " + (energyIcon != null ? energyIcon.name : "not yet") + ", coins "
 				+ (coinIcon != null ? coinIcon.name : "not yet"));
 		}
+	}
+
+	// the eat row's own pictures: an image of an energy sprite, or a sprite glyph in its texts (TextMeshPro
+	// <sprite ...> with the text's sprite asset); everything in the row is logged once, to see what it holds
+	private static void EnergyFromRow(GameObject row)
+	{
+		if (row == null)
+		{
+			return;
+		}
+		List<string> seen = new List<string>();
+		Image only = null;
+		int pics = 0;
+		try
+		{
+			foreach (Image im in row.GetComponentsInChildren<Image>(true))
+			{
+				if (im == null || im.sprite == null)
+				{
+					continue;
+				}
+				string n = im.sprite.name;
+				seen.Add("image " + im.name + ": " + n);
+				string low = n.ToLowerInvariant();
+				if (low.Contains("energy") || low.Contains("mana"))
+				{
+					UseSprite(im.sprite);
+				}
+				else if (!low.Contains("bg") && !low.Contains("background") && !low.Contains("frame"))
+				{
+					only = im;
+					pics++;
+				}
+			}
+			foreach (RawImage ri in row.GetComponentsInChildren<RawImage>(true))
+			{
+				seen.Add("raw image " + ri.name + ": " + (ri.texture != null ? ri.texture.name : "none"));
+			}
+			foreach (TMP_Text tx in row.GetComponentsInChildren<TMP_Text>(true))
+			{
+				string s = tx.text ?? "";
+				seen.Add("text " + tx.name + ": \"" + s + "\"" + (tx.spriteAsset != null ? " (sprites " + tx.spriteAsset.name + ")" : ""));
+				int at = s.IndexOf("<sprite", StringComparison.OrdinalIgnoreCase);
+				if (at >= 0 && energyGlyph == null)
+				{
+					int end = s.IndexOf('>', at);
+					if (end > at)
+					{
+						energyGlyph = s.Substring(at, end - at + 1);
+						energySprites = tx.spriteAsset;
+					}
+				}
+			}
+			if (energyIcon == null && pics == 1)
+			{
+				UseSprite(only.sprite);
+			}
+		}
+		catch (Exception ex)
+		{
+			Warn("energy row", ex);
+		}
+		Plugin.L.LogInfo("Backpack: the inventory's eat row: " + string.Join("; ", seen) + " -> energy " + (energyIcon != null ? "picture " + energyIcon.name
+			: energyGlyph != null ? "glyph " + energyGlyph : "none"));
+	}
+
+	private static void UseSprite(Sprite sp)
+	{
+		if (energyIcon != null || sp == null || sp.texture == null)
+		{
+			return;
+		}
+		Rect r = sp.textureRect;
+		energyIcon = sp.texture;
+		energyUv = new Rect(r.x / sp.texture.width, r.y / sp.texture.height, r.width / sp.texture.width, r.height / sp.texture.height);
 	}
 
 	// the eat row's own picture, by its key or its asset reference
@@ -475,9 +556,11 @@ internal static partial class Backpack
 		Vector3 p = over.T.position + Vector3.up * (Plugin.BackpackItemSize.Value * 0.8f * sc);
 		p += (head - p).normalized * (0.03f * sc);
 		infoCard.position = p;
-		// upright (not tipped up or down), turned to you
+		// turned to you, tipped towards your eyes by at most CardTiltMax (down when the bag is high, up when low)
 		Vector3 flat = Vector3.ProjectOnPlane(p - head, Vector3.up);
-		infoCard.rotation = Quaternion.LookRotation(flat.sqrMagnitude > 1e-6f ? flat : VRRig.I.Head.forward, Vector3.up);
+		Quaternion yaw = Quaternion.LookRotation(flat.sqrMagnitude > 1e-6f ? flat : VRRig.I.Head.forward, Vector3.up);
+		float pitch = Mathf.Clamp(Mathf.Atan2(head.y - p.y, Mathf.Max(1e-4f, flat.magnitude)) * Mathf.Rad2Deg, -CardTiltMax, CardTiltMax);
+		infoCard.rotation = yaw * Quaternion.Euler(pitch, 0f, 0f);
 		infoCard.localScale = new Vector3(sc, sc, sc);
 	}
 
@@ -536,7 +619,8 @@ internal static partial class Backpack
 		List<(Texture tex, Rect uv, string text, Color color)> vals = new List<(Texture, Rect, string, Color)>();
 		if (t.Energy > 0)
 		{
-			vals.Add((energyIcon, energyUv, energyIcon != null ? t.Energy.ToString() : t.Energy + " energy", new Color(0.62f, 0.92f, 0.5f)));
+			string e = energyIcon != null ? t.Energy.ToString() : energyGlyph != null ? energyGlyph + " " + t.Energy : t.Energy + " energy";
+			vals.Add((energyIcon, energyUv, e, new Color(0.62f, 0.92f, 0.5f)));
 		}
 		if (t.Stars > 0)
 		{
@@ -589,6 +673,10 @@ internal static partial class Backpack
 		foreach (var v in vals)
 		{
 			TextMeshPro t = Text(infoBody, v.text, size, new Vector2(0.1f, icon), Vector3.zero);
+			if (energySprites != null && v.text.Contains("<sprite"))
+			{
+				t.spriteAsset = energySprites;
+			}
 			t.color = v.color;
 			t.alignment = TextAlignmentOptions.Left;
 			float w = t.GetPreferredValues(v.text).x;
@@ -630,6 +718,8 @@ internal static partial class Backpack
 	// a RawImage of our own, outside any canvas so it draws nothing itself) ----
 
 	private const float CardArt = 0.055f;
+	// the most the card tips up or down towards your eyes (degrees)
+	private const float CardTiltMax = 20f;
 	private static readonly Color CardArtColor = new Color(0.24f, 0.33f, 0.6f, 1f);
 	private static Material artMat;
 	private static Gameloft.UI.AsyncRawImage artLoader;
