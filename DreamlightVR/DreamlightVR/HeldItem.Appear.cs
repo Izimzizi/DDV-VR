@@ -59,7 +59,6 @@ internal static partial class HeldItem
 		still.Clear();
 		pickSettled = false;
 		pickAllKept = true;
-		TraceStart();
 		appearFrom = -1f;
 	}
 

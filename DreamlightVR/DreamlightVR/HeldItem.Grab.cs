@@ -129,7 +129,6 @@ internal static partial class HeldItem
 		int loose = looseT.Count;
 		CollectHeld(grabObjs);
 		float now = Time.unscaledTime;
-		AppearTrace(grabObjs.Count == 0 ? "nothing shown in the hand" : "in the hand");
 		if (grabObjs.Count == 0)
 		{
 			// put away (not just a frame or two out of the hand)
@@ -146,7 +145,6 @@ internal static partial class HeldItem
 		// log: "Grab:  floats" with no name, then the pickaxe picked again).
 		if (NewInHand())
 		{
-			TraceStart();
 			string item = ItemName(itemHand);
 			if (item.Length > 0 && item != HeldName)
 			{
