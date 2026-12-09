@@ -170,14 +170,14 @@ internal static partial class Backpack
 	}
 
 	// the markers on a spot, beside the item's model at its depth (so they belong to the item, not to the slot's
-	// ring in front of it): gift at its top left, quest at its bottom left
+	// ring in front of it): gift at its top left, quest at its bottom right
 	private static void SpotMarks(Spot spot, float size)
 	{
 		ReadMarkerSprites();
 		if (spot.Slot.Quest)
 		{
-			// bottom left: the top right has the amount
-			Marker(spot.T, questParts, "!", new Color(1f, 0.85f, 0.25f), new Vector3(-size * 0.45f, -size * 0.35f, 0f), size * 0.35f);
+			// bottom right, as in the inventory (the top right has the amount)
+			Marker(spot.T, questParts, "!", new Color(1f, 0.85f, 0.25f), new Vector3(size * 0.45f, -size * 0.35f, 0f), size * 0.35f);
 		}
 		if (spot.Slot.Gift)
 		{
@@ -267,6 +267,8 @@ internal static partial class Backpack
 		TextMeshPro t = Text(parent, "", 0.09f, new Vector2(size, h), new Vector3(size * 0.45f, size * 0.4f, -size * 0.05f));
 		t.color = counterInk;
 		t.fontStyle = FontStyles.Bold;
+		// over its badge (both see-through, drawn in queue order)
+		t.fontMaterial.renderQueue = 3060;
 		GameObject b = new GameObject("Badge");
 		b.layer = t.gameObject.layer;
 		b.transform.SetParent(t.transform, false);
@@ -313,8 +315,10 @@ internal static partial class Backpack
 		}
 		else
 		{
+			// a picture that can't stretch (the inventory's is a circle): kept round, as wide as the number needs
 			Vector3 sz = r.sprite.bounds.size;
-			b.localScale = new Vector3(w / Mathf.Max(1e-5f, sz.x), h / Mathf.Max(1e-5f, sz.y), 1f);
+			float d = Mathf.Max(h * 1.15f, w * 0.9f);
+			b.localScale = new Vector3(d / Mathf.Max(1e-5f, sz.x), d / Mathf.Max(1e-5f, sz.y), 1f);
 		}
 	}
 
