@@ -140,6 +140,7 @@ internal static partial class SettingsMenu
 		Slider("    companion turn (degrees)", Plugin.BackpackCompanionTurn, 5f, -90f, 90f, "0");
 		Slider("    companion tilt (degrees)", Plugin.BackpackCompanionTilt, 5f, -60f, 60f, "0");
 		Options("  fly back", Plugin.BackpackFlyBack, "Ball: shrinks to a ball and flies over your shoulder. Bag: the whole bag flies back.");
+		Slider("  split: pull for all but one (m)", Plugin.BackpackSplitPull, 0.05f, 0.15f, 0.8f, "0.00");
 		Options("  items", Plugin.BackpackItemsPlace, "Front: in front of the bag. Above: over its opening.");
 		Slider("  items in front of the bag (m)", Plugin.BackpackPanelGap, 0.01f, 0.02f, 0.5f, "0.00");
 		Options("  layout", Plugin.BackpackLayout, "Blocks: the game's sets of 7 as blocks of 4 over 3. Rows: rows of slots.");

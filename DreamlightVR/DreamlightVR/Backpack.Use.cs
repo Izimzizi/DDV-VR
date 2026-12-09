@@ -24,6 +24,9 @@ namespace DreamlightVR;
 //    mild and a ring filling around the item; let go sooner and nothing happens): a consumable is used, a present
 //    opened (an elixir drunk too). Anything refused gives the same "no": two short sharp pulses, the game's own "can't drop" sound,
 //    the item shaking before it flies back, and what to do instead on a small panel in your view. While you hold an item that hand's trigger doesn't reach the game.
+//  - Split a stack: holding a stack in one hand, grip at it with the other hand and pull apart: the further you pull
+//    (up to [UI] BackpackSplitPull), the more the second hand takes (1 up to all but one, a tick on each change).
+//    Letting either hand go fixes the split; each part is then an item held on its own.
 // The fingertip (FingerPoint) is for the buttons only: page tabs and buying.
 internal static partial class Backpack
 {
@@ -44,6 +47,11 @@ internal static partial class Backpack
 		public float ChargeAt = -1f;
 		public bool ChargeMouth;
 		public MeshRenderer[] Ring;
+		// the item's model in T
+		public Transform Model;
+		// split off the other hand's stack: being pulled apart since SplitFrom (the hands' distance then)
+		public Held SplitOf;
+		public float SplitFrom;
 	}
 
 	private sealed class Flying
@@ -58,6 +66,8 @@ internal static partial class Backpack
 
 	private static readonly Held[] held = new Held[2];
 	private static readonly bool[] mouthArmed = { true, true };
+	// how near the other hand's stack a grip starts a split (real metres)
+	private const float SplitReach = 0.12f;
 	private static readonly List<Flying> flying = new List<Flying>();
 
 	// the hand's recent positions in the room (real metres, the play space's frame), for its throw speed
@@ -149,12 +159,13 @@ internal static partial class Backpack
 			}
 			if (hd == null)
 			{
-				if (Controls.Pressed(h, Btn.Grip))
+				if (Controls.Pressed(h, Btn.Grip) && !StartSplit(h))
 				{
 					Take(h, now);
 				}
 				continue;
 			}
+			Split(h, hd);
 			if (!Controls.Held(h, Btn.Grip))
 			{
 				LetGo(h);
@@ -197,6 +208,62 @@ internal static partial class Backpack
 		mouthArmed[(int)h] = !Gestures.AtMouth(h);
 		Controls.Haptic(h, 0.3f, 0.03f);
 		Plugin.L.LogInfo("Backpack: took item " + hd.Id + " from slot " + hd.Slot + " (" + sp.Slot.Amount + " there)");
+	}
+
+	// grip at the other hand's stack: a split starts, with one
+	private static bool StartSplit(Hand h)
+	{
+		Held o = held[1 - (int)h];
+		if (o?.T == null || o.T.WasCollected || o.Amount < 2 || o.ChargeAt >= 0f)
+		{
+			return false;
+		}
+		float s = VRRig.S;
+		float d = (HandT(h).position - o.T.position).magnitude;
+		if (d > SplitReach * s)
+		{
+			return false;
+		}
+		o.OnSlot = false;
+		o.Amount -= 1;
+		Held hd = new Held { Slot = o.Slot, Id = o.Id, Amount = 1, At = Time.unscaledTime, SplitOf = o };
+		hd.SplitFrom = (HandT(h).position - HandT(Other(h)).position).magnitude;
+		held[(int)h] = hd;
+		HeldModelFrom(hd, o);
+		mouthArmed[(int)h] = !Gestures.AtMouth(h);
+		Controls.Haptic(h, 0.3f, 0.03f);
+		Controls.Haptic(Other(h), 0.3f, 0.03f);
+		Plugin.L.LogInfo("Backpack: splitting the stack of slot " + o.Slot + " (" + (o.Amount + 1) + ")");
+		return true;
+	}
+
+	private static Hand Other(Hand h) => h == Hand.Main ? Hand.Off : Hand.Main;
+
+	// while both hands hold the parts: the pull sets this hand's share, the rest stays in the other
+	private static void Split(Hand h, Held hd)
+	{
+		Held o = hd.SplitOf;
+		if (o == null)
+		{
+			return;
+		}
+		if (held[(int)Other(h)] != o)
+		{
+			// the other hand let go (or used it): the split is fixed
+			hd.SplitOf = null;
+			return;
+		}
+		int total = hd.Amount + o.Amount;
+		float s = VRRig.S;
+		float pulled = (HandT(h).position - HandT(Other(h)).position).magnitude / s - hd.SplitFrom / s;
+		float f = Mathf.Clamp01(pulled / Mathf.Max(0.05f, Plugin.BackpackSplitPull.Value));
+		int k = Mathf.Clamp(1 + Mathf.RoundToInt(f * (total - 2)), 1, total - 1);
+		if (k != hd.Amount)
+		{
+			hd.Amount = k;
+			o.Amount = total - k;
+			Controls.Haptic(h, 0.15f, 0.015f);
+		}
 	}
 
 	private static void LetGo(Hand h)
@@ -663,9 +730,32 @@ internal static partial class Backpack
 			copy.localPosition = sp.Inner.localPosition;
 			copy.localRotation = sp.Inner.localRotation;
 			copy.localScale = sp.Inner.localScale;
+			hd.Model = copy;
 		}
 		float size = Plugin.BackpackItemSize.Value;
 		hd.Count = CountBadge(hd.T, size);
+		hd.Shown = -1;
+	}
+
+	// a held item's look copied from another held item (a split)
+	private static void HeldModelFrom(Held hd, Held from)
+	{
+		GameObject g = new GameObject("VR_BackpackHeld");
+		g.layer = UiPass.Layer;
+		hd.T = g.transform;
+		if (from.Model != null && !from.Model.WasCollected)
+		{
+			Transform copy = UnityEngine.Object.Instantiate(from.Model.gameObject).transform;
+			copy.SetParent(hd.T, false);
+			copy.localPosition = from.Model.localPosition;
+			copy.localRotation = from.Model.localRotation;
+			copy.localScale = from.Model.localScale;
+			hd.Model = copy;
+		}
+		hd.T.position = from.T.position;
+		hd.T.rotation = from.T.rotation;
+		hd.T.localScale = from.T.localScale;
+		hd.Count = CountBadge(hd.T, Plugin.BackpackItemSize.Value);
 		hd.Shown = -1;
 	}
 
